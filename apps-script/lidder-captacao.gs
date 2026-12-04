@@ -1,5 +1,6 @@
 // ═══════════════════════════════════════════════════════════════
-// LIDDER IMÓVEIS — Captação de compradores (Fase 1: recebimento)
+// LIDDER IMÓVEIS — Captação de compradores
+// Fase 1: recebimento · Fase 2: dossiê por IA em PDF
 // Planilha e script próprios, na conta Google do gestor
 // (separados da BASE INTELIGENTE).
 // ═══════════════════════════════════════════════════════════════
@@ -35,6 +36,21 @@
 //      Copie a URL que termina em /exec e cole no ENDPOINT do index.html.
 //   Ao alterar o código depois: Implantar → Gerenciar implantações → editar
 //   (lápis) → Versão: "Nova versão". Assim a URL /exec continua a mesma.
+//
+// FASE 2 — DOSSIÊ POR IA (roda sozinha no gatilho de 5 min):
+//   Cadastros em PENDENTE_IA → OpenAI analisa → PDF salvo na pasta do Drive
+//   "LIDDER — Dossiês" → 2º e-mail com o PDF anexo → status DOSSIE_OK.
+//   Falhou 3 vezes → ERRO_IA + e-mail de aviso.
+//   PRIVACIDADE: a IA NÃO recebe nome, telefone nem e-mail completos.
+//   Recebe só telefone mascarado (DDD + 4 últimos dígitos) e e-mail mascarado
+//   (2 primeiros + 2 últimos caracteres do usuário + @domínio). Nome, telefones
+//   e e-mails digitados dentro do "motivo" também são mascarados antes do envio.
+//   Configuração (Propriedades do script):
+//     OPENAI_API_KEY = chave da OpenAI (obrigatória; nunca no código)
+//     OPENAI_MODEL   = modelo (opcional; padrão em IA.MODELO_PADRAO)
+//   Funções para rodar no editor:
+//     preverEntradaIA → mostra no registro EXATAMENTE o que seria enviado à IA
+//     testarIA        → gera agora o dossiê dos cadastros em PENDENTE_IA
 // ═══════════════════════════════════════════════════════════════
 
 var CONFIG = {
@@ -52,7 +68,9 @@ var STATUS = {
   RECEBIDO: 'RECEBIDO',
   PENDENTE_IA: 'PENDENTE_IA',
   ERRO_EMAIL: 'ERRO_EMAIL',
-  FALHA_EMAIL: 'FALHA_EMAIL' // esgotou as tentativas: precisa de ação manual
+  FALHA_EMAIL: 'FALHA_EMAIL', // esgotou as tentativas: precisa de ação manual
+  DOSSIE_OK: 'DOSSIE_OK',
+  ERRO_IA: 'ERRO_IA'          // IA falhou 3 vezes: precisa de ação manual
 };
 
 // Ordem das colunas da aba CADASTROS. Colunas novas: sempre no FIM.
@@ -64,7 +82,8 @@ var CAB_CADASTROS = [
   'consentimentoLGPD', 'textoConsentimento',
   'tentativasEmail', 'ultimoErro',
   'tentativasIA', 'dossieEm', 'rankingImoveis', 'dossie',
-  'chaveEnvio', 'recebidoTimestamp', 'userAgent'
+  'chaveEnvio', 'recebidoTimestamp', 'userAgent',
+  'dossiePdfUrl'
 ];
 
 var OBJETIVOS = { moradia: 'Moradia', investimento: 'Investimento' };
@@ -232,6 +251,8 @@ function abaCadastros_(criarSeFaltar) {
   if (!aba) {
     aba = ss.insertSheet(CONFIG.ABA_CADASTROS);
     prepararCabecalho_(aba);
+  } else if (aba.getLastColumn() < CAB_CADASTROS.length) {
+    prepararCabecalho_(aba); // versão nova do script trouxe colunas no fim
   }
   return aba;
 }
@@ -397,6 +418,12 @@ function escaparHtml_(s) {
 // ═══════════════════════════════════════════════════════════════
 
 function processarPendencias() {
+  var inicio = Date.now();
+  reenviarEmailsPendentes_();
+  processarIA_(inicio);
+}
+
+function reenviarEmailsPendentes_() {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return; // outra execução em andamento
   var ids = [];
@@ -417,7 +444,349 @@ function processarPendencias() {
     lock.releaseLock();
   }
   ids.forEach(enviarEmailCadastro_);
-  // Fase 2 (IA) será chamada daqui: cadastros em PENDENTE_IA.
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// FASE 2 — DOSSIÊ POR IA (OpenAI) EM PDF
+// ═══════════════════════════════════════════════════════════════
+
+var IA = {
+  URL: 'https://api.openai.com/v1/chat/completions',
+  MODELO_PADRAO: 'gpt-4o-mini',
+  MAX_TENTATIVAS: 3,
+  POR_EXECUCAO: 5,              // cadastros por rodada do gatilho
+  TEMPO_MAX_MS: 4 * 60 * 1000,  // para antes do limite de 6 min do Apps Script
+  PASTA_DOSSIES: 'LIDDER — Dossiês'
+};
+
+var PROMPT_SISTEMA_ = [
+  'Você é um analista comercial imobiliário que prepara corretores para o primeiro contato com um comprador.',
+  'Você recebe as respostas que o comprador deu num formulário. Produza um dossiê objetivo e útil para o corretor.',
+  '',
+  'REGRAS OBRIGATÓRIAS:',
+  '1. Use SOMENTE as informações fornecidas. Não invente renda, profissão, estado civil, família, prazos, valores, bairros nem preferências que não foram declaradas.',
+  '2. Não atribua características psicológicas, emocionais ou de personalidade ao comprador.',
+  '3. Separe sempre o que foi DECLARADO pelo comprador do que é sua LEITURA (inferência). Em "leituraMotivacao.sinais", cite apenas trechos ou fatos declarados que sustentam a leitura.',
+  '4. Tudo que não foi informado e é relevante para a compra vai em "informacoesAEsclarecer" — nunca preencha lacunas por suposição.',
+  '5. Os dados de contato vêm mascarados de propósito. Não tente reconstruí-los nem comente sobre eles.',
+  '6. Não recomende imóveis específicos: o portfólio ainda não foi fornecido.',
+  '7. Escreva em português do Brasil, em tom profissional e direto, para uso interno do corretor.',
+  '8. Perguntas para o primeiro contato: abertas, respeitosas, em ordem de prioridade (de 5 a 8 perguntas).'
+].join('\n');
+
+var SCHEMA_DOSSIE_ = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['leituraMotivacao', 'informacoesAEsclarecer', 'perguntasPrimeiroContato',
+             'estrategiaAbordagem', 'proximoPasso', 'alertas'],
+  properties: {
+    leituraMotivacao: {
+      type: 'object', additionalProperties: false, required: ['resumo', 'sinais'],
+      properties: {
+        resumo: { type: 'string', description: 'Leitura (inferência) do momento e da motivação de compra, em 2 a 4 frases.' },
+        sinais: { type: 'array', items: { type: 'string' }, description: 'Fatos declarados que sustentam a leitura.' }
+      }
+    },
+    informacoesAEsclarecer: {
+      type: 'array',
+      items: {
+        type: 'object', additionalProperties: false, required: ['tema', 'porque'],
+        properties: { tema: { type: 'string' }, porque: { type: 'string' } }
+      }
+    },
+    perguntasPrimeiroContato: { type: 'array', items: { type: 'string' } },
+    estrategiaAbordagem: {
+      type: 'object', additionalProperties: false, required: ['tom', 'destacar', 'evitar'],
+      properties: {
+        tom: { type: 'string' },
+        destacar: { type: 'array', items: { type: 'string' } },
+        evitar: { type: 'array', items: { type: 'string' }, description: 'O que não presumir ou não enfatizar cedo demais.' }
+      }
+    },
+    proximoPasso: {
+      type: 'object', additionalProperties: false, required: ['acao', 'justificativa'],
+      properties: { acao: { type: 'string' }, justificativa: { type: 'string' } }
+    },
+    alertas: { type: 'array', items: { type: 'string' }, description: 'Pontos de atenção para o corretor. Pode ser vazio.' }
+  }
+};
+
+// ── Mascaramento (nada de contato completo vai para a IA) ───────
+
+// 62912345678 → "62•••••5678" (DDD + 4 últimos dígitos)
+function mascararTelefone_(tel) {
+  var d = String(tel || '').replace(/\D/g, '');
+  if ((d.length === 12 || d.length === 13) && d.indexOf('55') === 0) d = d.slice(2);
+  if (d.length < 7) return d ? '•••' : '';
+  return d.slice(0, 2) + new Array(d.length - 5).join('•') + d.slice(-4);
+}
+
+// maria.silva@gmail.com → "ma•••va@gmail.com"
+// Usuário com 4 caracteres ou menos mostraria tudo: aí fica só o 1º.
+function mascararEmail_(email) {
+  var s = String(email || '').trim();
+  var at = s.lastIndexOf('@');
+  if (at < 1) return s ? '•••' : '';
+  var usuario = s.slice(0, at), dominio = s.slice(at + 1);
+  var visivel = usuario.length > 4
+    ? usuario.slice(0, 2) + '•••' + usuario.slice(-2)
+    : usuario.charAt(0) + '•••';
+  return visivel + '@' + dominio;
+}
+
+// Texto livre (motivo): mascara e-mails, telefones e o nome do comprador.
+function anonimizarTexto_(texto, nome) {
+  var t = String(texto || '');
+  t = t.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, function (m) { return mascararEmail_(m); });
+  t = t.replace(/\+?\d[\d\s().-]{6,}\d/g, function (m) {
+    return m.replace(/\D/g, '').length >= 8 ? mascararTelefone_(m) : m;
+  });
+  String(nome || '').split(/\s+/).forEach(function (parte) {
+    if (parte.length < 3) return;
+    var esc = parte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    t = t.replace(new RegExp('\\b' + esc + '\\b', 'gi'), '[nome]');
+  });
+  return t;
+}
+
+// O que vai para a IA. Nome NÃO vai (o PDF recebe o nome direto da planilha).
+function montarEntradaIA_(c) {
+  return {
+    protocolo: c.idCadastro,
+    dataCaptacao: c.emailEnviadoEm || c.recebidoEm,
+    objetivo: c.objetivo,
+    motivoDeclarado: anonimizarTexto_(c.motivo, c.nome),
+    imovelDeOrigem: c.imovelOrigem || '',
+    campanha: c.utm_campaign || '',
+    canal: [c.utm_source, c.utm_medium].filter(String).join(' / '),
+    contato: {
+      telefone: mascararTelefone_(c.telefone),
+      email: c.email ? mascararEmail_(c.email) : ''
+    }
+  };
+}
+
+// ── Processamento ───────────────────────────────────────────────
+
+function processarIA_(inicio) {
+  if (!PropertiesService.getScriptProperties().getProperty('OPENAI_API_KEY')) return;
+  // Trava própria (não a do recebimento): a IA demora e não pode segurar
+  // a fila de cadastros novos.
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(1000)) return;
+  try {
+    var aba = abaCadastros_();
+    var ultima = aba.getLastRow();
+    if (ultima < 2) return;
+    var dados = aba.getRange(2, 1, ultima - 1, CAB_CADASTROS.length).getValues();
+    var iStatus = coluna_('status') - 1, iId = coluna_('idCadastro') - 1;
+    var ids = dados.filter(function (r) { return r[iStatus] === STATUS.PENDENTE_IA; })
+                   .map(function (r) { return r[iId]; })
+                   .slice(0, IA.POR_EXECUCAO);
+    for (var i = 0; i < ids.length; i++) {
+      if (Date.now() - (inicio || Date.now()) > IA.TEMPO_MAX_MS) break;
+      gerarDossie_(ids[i]);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function gerarDossie_(idCadastro) {
+  var aba = abaCadastros_();
+  var linha = acharLinha_(aba, 'idCadastro', idCadastro);
+  if (!linha) return;
+  var c = lerLinha_(aba, linha);
+  if (c.status !== STATUS.PENDENTE_IA) return;
+  var tentativas = (parseInt(c.tentativasIA, 10) || 0) + 1;
+
+  try {
+    var analise = chamarOpenAI_(montarEntradaIA_(c));
+    var pdf = gerarPdfDossie_(c, analise);
+    var arquivo = pastaDossies_().createFile(pdf);
+    enviarEmailDossie_(c, analise, pdf, arquivo.getUrl());
+    atualizarCampos_(aba, linha, {
+      status: STATUS.DOSSIE_OK,
+      tentativasIA: tentativas,
+      dossieEm: dataHora_(new Date()),
+      rankingImoveis: 'aguardando portfólio',
+      dossie: JSON.stringify(analise).slice(0, 45000),
+      dossiePdfUrl: arquivo.getUrl(),
+      ultimoErro: ''
+    });
+  } catch (err) {
+    var msg = String(err && err.message || err).slice(0, 300);
+    var esgotou = tentativas >= IA.MAX_TENTATIVAS;
+    atualizarCampos_(aba, linha, {
+      status: esgotou ? STATUS.ERRO_IA : STATUS.PENDENTE_IA,
+      tentativasIA: tentativas,
+      ultimoErro: dataHora_(new Date()) + ' · IA · ' + msg
+    });
+    if (esgotou) avisarErroIA_(c, msg);
+  }
+}
+
+function chamarOpenAI_(entrada) {
+  var props = PropertiesService.getScriptProperties();
+  var chave = props.getProperty('OPENAI_API_KEY');
+  if (!chave) throw new Error('OPENAI_API_KEY não configurada nas Propriedades do script.');
+  var modelo = (props.getProperty('OPENAI_MODEL') || '').trim() || IA.MODELO_PADRAO;
+
+  var payload = {
+    model: modelo,
+    messages: [
+      { role: 'system', content: PROMPT_SISTEMA_ },
+      { role: 'user', content: 'Dados do cadastro (JSON):\n' + JSON.stringify(entrada, null, 2) }
+    ],
+    response_format: {
+      type: 'json_schema',
+      json_schema: { name: 'dossie_comprador', strict: true, schema: SCHEMA_DOSSIE_ }
+    }
+  };
+
+  var resp = UrlFetchApp.fetch(IA.URL, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + chave },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  });
+  var codigo = resp.getResponseCode();
+  var corpo = resp.getContentText();
+  if (codigo !== 200) {
+    var detalhe;
+    try { detalhe = JSON.parse(corpo).error.message; } catch (e) { detalhe = corpo.slice(0, 200); }
+    throw new Error('OpenAI HTTP ' + codigo + ': ' + detalhe);
+  }
+  var msg = JSON.parse(corpo).choices[0].message;
+  if (msg.refusal) throw new Error('OpenAI recusou: ' + msg.refusal);
+  return JSON.parse(msg.content);
+}
+
+function pastaDossies_() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('DOSSIES_PASTA_ID');
+  if (id) {
+    try { return DriveApp.getFolderById(id); } catch (e) { /* pasta apagada: cria outra */ }
+  }
+  var pasta = DriveApp.createFolder(IA.PASTA_DOSSIES);
+  props.setProperty('DOSSIES_PASTA_ID', pasta.getId());
+  return pasta;
+}
+
+// ── PDF ─────────────────────────────────────────────────────────
+
+function gerarPdfDossie_(c, a) {
+  var e = escaparHtml_;
+  var lista = function (itens) {
+    if (!itens || !itens.length) return '<p class="vazio">Nada a registrar.</p>';
+    return '<ul>' + itens.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul>';
+  };
+  var numerada = function (itens) {
+    if (!itens || !itens.length) return '<p class="vazio">Nada a registrar.</p>';
+    return '<ol>' + itens.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ol>';
+  };
+  var secao = function (n, titulo, selo, corpo) {
+    return '<div class="secao"><h2><span class="num">' + n + '</span> ' + titulo +
+      (selo ? ' <span class="selo ' + selo + '">' + (selo === 'ia' ? 'Leitura da IA' : selo === 'decl' ? 'Declarado' : 'Pendente') + '</span>' : '') +
+      '</h2>' + corpo + '</div>';
+  };
+  var linhaTab = function (rot, val) {
+    return '<tr><td class="rot">' + rot + '</td><td>' + e(val || '—') + '</td></tr>';
+  };
+  var origem = [c.utm_source, c.utm_medium].filter(String).join(' / ');
+  var esclarecer = (a.informacoesAEsclarecer || []).map(function (x) {
+    return '<tr><td class="rot">' + e(x.tema) + '</td><td>' + e(x.porque) + '</td></tr>';
+  }).join('');
+
+  var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' +
+    'body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:11pt;line-height:1.45;margin:0;}' +
+    '.topo{background:#0b1f3a;color:#fff;padding:22px 28px;}' +
+    '.topo .marca{color:#f0c674;font-size:9pt;letter-spacing:2px;font-weight:bold;}' +
+    '.topo h1{margin:6px 0 2px;font-size:19pt;}' +
+    '.topo .sub{color:#c7d3e6;font-size:10pt;}' +
+    '.corpo{padding:18px 28px;}' +
+    '.secao{margin:0 0 16px;page-break-inside:avoid;}' +
+    'h2{font-size:12.5pt;margin:0 0 8px;padding-bottom:5px;border-bottom:1.5px solid #dfe5ee;color:#0b1f3a;}' +
+    '.num{display:inline-block;background:#0b1f3a;color:#fff;border-radius:4px;padding:0 6px;font-size:10pt;}' +
+    '.selo{font-size:8pt;font-weight:normal;border-radius:3px;padding:1px 6px;vertical-align:middle;}' +
+    '.selo.ia{background:#eaf1ff;color:#1f5fd6;}.selo.decl{background:#e7f6ee;color:#1f7a4d;}.selo.pend{background:#fff4e0;color:#8a6420;}' +
+    'table{width:100%;border-collapse:collapse;}td{padding:5px 8px;border-bottom:1px solid #eef1f6;vertical-align:top;font-size:10.5pt;}' +
+    'td.rot{width:32%;color:#5b6b82;}' +
+    '.citacao{background:#f4f6fa;border-left:3px solid #c8963e;padding:8px 12px;margin:4px 0;}' +
+    'ul,ol{margin:4px 0 0 18px;padding:0;}li{margin:0 0 4px;}' +
+    '.vazio{color:#8a97a9;font-style:italic;margin:0;}' +
+    '.destaque{background:#eaf1ff;padding:10px 12px;border-radius:4px;}' +
+    '.rodape{color:#8a97a9;font-size:8.5pt;border-top:1px solid #dfe5ee;padding-top:8px;margin-top:6px;}' +
+    '</style></head><body>' +
+    '<div class="topo"><div class="marca">LIDDER IMÓVEIS · DOSSIÊ DO COMPRADOR</div>' +
+      '<h1>' + e(c.nome) + '</h1>' +
+      '<div class="sub">Protocolo ' + e(c.idCadastro) + ' · Captação oficial ' + e(c.emailEnviadoEm || c.recebidoEm) + '</div></div>' +
+    '<div class="corpo">' +
+    secao(1, 'Identificação', '', '<table>' +
+      linhaTab('Protocolo', c.idCadastro) +
+      linhaTab('Data oficial de captação', c.emailEnviadoEm || c.recebidoEm) +
+      linhaTab('WhatsApp', c.telefone) +
+      linhaTab('Imóvel de origem', c.imovelOrigem) +
+      linhaTab('Campanha', c.utm_campaign) +
+      linhaTab('Canal', origem) + '</table>') +
+    secao(2, 'Perfil declarado', 'decl', '<table>' + linhaTab('Objetivo', c.objetivo) + '</table>' +
+      '<div class="citacao">“' + e(c.motivo) + '”</div>') +
+    secao(3, 'Leitura da motivação', 'ia', '<p style="margin:0 0 6px;">' + e(a.leituraMotivacao && a.leituraMotivacao.resumo) + '</p>' +
+      '<div style="color:#5b6b82;font-size:10pt;">Baseado em:</div>' + lista(a.leituraMotivacao && a.leituraMotivacao.sinais)) +
+    secao(4, 'Informações a esclarecer', 'pend', esclarecer ? '<table>' + esclarecer + '</table>' : '<p class="vazio">Nada a registrar.</p>') +
+    secao(5, 'Perguntas para o primeiro contato', 'ia', numerada(a.perguntasPrimeiroContato)) +
+    secao(6, 'Estratégia de abordagem', 'ia',
+      '<p style="margin:0 0 6px;"><b>Tom:</b> ' + e(a.estrategiaAbordagem && a.estrategiaAbordagem.tom) + '</p>' +
+      '<div><b>Destacar</b></div>' + lista(a.estrategiaAbordagem && a.estrategiaAbordagem.destacar) +
+      '<div style="margin-top:6px;"><b>Evitar / não presumir</b></div>' + lista(a.estrategiaAbordagem && a.estrategiaAbordagem.evitar)) +
+    secao(7, 'Compatibilidade com o portfólio', 'pend',
+      '<p class="vazio">Aguardando cadastro do portfólio de imóveis. O ranking de compatibilidade será incluído quando a aba PORTFOLIO estiver ativa.</p>') +
+    secao(8, 'Próximo passo recomendado', 'ia',
+      '<div class="destaque"><b>' + e(a.proximoPasso && a.proximoPasso.acao) + '</b><br>' +
+      e(a.proximoPasso && a.proximoPasso.justificativa) + '</div>' +
+      ((a.alertas && a.alertas.length) ? '<div style="margin-top:8px;"><b>Pontos de atenção</b></div>' + lista(a.alertas) : '')) +
+    '<div class="rodape">Documento interno de apoio ao atendimento. As seções marcadas como “Leitura da IA” são inferências a partir do que o comprador declarou — confirme tudo no contato. ' +
+      'Não é avaliação definitiva nem decisão automatizada sobre o comprador. Gerado em ' + e(dataHora_(new Date())) + '.</div>' +
+    '</div></body></html>';
+
+  return Utilities.newBlob(html, 'text/html', 'dossie.html')
+    .getAs('application/pdf')
+    .setName('Dossie-' + c.idCadastro + '.pdf');
+}
+
+// ── E-mails da Fase 2 ───────────────────────────────────────────
+
+function enviarEmailDossie_(c, a, pdf, urlPdf) {
+  var e = escaparHtml_;
+  var assunto = '[' + c.idCadastro + '] Dossiê — ' + c.nome + ' · ' + c.objetivo;
+  var html =
+    '<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1f2933;">' +
+      '<div style="background:#0b1f3a;color:#fff;padding:16px 20px;border-radius:8px 8px 0 0;">' +
+        '<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#f0c674;">Dossiê pronto · ' + e(c.idCadastro) + '</div>' +
+        '<div style="font-size:18px;font-weight:bold;margin-top:2px;">' + e(c.nome) + '</div>' +
+      '</div>' +
+      '<div style="border:1px solid #e2e8f0;border-top:none;padding:20px;border-radius:0 0 8px 8px;">' +
+        '<p style="margin:0 0 12px;"><b>Próximo passo:</b> ' + e(a.proximoPasso && a.proximoPasso.acao) + '</p>' +
+        '<p style="margin:0 0 16px;color:#475569;">' + e(a.leituraMotivacao && a.leituraMotivacao.resumo) + '</p>' +
+        '<a href="' + linkWhatsApp_(c) + '" style="display:block;text-align:center;background:#25D366;color:#fff;font-weight:bold;text-decoration:none;padding:12px;border-radius:6px;margin-bottom:10px;">Falar com ' + e(c.nome) + ' no WhatsApp</a>' +
+        '<p style="font-size:12px;color:#94a3b8;margin:12px 0 0;">O dossiê completo está em PDF, anexo. Cópia no Drive: <a href="' + e(urlPdf) + '">abrir</a>.</p>' +
+      '</div>' +
+    '</div>';
+  GmailApp.sendEmail(emailGestao_(), assunto,
+    'Dossiê do cadastro ' + c.idCadastro + ' em anexo.\nPróximo passo: ' + (a.proximoPasso && a.proximoPasso.acao) + '\nDrive: ' + urlPdf,
+    { htmlBody: html, name: CONFIG.REMETENTE_NOME, attachments: [pdf] });
+}
+
+function avisarErroIA_(c, msg) {
+  try {
+    GmailApp.sendEmail(emailGestao_(), '[' + c.idCadastro + '] Falha ao gerar o dossiê',
+      'A IA falhou ' + IA.MAX_TENTATIVAS + ' vezes para o cadastro ' + c.idCadastro + ' (' + c.nome + ').\n' +
+      'Último erro: ' + msg + '\n\nO cadastro está salvo e o primeiro e-mail já foi enviado. ' +
+      'Para tentar de novo: na planilha, mude o status para PENDENTE_IA e zere "tentativasIA".',
+      { name: CONFIG.REMETENTE_NOME });
+  } catch (e) { /* sem e-mail, o status ERRO_IA na planilha continua sinalizando */ }
 }
 
 
@@ -458,6 +827,31 @@ function testarCadastro() {
     chaveEnvio: Utilities.getUuid()
   }) } });
   Logger.log(resp.getContent());
+}
+
+// Mostra no registro EXATAMENTE o que seria enviado à IA (não chama a OpenAI).
+function preverEntradaIA() {
+  var aba = abaCadastros_();
+  var ultima = aba.getLastRow();
+  if (ultima < 2) { Logger.log('Nenhum cadastro na planilha.'); return; }
+  var c = lerLinha_(aba, ultima);
+  Logger.log('Cadastro ' + c.idCadastro + ' — dados enviados à IA:\n' + JSON.stringify(montarEntradaIA_(c), null, 2));
+}
+
+// Gera agora o dossiê dos cadastros em PENDENTE_IA (sem esperar o gatilho).
+function testarIA() {
+  if (!PropertiesService.getScriptProperties().getProperty('OPENAI_API_KEY')) {
+    Logger.log('Falta OPENAI_API_KEY em ⚙ Configurações do projeto → Propriedades do script.');
+    return;
+  }
+  processarIA_(Date.now());
+  var aba = abaCadastros_();
+  var ultima = aba.getLastRow();
+  for (var l = 2; l <= ultima; l++) {
+    var c = lerLinha_(aba, l);
+    Logger.log(c.idCadastro + ' → ' + c.status + (c.dossiePdfUrl ? ' · ' + c.dossiePdfUrl : '') +
+      (c.ultimoErro ? ' · ' + c.ultimoErro : ''));
+  }
 }
 
 function json_(obj) {
