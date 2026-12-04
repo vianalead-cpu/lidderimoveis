@@ -85,10 +85,14 @@
 //   Cada foto vai para a pasta do Drive "LIDDER — Fotos dos imóveis" com
 //   acesso "qualquer pessoa com o link pode ver" e a URL fica na coluna
 //   "fotos" da aba PORTFOLIO (lista JSON).
+//
+// PREÇO PROMOCIONAL: coluna "precoOriginal" (Q) da aba PORTFOLIO, campo
+//   "Preço original" no ADM. Se estiver preenchida e MAIOR que "preco", o
+//   site mostra o original riscado e o "preco" em destaque, com o % de desconto.
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-04.8';
+var VERSAO_CODIGO = '2026-12-04.9';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -724,9 +728,9 @@ var ABA_PORTFOLIO = 'PORTFOLIO';
 // As colunas depois de atualizadoEm são os dados PÚBLICOS que o site mostra
 // na lista de opções (a descricao é só interna/IA e nunca vai para o site).
 var CAB_PORTFOLIO = ['idImovel', 'papel', 'titulo', 'descricao', 'ativo', 'criadoEm', 'atualizadoEm',
-  'preco', 'area', 'quartos', 'vagas', 'situacao', 'ocupacao', 'destaque', 'pagina', 'fotos'];
+  'preco', 'area', 'quartos', 'vagas', 'situacao', 'ocupacao', 'destaque', 'pagina', 'fotos', 'precoOriginal'];
 var SITUACOES = ['Novo', 'Revenda'];
-var CACHE_MIX = 'mix_publico_v2';
+var CACHE_MIX = 'mix_publico_v3';
 var PAPEIS = { ISCA: 'ISCA', AFIM: 'AFIM' };
 var ADM = { SESSAO_SEG: 6 * 60 * 60, MAX_FALHAS: 5, BLOQUEIO_SEG: 15 * 60, MAX_DESCRICAO: 5000 };
 var FOTOS = { MAX: 3, MAX_BYTES: 4 * 1024 * 1024, PASTA: 'LIDDER — Fotos dos imóveis', PROP_PASTA: 'FOTOS_PASTA_ID' };
@@ -805,6 +809,7 @@ function mixPublico_() {
         papel: im.papel === PAPEIS.ISCA ? PAPEIS.ISCA : PAPEIS.AFIM,
         titulo: String(im.titulo || ''),
         preco: numero_(im.preco),
+        precoOriginal: precoOriginal_(im),
         area: numero_(im.area),
         quartos: String(im.quartos || ''),
         vagas: numero_(im.vagas),
@@ -816,6 +821,13 @@ function mixPublico_() {
     });
   try { cache.put(CACHE_MIX, JSON.stringify(lista), 300); } catch (err) { /* lista grande demais p/ cache: segue sem */ }
   return lista;
+}
+
+// "Preço original" (coluna precoOriginal) só vale se for MAIOR que o "Preço":
+// aí o site mostra o original riscado e o Preço como promocional. Senão → null.
+function precoOriginal_(im) {
+  var de = numero_(im.precoOriginal), por = numero_(im.preco);
+  return de && por && de > por ? de : null;
 }
 
 function limparCacheMix_() { CacheService.getScriptCache().remove(CACHE_MIX); }
@@ -884,6 +896,7 @@ function salvarImovel_(im) {
     reg.ativo = im.ativo === false ? 'NÃO' : 'SIM';
     reg.atualizadoEm = agora;
     reg.preco = numero_(im.preco) || '';
+    reg.precoOriginal = precoOriginal_(im) || '';
     reg.area = numero_(im.area) || '';
     reg.quartos = texto_(im.quartos, 60);
     reg.vagas = numero_(im.vagas) === null ? '' : numero_(im.vagas);
@@ -1015,7 +1028,7 @@ function paginaPublica_(id) {
   if (alvo) {
     imovel = {
       codigo: String(alvo.idImovel), titulo: String(alvo.titulo || ''),
-      preco: numero_(alvo.preco), area: numero_(alvo.area), quartos: String(alvo.quartos || ''),
+      preco: numero_(alvo.preco), precoOriginal: precoOriginal_(alvo), area: numero_(alvo.area), quartos: String(alvo.quartos || ''),
       vagas: numero_(alvo.vagas), situacao: SITUACOES.indexOf(String(alvo.situacao)) >= 0 ? String(alvo.situacao) : '',
       ocupacao: String(alvo.ocupacao || ''), destaque: String(alvo.destaque || ''),
       fotos: alvo.fotos,
@@ -1590,7 +1603,7 @@ function portfolioParaIA_() {
         titulo: mascararContatosImovel_(im.titulo),
         descricao: mascararContatosImovel_(im.descricao),
         ficha: {
-          preco: numero_(im.preco), areaM2: numero_(im.area), quartos: String(im.quartos || ''),
+          preco: numero_(im.preco), precoOriginalAntesDoDesconto: precoOriginal_(im), areaM2: numero_(im.area), quartos: String(im.quartos || ''),
           vagas: numero_(im.vagas), situacao: String(im.situacao || ''),
           ocupacao: mascararContatosImovel_(String(im.ocupacao || '')), destaque: mascararContatosImovel_(String(im.destaque || ''))
         }

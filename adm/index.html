@@ -284,13 +284,15 @@
         <legend>Ficha pública <small>— aparece no site, em “Quero ver as opções”</small></legend>
         <div class="ficha-grid">
           <label><span>Preço (R$)</span><input class="input" data-campo="preco" inputmode="numeric" placeholder="949.000"></label>
+          <label><span>Preço original (R$)</span><input class="input" data-campo="precoOriginal" inputmode="numeric" placeholder="só se houver desconto"></label>
           <label><span>Área (m²)</span><input class="input" data-campo="area" inputmode="numeric" placeholder="98"></label>
           <label><span>Vagas</span><input class="input" data-campo="vagas" inputmode="numeric" placeholder="2"></label>
           <label><span>Situação</span><select class="input" data-campo="situacao"><option value="">—</option><option>Novo</option><option>Revenda</option></select></label>
-          <label class="meia"><span>Quartos</span><input class="input" data-campo="quartos" maxlength="60" placeholder="3 quartos (1 suíte)"></label>
+          <label><span>Quartos</span><input class="input" data-campo="quartos" maxlength="60" placeholder="3 quartos (1 suíte)"></label>
           <label class="meia"><span>Ocupação / visita</span><input class="input" data-campo="ocupacao" maxlength="80" placeholder="Desocupado · visita no mesmo dia"></label>
           <label class="larga"><span>Destaque (1 frase)</span><input class="input" data-campo="destaque" maxlength="120" placeholder="Vista definitiva para o parque e varanda gourmet"></label>
         </div>
+        <div class="fotos-dica">Promoção: preencha “Preço original” com o valor antigo (maior). O site mostra esse valor riscado e o “Preço” em destaque, com o % de desconto. Vazio = preço normal.</div>
       </fieldset>
       <fieldset class="ficha fotos-box">
         <legend>Fotos <small>— até 3, aparecem no carrossel do site; a 1ª é a capa</small></legend>
@@ -423,7 +425,7 @@
         q('.ativo').checked = im.ativo !== false;
         card.querySelectorAll('[data-campo]').forEach(el => {
           const v = im[el.dataset.campo];
-          el.value = v === null || v === undefined ? '' : (el.dataset.campo === 'preco' && v !== '' ? Number(v).toLocaleString('pt-BR') : v);
+          el.value = v === null || v === undefined ? '' : (/^preco/.test(el.dataset.campo) && v !== '' ? Number(v).toLocaleString('pt-BR') : v);
         });
         definirPapel(card, im.papel);
         paginaParaCampos(card, im.pagina);
@@ -611,6 +613,11 @@
       imovel.fotos = card.fotos.slice(0, 3);
       if (!imovel.titulo) { estado(card, 'Dê um nome ao imóvel antes de salvar.', 'erro'); q('.titulo').focus(); return; }
       if (!imovel.descricao) { estado(card, 'Escreva a descrição do imóvel.', 'erro'); q('.descricao').focus(); return; }
+      const reais = (t) => Number(String(t || '').replace(/[.,]\d{1,2}$/, '').replace(/\D/g, '')) || 0;
+      if (imovel.precoOriginal && reais(imovel.precoOriginal) <= reais(imovel.preco)) {
+        estado(card, 'O “Preço original” deve ser maior que o “Preço” (o preço com desconto). Corrija ou deixe vazio.', 'erro');
+        q('[data-campo=precoOriginal]').focus(); return;
+      }
       q('.salvar').disabled = true; q('.salvar').textContent = 'Salvando…';
       try {
         const r = await api('adm_salvar', { imovel });
