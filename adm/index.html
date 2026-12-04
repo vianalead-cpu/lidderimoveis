@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>ADM — Mix da campanha · Lidder Imóveis</title>
+  <style>
+    :root {
+      --navy: #0b1f3a; --navy-2: #12305a; --ink: #0f172a; --muted: #5b6b82; --line: #dfe5ee;
+      --bg: #f4f6fa; --card: #fff; --accent: #c8963e; --brand: #1f5fd6; --brand-soft: #eaf1ff;
+      --danger: #c0392b; --ok: #1f9d63; --warn: #b7791f;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-height: 100vh; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+    button, input, textarea { font: inherit; color: inherit; }
+
+    /* Topo */
+    .top { background: var(--navy); color: #fff; }
+    .top-in { max-width: 980px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; gap: 12px; }
+    .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .04em; }
+    .logo-mark { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: linear-gradient(135deg, var(--accent), #e8bd6a); color: var(--navy); font-weight: 800; }
+    .tag { font-size: .72rem; letter-spacing: .08em; padding: 3px 8px; border-radius: 99px; background: rgba(255,255,255,.12); color: #c7d3e6; }
+    .top .sp { flex: 1; }
+    .link-btn { background: none; border: 1px solid rgba(255,255,255,.25); color: #dbe4f3; padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: .85rem; }
+    .link-btn:hover { background: rgba(255,255,255,.08); }
+
+    /* Login */
+    .login { min-height: calc(100vh - 58px); display: grid; place-items: center; padding: 24px 16px; }
+    .login-card { width: 100%; max-width: 380px; background: var(--card); border-radius: 16px; padding: 30px 26px; box-shadow: 0 20px 50px rgba(11,31,58,.10); }
+    .login-card h1 { margin: 0 0 6px; font-size: 1.3rem; }
+    .login-card p { margin: 0 0 20px; color: var(--muted); font-size: .93rem; }
+
+    /* Campos */
+    .input { width: 100%; padding: 12px 13px; font-size: 1rem; background: #fff; border: 1.5px solid var(--line); border-radius: 10px; transition: border-color .15s, box-shadow .15s; }
+    .input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 4px rgba(31,95,214,.12); }
+    textarea.input { resize: vertical; min-height: 170px; line-height: 1.5; font-size: .95rem; }
+    .label { display: block; font-weight: 600; font-size: .85rem; margin-bottom: 6px; }
+
+    .btn { border: 0; border-radius: 10px; padding: 11px 16px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; transition: background .15s, opacity .15s; }
+    .btn:disabled { opacity: .6; cursor: wait; }
+    .btn-primary { background: var(--navy); color: #fff; }
+    .btn-primary:hover { background: var(--navy-2); }
+    .btn-soft { background: var(--brand-soft); color: var(--brand); }
+    .btn-soft:hover { background: #dce8ff; }
+    .btn-ghost { background: transparent; border: 1.5px solid var(--line); color: var(--muted); }
+    .btn-ghost:hover { color: var(--danger); border-color: #f0c4be; }
+    .full { width: 100%; }
+    .msg { margin: 12px 0 0; padding: 10px 12px; border-radius: 9px; font-size: .88rem; background: #fdecea; color: var(--danger); }
+
+    /* Painel */
+    .wrap { max-width: 980px; margin: 0 auto; padding: 26px 20px 60px; }
+    .head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-bottom: 18px; }
+    .head h1 { margin: 0; font-size: 1.5rem; letter-spacing: -.01em; }
+    .head p { margin: 4px 0 0; color: var(--muted); font-size: .93rem; max-width: 60ch; line-height: 1.5; }
+    .head .sp { flex: 1; }
+
+    .stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+    .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; min-width: 130px; }
+    .stat b { display: block; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+    .stat span { color: var(--muted); font-size: .8rem; }
+    .stat.alerta { border-color: #f1d9a8; background: #fffaf0; }
+    .stat.alerta span { color: var(--warn); }
+    .meta { flex: 1; min-width: 220px; }
+    .meta-bar { height: 8px; background: #e7ecf4; border-radius: 99px; overflow: hidden; margin: 8px 0 4px; }
+    .meta-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), #e8bd6a); border-radius: 99px; transition: width .3s; }
+
+    .lista { display: grid; gap: 14px; }
+    .vazio { text-align: center; padding: 46px 20px; border: 2px dashed var(--line); border-radius: 16px; color: var(--muted); background: #fbfcfe; }
+    .vazio b { display: block; color: var(--ink); font-size: 1.05rem; margin-bottom: 6px; }
+
+    .imovel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: 0 2px 6px rgba(11,31,58,.04); transition: border-color .15s, opacity .15s; }
+    .imovel.sujo { border-color: #f1d9a8; }
+    .imovel.inativo { opacity: .65; }
+    .imovel-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+    .codigo { font-size: .75rem; font-weight: 700; color: var(--muted); background: #f1f4f9; padding: 4px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+    .titulo { flex: 1; min-width: 200px; font-weight: 700; font-size: 1.02rem; }
+
+    .seg { display: inline-flex; background: #f1f4f9; border-radius: 10px; padding: 3px; }
+    .seg button { border: 0; background: transparent; padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: .85rem; font-weight: 600; color: var(--muted); }
+    .seg button[aria-pressed="true"].isca { background: var(--accent); color: #fff; }
+    .seg button[aria-pressed="true"].afim { background: var(--navy); color: #fff; }
+
+    .imovel-foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+    .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: .86rem; color: var(--muted); user-select: none; }
+    .switch input { position: absolute; opacity: 0; }
+    .switch .trk { width: 36px; height: 20px; border-radius: 99px; background: #cfd8e5; position: relative; transition: background .15s; }
+    .switch .trk::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+    .switch input:checked + .trk { background: var(--ok); }
+    .switch input:checked + .trk::after { transform: translateX(16px); }
+    .switch input:focus-visible + .trk { outline: 3px solid rgba(31,95,214,.4); outline-offset: 2px; }
+    .estado { font-size: .8rem; color: var(--muted); }
+    .estado.sujo { color: var(--warn); font-weight: 600; }
+    .estado.erro { color: var(--danger); font-weight: 600; }
+    .imovel-foot .sp { flex: 1; }
+    .contagem { font-size: .75rem; color: #9aa7b9; text-align: right; margin-top: 4px; }
+
+    .dica { background: var(--brand-soft); color: #1e3a74; border-radius: 12px; padding: 12px 14px; font-size: .86rem; line-height: 1.5; margin-bottom: 18px; }
+    .dica b { color: var(--navy); }
+
+    .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: .9rem; box-shadow: 0 10px 30px rgba(0,0,0,.2); z-index: 10; }
+    .carregando { text-align: center; color: var(--muted); padding: 40px; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="top-in">
+      <div class="logo"><span class="logo-mark" aria-hidden="true">L</span> LIDDER IMÓVEIS</div>
+      <span class="tag">ADM</span>
+      <span class="sp"></span>
+      <button class="link-btn" id="sair" hidden>Sair</button>
+    </div>
+  </header>
+
+  <!-- LOGIN -->
+  <section class="login" id="tela-login">
+    <form class="login-card" id="form-login">
+      <h1>Área administrativa</h1>
+      <p>Cadastro do mix de imóveis da campanha.</p>
+      <label class="label" for="senha">Senha</label>
+      <input class="input" type="password" id="senha" autocomplete="current-password" required>
+      <button class="btn btn-primary full" style="margin-top:16px" id="entrar">Entrar</button>
+      <p class="msg" id="msg-login" role="alert" hidden></p>
+    </form>
+  </section>
+
+  <!-- PAINEL -->
+  <main class="wrap" id="tela-painel" hidden>
+    <div class="head">
+      <div>
+        <h1>Mix da campanha</h1>
+        <p>Descreva cada imóvel com suas palavras. A IA usa esses textos para analisar a oferta isca e cruzar o perfil de cada cliente com os imóveis afins no dossiê.</p>
+      </div>
+      <span class="sp"></span>
+      <button class="btn btn-primary" id="adicionar">+ Adicionar imóvel</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat meta">
+        <span>Imóveis ativos no mix · recomendado de 7 a 10</span>
+        <div class="meta-bar"><i id="meta-barra" style="width:0"></i></div>
+        <span id="meta-texto">0 de 7</span>
+      </div>
+      <div class="stat"><b id="n-isca">0</b><span>Isca (anunciados)</span></div>
+      <div class="stat"><b id="n-afim">0</b><span>Afins (alternativas)</span></div>
+    </div>
+
+    <div class="dica">
+      <b>O que escrever:</b> tipo, bairro/condomínio, metragem, quartos/suítes, vagas, preço e condições (financiamento, FGTS, permuta),
+      diferenciais, perfil de comprador indicado, objeções comuns, disponibilidade para visita e situação da documentação.
+      Marque como <b>Isca</b> o imóvel anunciado (1 a 3) e como <b>Afim</b> as alternativas.
+    </div>
+
+    <div class="lista" id="lista"><div class="carregando">Carregando…</div></div>
+  </main>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <template id="tpl-imovel">
+    <article class="imovel">
+      <div class="imovel-top">
+        <span class="codigo">NOVO</span>
+        <input class="input titulo" maxlength="80" placeholder="Nome curto do imóvel (ex.: LAND 226 — Casa 3 suítes)" aria-label="Nome do imóvel">
+        <div class="seg" role="group" aria-label="Papel na campanha">
+          <button type="button" class="isca" data-papel="ISCA" aria-pressed="false">Isca</button>
+          <button type="button" class="afim" data-papel="AFIM" aria-pressed="true">Afim</button>
+        </div>
+      </div>
+      <textarea class="input descricao" maxlength="5000" aria-label="Descrição do imóvel"
+        placeholder="Ex.: Casa térrea em condomínio fechado no bairro X, 250 m² de construção, 3 suítes, 4 vagas, piscina e área gourmet. R$ 1.250.000, aceita financiamento e FGTS; proprietário aceita permuta por apto de menor valor. Ideal para família com filhos que quer segurança e lazer. Objeção comum: distância do centro (15 min). Visitas: seg a sáb com 24h de aviso. Documentação: matrícula ok, IPTU em dia."></textarea>
+      <div class="contagem"><span class="n">0</span>/5000</div>
+      <div class="imovel-foot">
+        <label class="switch"><input type="checkbox" class="ativo" checked><span class="trk" aria-hidden="true"></span> Ativo na análise da IA</label>
+        <span class="estado"></span>
+        <span class="sp"></span>
+        <button type="button" class="btn btn-ghost excluir">Excluir</button>
+        <button type="button" class="btn btn-soft salvar">Salvar</button>
+      </div>
+    </article>
+  </template>
+
+  <script>
+    // Mesma URL do App da Web usada pelo formulário do site.
+    const ENDPOINT = 'https://script.google.com/macros/s/AKfycbxH1Bpb_FAYs6lPsJXcLUfMMzdA_qfJpIwLQWF3Bg_NwLSRNHVscX2cVWNk9lZ9THJF7g/exec';
+    const META_MIN = 7, META_MAX = 10;
+    const $ = (id) => document.getElementById(id);
+    let token = sessionStorage.getItem('lidder_adm_token') || '';
+
+    async function api(acao, dados = {}) {
+      const resp = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ acao, token, ...dados }) });
+      const json = await resp.json();
+      if (json.erro === 'nao_autenticado') { sair(true); throw new Error('Sessão expirada. Entre de novo.'); }
+      return json;
+    }
+
+    function toast(msg) {
+      const t = $('toast'); t.textContent = msg; t.hidden = false;
+      clearTimeout(toast.timer); toast.timer = setTimeout(() => { t.hidden = true; }, 2600);
+    }
+
+    // ── Login ───────────────────────────────────────────
+    const ERROS_LOGIN = {
+      senha_incorreta: 'Senha incorreta.',
+      bloqueado: 'Muitas tentativas erradas. Aguarde 15 minutos.',
+      senha_nao_configurada: 'Senha do ADM ainda não configurada no Apps Script (propriedade ADM_SENHA).'
+    };
+    $('form-login').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = $('msg-login'); msg.hidden = true;
+      $('entrar').disabled = true; $('entrar').textContent = 'Entrando…';
+      try {
+        const r = await api('adm_login', { senha: $('senha').value });
+        if (!r.ok) throw new Error(ERROS_LOGIN[r.erro] || 'Não foi possível entrar.');
+        token = r.token; sessionStorage.setItem('lidder_adm_token', token);
+        $('senha').value = '';
+        abrirPainel();
+      } catch (err) {
+        msg.textContent = err.message.includes('fetch') ? 'Sem conexão com o servidor.' : err.message; msg.hidden = false;
+      } finally {
+        $('entrar').disabled = false; $('entrar').textContent = 'Entrar';
+      }
+    });
+
+    function sair(expirou) {
+      if (!expirou && token) api('adm_sair').catch(() => {});
+      token = ''; sessionStorage.removeItem('lidder_adm_token');
+      $('tela-painel').hidden = true; $('sair').hidden = true; $('tela-login').hidden = false;
+      if (expirou) { $('msg-login').textContent = 'Sessão expirada. Entre de novo.'; $('msg-login').hidden = false; }
+    }
+    $('sair').addEventListener('click', () => {
+      if (document.querySelector('.imovel.sujo') && !confirm('Há alterações não salvas. Sair mesmo assim?')) return;
+      sair(false);
+    });
+
+    // ── Painel ──────────────────────────────────────────
+    async function abrirPainel() {
+      $('tela-login').hidden = true; $('tela-painel').hidden = false; $('sair').hidden = false;
+      $('lista').innerHTML = '<div class="carregando">Carregando…</div>';
+      try {
+        const r = await api('adm_listar');
+        if (!r.ok) throw new Error('Não foi possível carregar os imóveis.');
+        $('lista').innerHTML = '';
+        // Mais recente primeiro (igual a quando se adiciona um novo).
+        r.imoveis.slice().reverse().forEach(im => $('lista').appendChild(criarCard(im)));
+        atualizarResumo();
+      } catch (err) {
+        $('lista').innerHTML = '<div class="vazio">' + err.message + '</div>';
+      }
+    }
+
+    function criarCard(im) {
+      const card = $('tpl-imovel').content.firstElementChild.cloneNode(true);
+      const q = (s) => card.querySelector(s);
+      card.dados = im || null;
+      if (im) {
+        q('.codigo').textContent = im.idImovel;
+        q('.titulo').value = im.titulo || '';
+        q('.descricao').value = im.descricao || '';
+        q('.ativo').checked = im.ativo !== false;
+        definirPapel(card, im.papel);
+        estado(card, 'Salvo · ' + (im.atualizadoEm || ''));
+      } else {
+        card.classList.add('sujo');
+        estado(card, 'Novo — ainda não salvo', 'sujo');
+      }
+      q('.n').textContent = q('.descricao').value.length;
+      card.classList.toggle('inativo', !q('.ativo').checked);
+
+      const sujar = () => { card.classList.add('sujo'); estado(card, 'Alterações não salvas', 'sujo'); };
+      q('.titulo').addEventListener('input', sujar);
+      q('.descricao').addEventListener('input', () => { q('.n').textContent = q('.descricao').value.length; sujar(); });
+      q('.ativo').addEventListener('change', () => { card.classList.toggle('inativo', !q('.ativo').checked); sujar(); atualizarResumo(); });
+      card.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { definirPapel(card, b.dataset.papel); sujar(); atualizarResumo(); }));
+      q('.salvar').addEventListener('click', () => salvar(card));
+      q('.excluir').addEventListener('click', () => excluir(card));
+      return card;
+    }
+
+    function definirPapel(card, papel) {
+      card.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.papel === papel)));
+    }
+    const papelDe = (card) => card.querySelector('.seg button[aria-pressed="true"]').dataset.papel;
+
+    function estado(card, texto, tipo) {
+      const el = card.querySelector('.estado');
+      el.textContent = texto; el.className = 'estado' + (tipo ? ' ' + tipo : '');
+    }
+
+    function atualizarResumo() {
+      const cards = [...document.querySelectorAll('#lista .imovel')];
+      const ativos = cards.filter(c => c.querySelector('.ativo').checked);
+      const iscas = ativos.filter(c => papelDe(c) === 'ISCA').length;
+      $('n-isca').textContent = iscas;
+      $('n-afim').textContent = ativos.length - iscas;
+      $('n-isca').parentElement.classList.toggle('alerta', ativos.length > 0 && (iscas < 1 || iscas > 3));
+      $('meta-barra').style.width = Math.min(100, ativos.length / META_MIN * 100) + '%';
+      $('meta-texto').textContent = ativos.length < META_MIN
+        ? ativos.length + ' de ' + META_MIN + ' (mínimo recomendado)'
+        : ativos.length + (ativos.length > META_MAX ? ' — acima do recomendado (' + META_MAX + ')' : ' — dentro do recomendado');
+      if (!cards.length) {
+        $('lista').innerHTML = '<div class="vazio"><b>Nenhum imóvel cadastrado ainda</b>Clique em “+ Adicionar imóvel” para começar o mix da campanha.</div>';
+      }
+    }
+
+    $('adicionar').addEventListener('click', () => {
+      const v = $('lista').querySelector('.vazio, .carregando'); if (v) v.remove();
+      const card = criarCard(null);
+      $('lista').prepend(card);
+      atualizarResumo();
+      card.querySelector('.titulo').focus();
+    });
+
+    async function salvar(card) {
+      const q = (s) => card.querySelector(s);
+      const imovel = {
+        idImovel: card.dados ? card.dados.idImovel : '',
+        titulo: q('.titulo').value.trim(),
+        descricao: q('.descricao').value.trim(),
+        papel: papelDe(card),
+        ativo: q('.ativo').checked
+      };
+      if (!imovel.titulo) { estado(card, 'Dê um nome ao imóvel antes de salvar.', 'erro'); q('.titulo').focus(); return; }
+      if (!imovel.descricao) { estado(card, 'Escreva a descrição do imóvel.', 'erro'); q('.descricao').focus(); return; }
+      q('.salvar').disabled = true; q('.salvar').textContent = 'Salvando…';
+      try {
+        const r = await api('adm_salvar', { imovel });
+        if (!r.ok) throw new Error(r.erro === 'servidor_ocupado' ? 'Servidor ocupado, tente de novo.' : 'Não foi possível salvar (' + r.erro + ').');
+        card.dados = r.imovel;
+        q('.codigo').textContent = r.imovel.idImovel;
+        card.classList.remove('sujo');
+        estado(card, 'Salvo · ' + r.imovel.atualizadoEm);
+        toast(r.imovel.idImovel + ' salvo');
+        atualizarResumo();
+      } catch (err) {
+        estado(card, err.message, 'erro');
+      } finally {
+        q('.salvar').disabled = false; q('.salvar').textContent = 'Salvar';
+      }
+    }
+
+    async function excluir(card) {
+      const nome = card.querySelector('.titulo').value.trim() || 'este imóvel';
+      if (!card.dados) { card.remove(); atualizarResumo(); return; }
+      if (!confirm('Excluir "' + nome + '" do mix? Essa ação não pode ser desfeita.\n\nPara só tirar da análise da IA, desligue "Ativo na análise".')) return;
+      try {
+        const r = await api('adm_excluir', { idImovel: card.dados.idImovel });
+        if (!r.ok) throw new Error('Não foi possível excluir.');
+        card.remove(); toast('Imóvel excluído'); atualizarResumo();
+      } catch (err) {
+        estado(card, err.message, 'erro');
+      }
+    }
+
+    window.addEventListener('beforeunload', (e) => {
+      if (document.querySelector('.imovel.sujo')) { e.preventDefault(); e.returnValue = ''; }
+    });
+
+    if (token) abrirPainel();
+  </script>
+</body>
+</html>

@@ -48,6 +48,11 @@
 //   Configuração (Propriedades do script):
 //     OPENAI_API_KEY = chave da OpenAI (obrigatória; nunca no código)
 //     OPENAI_MODEL   = modelo (opcional; padrão em IA.MODELO_PADRAO)
+//
+// PÁGINA ADM (lidderimoveis.com/adm) — mix de imóveis da campanha:
+//   ADM_SENHA = senha de acesso (Propriedades do script; nunca no código).
+//   Os imóveis ficam na aba PORTFOLIO (ISCA = anunciado, AFIM = alternativa).
+//
 //   Funções para rodar no editor:
 //     preverEntradaIA → mostra no registro EXATAMENTE o que seria enviado à IA
 //     testarIA        → gera agora o dossiê dos cadastros em PENDENTE_IA
@@ -108,6 +113,15 @@ function doPost(e) {
     d = JSON.parse((e && e.postData && e.postData.contents) || '{}');
   } catch (err) {
     return json_({ ok: false, erro: 'corpo_invalido' });
+  }
+  // Página ADM (lidderimoveis.com/adm): ações "adm_*", protegidas por senha.
+  if (String(d.acao || '').indexOf('adm_') === 0) {
+    try {
+      return json_(rotaAdm_(d));
+    } catch (err) {
+      console.error('Falha no ADM: ' + (err && err.message || err));
+      return json_({ ok: false, erro: 'erro_interno' });
+    }
   }
   if (d.acao !== 'cadastro') return json_({ ok: false, erro: 'acao_desconhecida' });
   // Campo-isca invisível: só robôs preenchem. Responde "ok" sem gravar nada.
@@ -444,6 +458,150 @@ function reenviarEmailsPendentes_() {
     lock.releaseLock();
   }
   ids.forEach(enviarEmailCadastro_);
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// ADM — PORTFÓLIO DA CAMPANHA (página lidderimoveis.com/adm)
+// ═══════════════════════════════════════════════════════════════
+// Cada imóvel do mix é um texto livre + papel (ISCA = anunciado / AFIM =
+// alternativa). A senha fica SÓ em Propriedades do script → ADM_SENHA.
+// Login gera um token de sessão (6 h, CacheService). 5 senhas erradas
+// seguidas bloqueiam o login por 15 min.
+
+var ABA_PORTFOLIO = 'PORTFOLIO';
+var CAB_PORTFOLIO = ['idImovel', 'papel', 'titulo', 'descricao', 'ativo', 'criadoEm', 'atualizadoEm'];
+var PAPEIS = { ISCA: 'ISCA', AFIM: 'AFIM' };
+var ADM = { SESSAO_SEG: 6 * 60 * 60, MAX_FALHAS: 5, BLOQUEIO_SEG: 15 * 60, MAX_DESCRICAO: 5000 };
+
+function rotaAdm_(d) {
+  if (d.acao === 'adm_login') return admLogin_(d.senha);
+  if (!sessaoAdmValida_(d.token)) return { ok: false, erro: 'nao_autenticado' };
+  if (d.acao === 'adm_listar') return { ok: true, imoveis: listarPortfolio_() };
+  if (d.acao === 'adm_salvar') return salvarImovel_(d.imovel || {});
+  if (d.acao === 'adm_excluir') return excluirImovel_(d.idImovel);
+  if (d.acao === 'adm_sair') {
+    CacheService.getScriptCache().remove('adm_' + d.token);
+    return { ok: true };
+  }
+  return { ok: false, erro: 'acao_desconhecida' };
+}
+
+function admLogin_(senha) {
+  var senhaCerta = PropertiesService.getScriptProperties().getProperty('ADM_SENHA');
+  if (!senhaCerta) return { ok: false, erro: 'senha_nao_configurada' };
+  var cache = CacheService.getScriptCache();
+  var falhas = parseInt(cache.get('adm_falhas') || '0', 10);
+  if (falhas >= ADM.MAX_FALHAS) return { ok: false, erro: 'bloqueado' };
+
+  if (hash_(senha) !== hash_(senhaCerta)) {
+    cache.put('adm_falhas', String(falhas + 1), ADM.BLOQUEIO_SEG);
+    return { ok: false, erro: 'senha_incorreta' };
+  }
+  cache.remove('adm_falhas');
+  var token = Utilities.getUuid();
+  cache.put('adm_' + token, '1', ADM.SESSAO_SEG);
+  return { ok: true, token: token };
+}
+
+function sessaoAdmValida_(token) {
+  if (!token || !/^[A-Za-z0-9-]{8,64}$/.test(String(token))) return false;
+  return CacheService.getScriptCache().get('adm_' + token) === '1';
+}
+
+function hash_(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s || ''), Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+
+function abaPortfolio_() {
+  var ss = planilha_(false);
+  var aba = ss.getSheetByName(ABA_PORTFOLIO);
+  if (!aba) {
+    aba = ss.insertSheet(ABA_PORTFOLIO);
+    aba.getRange(1, 1, 1, CAB_PORTFOLIO.length).setValues([CAB_PORTFOLIO])
+      .setFontWeight('bold').setBackground('#c8963e').setFontColor('#ffffff');
+    aba.setFrozenRows(1);
+  }
+  return aba;
+}
+
+function listarPortfolio_() {
+  var aba = abaPortfolio_();
+  var ultima = aba.getLastRow();
+  if (ultima < 2) return [];
+  return aba.getRange(2, 1, ultima - 1, CAB_PORTFOLIO.length).getValues()
+    .filter(function (r) { return r[0]; })
+    .map(function (r) {
+      var o = {};
+      CAB_PORTFOLIO.forEach(function (col, i) { o[col] = r[i] instanceof Date ? dataHora_(r[i]) : r[i]; });
+      o.ativo = o.ativo !== 'NÃO';
+      return o;
+    });
+}
+
+function linhaPortfolio_(aba, idImovel) {
+  var ultima = aba.getLastRow();
+  if (ultima < 2 || !idImovel) return 0;
+  var ids = aba.getRange(2, 1, ultima - 1, 1).getValues();
+  for (var i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(idImovel)) return i + 2;
+  return 0;
+}
+
+function salvarImovel_(im) {
+  var titulo = texto_(im.titulo, 80);
+  var descricao = texto_(im.descricao, ADM.MAX_DESCRICAO);
+  var papel = PAPEIS[String(im.papel || '').toUpperCase()];
+  if (!titulo) return { ok: false, erro: 'titulo_obrigatorio' };
+  if (!papel) return { ok: false, erro: 'papel_invalido' };
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, erro: 'servidor_ocupado' };
+  try {
+    var aba = abaPortfolio_();
+    var agora = dataHora_(new Date());
+    var linha = im.idImovel ? linhaPortfolio_(aba, im.idImovel) : 0;
+    if (im.idImovel && !linha) return { ok: false, erro: 'imovel_nao_encontrado' };
+
+    var reg;
+    if (linha) {
+      reg = { idImovel: im.idImovel, criadoEm: aba.getRange(linha, CAB_PORTFOLIO.indexOf('criadoEm') + 1).getValue() };
+    } else {
+      var props = PropertiesService.getScriptProperties();
+      var n = parseInt(props.getProperty('ULTIMO_ID_IMOVEL') || '0', 10) + 1;
+      props.setProperty('ULTIMO_ID_IMOVEL', String(n));
+      reg = { idImovel: 'IMV-' + ('000' + n).slice(-3), criadoEm: agora };
+    }
+    reg.papel = papel;
+    reg.titulo = titulo;
+    reg.descricao = descricao;
+    reg.ativo = im.ativo === false ? 'NÃO' : 'SIM';
+    reg.atualizadoEm = agora;
+
+    var valores = CAB_PORTFOLIO.map(function (col) { return celulaSegura_(reg[col] instanceof Date ? dataHora_(reg[col]) : reg[col]); });
+    if (linha) aba.getRange(linha, 1, 1, CAB_PORTFOLIO.length).setValues([valores]);
+    else aba.appendRow(valores);
+
+    reg.ativo = reg.ativo === 'SIM';
+    if (reg.criadoEm instanceof Date) reg.criadoEm = dataHora_(reg.criadoEm);
+    return { ok: true, imovel: reg };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function excluirImovel_(idImovel) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, erro: 'servidor_ocupado' };
+  try {
+    var aba = abaPortfolio_();
+    var linha = linhaPortfolio_(aba, idImovel);
+    if (!linha) return { ok: false, erro: 'imovel_nao_encontrado' };
+    aba.deleteRow(linha);
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 
@@ -813,6 +971,10 @@ function configurar() {
     if (t.getHandlerFunction() === 'processarPendencias') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('processarPendencias').timeBased().everyMinutes(5).create();
+  abaPortfolio_();
+  if (!PropertiesService.getScriptProperties().getProperty('ADM_SENHA')) {
+    Logger.log('ATENÇÃO: crie a propriedade ADM_SENHA (senha da página /adm) em ⚙ Configurações do projeto → Propriedades do script.');
+  }
 
   Logger.log('Pronto: aba ' + CONFIG.ABA_CADASTROS + ' preparada, gatilho de pendências a cada 5 min.');
   Logger.log('Planilha: ' + ss.getUrl());
