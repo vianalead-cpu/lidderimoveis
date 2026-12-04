@@ -52,10 +52,15 @@
 // PÁGINA ADM (lidderimoveis.com/adm) — mix de imóveis da campanha:
 //   ADM_SENHA = senha de acesso (Propriedades do script; nunca no código).
 //   Os imóveis ficam na aba PORTFOLIO (ISCA = anunciado, AFIM = alternativa).
+//   Os imóveis ATIVOS vão para a IA junto com o cadastro: ela avalia a oferta
+//   isca para aquele comprador, ranqueia todo o mix e indica com qual imóvel
+//   abrir a conversa (seção 7 do dossiê). Telefones e e-mails escritos nas
+//   descrições dos imóveis são mascarados antes do envio.
 //
 //   Funções para rodar no editor:
-//     preverEntradaIA → mostra no registro EXATAMENTE o que seria enviado à IA
-//     testarIA        → gera agora o dossiê dos cadastros em PENDENTE_IA
+//     preverEntradaIA      → mostra no registro EXATAMENTE o que seria enviado à IA
+//     testarIA             → gera agora o dossiê dos cadastros em PENDENTE_IA
+//     refazerUltimoDossie  → refaz o dossiê do último cadastro (ex.: após mudar o mix)
 // ═══════════════════════════════════════════════════════════════
 
 var CONFIG = {
@@ -628,17 +633,70 @@ var PROMPT_SISTEMA_ = [
   '3. Separe sempre o que foi DECLARADO pelo comprador do que é sua LEITURA (inferência). Em "leituraMotivacao.sinais", cite apenas trechos ou fatos declarados que sustentam a leitura.',
   '4. Tudo que não foi informado e é relevante para a compra vai em "informacoesAEsclarecer" — nunca preencha lacunas por suposição.',
   '5. Os dados de contato vêm mascarados de propósito. Não tente reconstruí-los nem comente sobre eles.',
-  '6. Não recomende imóveis específicos: o portfólio ainda não foi fornecido.',
-  '7. Escreva em português do Brasil, em tom profissional e direto, para uso interno do corretor.',
-  '8. Perguntas para o primeiro contato: abertas, respeitosas, em ordem de prioridade (de 5 a 8 perguntas).'
+  '6. Escreva em português do Brasil, em tom profissional e direto, para uso interno do corretor.',
+  '7. Perguntas para o primeiro contato: abertas, respeitosas, em ordem de prioridade (de 5 a 8 perguntas).',
+  '',
+  'PORTFÓLIO DA CAMPANHA (campo "portfolio"):',
+  'Lista dos imóveis disponíveis, cada um com "codigo", "papel" e uma descrição livre escrita pela imobiliária.',
+  'ISCA = imóvel anunciado na campanha, que atraiu o comprador. AFIM = alternativa do mesmo perfil para oferecer.',
+  '8. Considere SOMENTE os imóveis da lista, sempre citados pelo "codigo" exato. Nunca cite imóvel que não está na lista.',
+  '9. Sobre os imóveis, use só o que está na descrição. Não invente metragem, preço, localização, lazer, condição de pagamento nem situação documental.',
+  '10. Compare o imóvel com o que o comprador DECLAROU (objetivo e motivo). Cada motivo do ranking liga um fato declarado a uma característica descrita do imóvel.',
+  '11. Não descarte nem rebaixe imóvel por suposição de renda, família ou estilo de vida não declarados: o que for decisivo e não foi dito vai em "aValidar".',
+  '12. Calibre a nota (0 a 100) pela força da evidência: com poucas informações declaradas, prefira notas moderadas e compatibilidade "indeterminada" ou "media". Acima de 85 só com vários pontos declarados batendo diretamente com a descrição.',
+  '13. Imóvel com pendência documental, ocupação que atrase a mudança ou restrição de pagamento indicada na descrição: diga isso em "aValidar" ou "pontosDeAtrito" e não o coloque como primeira opção sem justificar.',
+  '14. "analiseIsca": um item para CADA imóvel ISCA, dizendo se a oferta anunciada atende ao que o comprador declarou e onde pode haver atrito. "rankingImoveis": TODOS os imóveis da lista (ISCA e AFIM), do mais ao menos compatível, com no máximo 3 motivos e 3 pontos a validar curtos por imóvel.',
+  '15. "apresentacao": com qual imóvel abrir a conversa (pode ser a isca ou uma alternativa melhor) e quais 1 a 3 alternativas ter prontas.',
+  '16. Se a lista vier vazia, devolva "analiseIsca" e "rankingImoveis" vazios e, em "apresentacao", "abrirCom" vazio explicando que não há portfólio ativo.'
 ].join('\n');
 
 var SCHEMA_DOSSIE_ = {
   type: 'object',
   additionalProperties: false,
   required: ['leituraMotivacao', 'informacoesAEsclarecer', 'perguntasPrimeiroContato',
-             'estrategiaAbordagem', 'proximoPasso', 'alertas'],
+             'estrategiaAbordagem', 'proximoPasso', 'alertas',
+             'analiseIsca', 'rankingImoveis', 'apresentacao'],
   properties: {
+    analiseIsca: {
+      type: 'array',
+      description: 'Um item para cada imóvel ISCA do portfólio.',
+      items: {
+        type: 'object', additionalProperties: false,
+        required: ['codigo', 'aderencia', 'leitura', 'pontosFortes', 'pontosDeAtrito'],
+        properties: {
+          codigo: { type: 'string' },
+          aderencia: { type: 'string', enum: ['alta', 'media', 'baixa', 'indeterminada'] },
+          leitura: { type: 'string', description: 'Se a oferta anunciada atende ao que foi declarado, em 1 a 3 frases.' },
+          pontosFortes: { type: 'array', items: { type: 'string' } },
+          pontosDeAtrito: { type: 'array', items: { type: 'string' } }
+        }
+      }
+    },
+    rankingImoveis: {
+      type: 'array',
+      description: 'Todos os imóveis do portfólio, do mais ao menos compatível.',
+      items: {
+        type: 'object', additionalProperties: false,
+        required: ['codigo', 'posicao', 'nota', 'compatibilidade', 'motivos', 'aValidar'],
+        properties: {
+          codigo: { type: 'string' },
+          posicao: { type: 'integer' },
+          nota: { type: 'integer', description: '0 a 100, calibrada pela força da evidência declarada.' },
+          compatibilidade: { type: 'string', enum: ['alta', 'media', 'baixa', 'indeterminada'] },
+          motivos: { type: 'array', items: { type: 'string' }, description: 'Até 3: fato declarado ↔ característica descrita.' },
+          aValidar: { type: 'array', items: { type: 'string' }, description: 'Até 3 pontos a confirmar com o comprador.' }
+        }
+      }
+    },
+    apresentacao: {
+      type: 'object', additionalProperties: false,
+      required: ['abrirCom', 'alternativas', 'justificativa'],
+      properties: {
+        abrirCom: { type: 'string', description: 'Código do imóvel para abrir a conversa.' },
+        alternativas: { type: 'array', items: { type: 'string' }, description: '1 a 3 códigos de alternativas.' },
+        justificativa: { type: 'string' }
+      }
+    },
     leituraMotivacao: {
       type: 'object', additionalProperties: false, required: ['resumo', 'sinais'],
       properties: {
@@ -708,9 +766,33 @@ function anonimizarTexto_(texto, nome) {
   return t;
 }
 
+// Descrições de imóveis: mascara e-mails e telefones (de proprietário,
+// zelador etc.). Usa padrão de telefone mais estrito que anonimizarTexto_
+// para não estragar preços e metragens ("R$ 949.000", "98 m²").
+function mascararContatosImovel_(texto) {
+  return String(texto || '')
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, function (m) { return mascararEmail_(m); })
+    .replace(/(\+?55\s?)?\(?\b\d{2}\)?\s?9?\s?\d{4}[-.\s]?\d{4}\b/g, function (m) { return mascararTelefone_(m); });
+}
+
+// Imóveis ATIVOS do PORTFOLIO, no formato enviado à IA.
+function portfolioParaIA_() {
+  return listarPortfolio_()
+    .filter(function (im) { return im.ativo; })
+    .map(function (im) {
+      return {
+        codigo: String(im.idImovel),
+        papel: im.papel === PAPEIS.ISCA ? PAPEIS.ISCA : PAPEIS.AFIM,
+        titulo: mascararContatosImovel_(im.titulo),
+        descricao: mascararContatosImovel_(im.descricao)
+      };
+    });
+}
+
 // O que vai para a IA. Nome NÃO vai (o PDF recebe o nome direto da planilha).
-function montarEntradaIA_(c) {
+function montarEntradaIA_(c, portfolio) {
   return {
+    portfolio: portfolio || [],
     protocolo: c.idCadastro,
     dataCaptacao: c.emailEnviadoEm || c.recebidoEm,
     objetivo: c.objetivo,
@@ -742,16 +824,19 @@ function processarIA_(inicio) {
     var ids = dados.filter(function (r) { return r[iStatus] === STATUS.PENDENTE_IA; })
                    .map(function (r) { return r[iId]; })
                    .slice(0, IA.POR_EXECUCAO);
+    if (!ids.length) return;
+    var portfolio = portfolioParaIA_(); // lido uma vez por rodada
     for (var i = 0; i < ids.length; i++) {
       if (Date.now() - (inicio || Date.now()) > IA.TEMPO_MAX_MS) break;
-      gerarDossie_(ids[i]);
+      gerarDossie_(ids[i], portfolio);
     }
   } finally {
     lock.releaseLock();
   }
 }
 
-function gerarDossie_(idCadastro) {
+function gerarDossie_(idCadastro, portfolio) {
+  portfolio = portfolio || portfolioParaIA_();
   var aba = abaCadastros_();
   var linha = acharLinha_(aba, 'idCadastro', idCadastro);
   if (!linha) return;
@@ -760,7 +845,7 @@ function gerarDossie_(idCadastro) {
   var tentativas = (parseInt(c.tentativasIA, 10) || 0) + 1;
 
   try {
-    var analise = chamarOpenAI_(montarEntradaIA_(c));
+    var analise = normalizarPortfolioIA_(chamarOpenAI_(montarEntradaIA_(c, portfolio)), portfolio);
     var pdf = gerarPdfDossie_(c, analise);
     var arquivo = pastaDossies_().createFile(pdf);
     enviarEmailDossie_(c, analise, pdf, arquivo.getUrl());
@@ -768,7 +853,7 @@ function gerarDossie_(idCadastro) {
       status: STATUS.DOSSIE_OK,
       tentativasIA: tentativas,
       dossieEm: dataHora_(new Date()),
-      rankingImoveis: 'aguardando portfólio',
+      rankingImoveis: resumoRanking_(analise),
       dossie: JSON.stringify(analise).slice(0, 45000),
       dossiePdfUrl: arquivo.getUrl(),
       ultimoErro: ''
@@ -783,6 +868,67 @@ function gerarDossie_(idCadastro) {
     });
     if (esgotou) avisarErroIA_(c, msg);
   }
+}
+
+// Confere a resposta da IA contra o portfólio REAL: descarta códigos
+// inventados ou repetidos, limita notas a 0–100, reordena pela nota e
+// acrescenta título/papel vindos da planilha (nunca do texto da IA).
+function normalizarPortfolioIA_(a, portfolio) {
+  var mapa = {};
+  (portfolio || []).forEach(function (p) { mapa[p.codigo] = p; });
+  var unicos = function (lista) {
+    var vistos = {};
+    return (lista || []).filter(function (x) {
+      var cod = x && String(x.codigo || '').trim();
+      if (!cod || !mapa[cod] || vistos[cod]) return false;
+      x.codigo = cod; vistos[cod] = true; return true;
+    });
+  };
+  var curta = function (lista, n) { return (lista || []).filter(String).slice(0, n); };
+
+  var ranking = unicos(a.rankingImoveis).map(function (x, i) {
+    var nota = Math.round(Number(x.nota));
+    return {
+      codigo: x.codigo,
+      titulo: mapa[x.codigo].titulo,
+      papel: mapa[x.codigo].papel,
+      ordemIA: Number(x.posicao) || i + 1,
+      nota: isFinite(nota) ? Math.max(0, Math.min(100, nota)) : 0,
+      compatibilidade: x.compatibilidade || 'indeterminada',
+      motivos: curta(x.motivos, 3),
+      aValidar: curta(x.aValidar, 3)
+    };
+  });
+  ranking.sort(function (p, q) { return (q.nota - p.nota) || (p.ordemIA - q.ordemIA); });
+  ranking.forEach(function (x, i) { x.posicao = i + 1; delete x.ordemIA; });
+  a.rankingImoveis = ranking;
+
+  a.analiseIsca = unicos(a.analiseIsca)
+    .filter(function (x) { return mapa[x.codigo].papel === PAPEIS.ISCA; })
+    .map(function (x) {
+      x.titulo = mapa[x.codigo].titulo;
+      x.pontosFortes = curta(x.pontosFortes, 5);
+      x.pontosDeAtrito = curta(x.pontosDeAtrito, 5);
+      return x;
+    });
+
+  var ap = a.apresentacao || {};
+  var abrir = mapa[String(ap.abrirCom || '').trim()] ? String(ap.abrirCom).trim() : (ranking[0] ? ranking[0].codigo : '');
+  a.apresentacao = {
+    abrirCom: abrir,
+    alternativas: (ap.alternativas || []).map(function (s) { return String(s).trim(); })
+      .filter(function (s, i, arr) { return mapa[s] && s !== abrir && arr.indexOf(s) === i; }).slice(0, 3),
+    justificativa: ap.justificativa || ''
+  };
+  a.portfolioAnalisado = (portfolio || []).length;
+  return a;
+}
+
+// Texto curto para a coluna rankingImoveis da planilha.
+function resumoRanking_(a) {
+  if (!a.portfolioAnalisado) return 'sem portfólio ativo';
+  return a.rankingImoveis.map(function (x) { return x.codigo + ' (' + x.nota + ')'; }).join(' · ') +
+    (a.apresentacao.abrirCom ? ' — abrir com ' + a.apresentacao.abrirCom : '');
 }
 
 function chamarOpenAI_(entrada) {
@@ -859,7 +1005,7 @@ function gerarPdfDossie_(c, a) {
   }).join('');
 
   var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' +
-    'body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:11pt;line-height:1.45;margin:0;}' +
+    'body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;background:#fff;font-size:11pt;line-height:1.45;margin:0;}' +
     // Faixa da marca em tabela com bgcolor (o conversor de PDF do Google
     // respeita melhor que fundo em div). O nome do cliente fica FORA da faixa,
     // em texto escuro: aparece mesmo se o fundo não for impresso.
@@ -881,6 +1027,20 @@ function gerarPdfDossie_(c, a) {
     '.vazio{color:#8a97a9;font-style:italic;margin:0;}' +
     '.destaque{background:#eaf1ff;padding:10px 12px;border-radius:4px;}' +
     '.rodape{color:#8a97a9;font-size:8.5pt;border-top:1px solid #dfe5ee;padding-top:8px;margin-top:6px;}' +
+    // Seção 7 (portfólio): pode passar de uma página, então pode quebrar.
+    '.secao.longa{page-break-inside:auto;}' +
+    '.sub7{font-weight:bold;color:#0b1f3a;margin:10px 0 4px;font-size:10.5pt;}' +
+    '.isca{border:1px solid #f1d9a8;background:#fffaf0;padding:8px 12px;margin:0 0 8px;page-break-inside:avoid;}' +
+    '.cod{font-weight:bold;color:#0b1f3a;}' +
+    '.papel{font-size:7.5pt;font-weight:bold;padding:0 4px;border-radius:3px;background:#f4f6fa;color:#5b6b82;}' +
+    '.papel.ISCA{background:#c8963e;color:#fff;}' +
+    '.compat{font-size:8pt;font-weight:bold;padding:1px 5px;border-radius:3px;white-space:nowrap;}' +
+    '.compat.alta{background:#e7f6ee;color:#1f7a4d;}.compat.media{background:#fff4e0;color:#8a6420;}' +
+    '.compat.baixa{background:#fdecea;color:#a3342a;}.compat.indeterminada{background:#eef1f6;color:#5b6b82;}' +
+    'table.rank td{font-size:9.5pt;}table.rank tr{page-break-inside:avoid;}' +
+    'table.rank th{font-size:8.5pt;text-align:left;color:#5b6b82;padding:4px 8px;border-bottom:1.5px solid #dfe5ee;}' +
+    'table.rank ul{margin:0 0 0 14px;}td.pos{width:22px;font-weight:bold;color:#0b1f3a;}td.nota{width:70px;text-align:center;}' +
+    '.nota-n{font-size:13pt;font-weight:bold;color:#0b1f3a;display:block;}' +
     '</style></head><body>' +
     '<table class="faixa" bgcolor="#0b1f3a" style="background:#0b1f3a;"><tr><td bgcolor="#0b1f3a">LIDDER IMÓVEIS · DOSSIÊ DO COMPRADOR</td></tr></table>' +
     '<div class="cliente"><div class="rotulo">Cliente</div>' +
@@ -905,8 +1065,8 @@ function gerarPdfDossie_(c, a) {
       '<p style="margin:0 0 6px;"><b>Tom:</b> ' + e(a.estrategiaAbordagem && a.estrategiaAbordagem.tom) + '</p>' +
       '<div><b>Destacar</b></div>' + lista(a.estrategiaAbordagem && a.estrategiaAbordagem.destacar) +
       '<div style="margin-top:6px;"><b>Evitar / não presumir</b></div>' + lista(a.estrategiaAbordagem && a.estrategiaAbordagem.evitar)) +
-    secao(7, 'Compatibilidade com o portfólio', 'pend',
-      '<p class="vazio">Aguardando cadastro do portfólio de imóveis. O ranking de compatibilidade será incluído quando a aba PORTFOLIO estiver ativa.</p>') +
+    '<div class="secao longa"><h2><span class="num">7</span> Compatibilidade com o portfólio <span class="selo ia">Leitura da IA</span></h2>' +
+      htmlPortfolio_(a) + '</div>' +
     secao(8, 'Próximo passo recomendado', 'ia',
       '<div class="destaque"><b>' + e(a.proximoPasso && a.proximoPasso.acao) + '</b><br>' +
       e(a.proximoPasso && a.proximoPasso.justificativa) + '</div>' +
@@ -918,6 +1078,67 @@ function gerarPdfDossie_(c, a) {
   return Utilities.newBlob(html, 'text/html', 'dossie.html')
     .getAs('application/pdf')
     .setName('Dossie-' + c.idCadastro + '.pdf');
+}
+
+var ROTULO_COMPAT_ = { alta: 'Alta', media: 'Média', baixa: 'Baixa', indeterminada: 'Indeterminada' };
+
+// Seção 7: oferta isca, com qual imóvel abrir e ranking do mix.
+function htmlPortfolio_(a) {
+  var e = escaparHtml_;
+  if (!a.portfolioAnalisado) {
+    return '<p class="vazio">Nenhum imóvel ativo na aba PORTFOLIO no momento da análise. ' +
+      'Cadastre o mix em lidderimoveis.com/adm e use “refazerUltimoDossie” para gerar de novo.</p>';
+  }
+  var lista = function (itens, vazio) {
+    if (!itens || !itens.length) return vazio ? '<span class="vazio">' + vazio + '</span>' : '';
+    return '<ul>' + itens.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul>';
+  };
+  var compat = function (c) { return '<span class="compat ' + e(c) + '">' + (ROTULO_COMPAT_[c] || e(c)) + '</span>'; };
+  var nomeImovel = function (cod) {
+    var r = a.rankingImoveis.filter(function (x) { return x.codigo === cod; })[0];
+    return '<span class="cod">' + e(cod) + '</span>' + (r ? ' — ' + e(r.titulo) : '');
+  };
+  var h = '';
+
+  // Oferta isca
+  h += '<div class="sub7">Oferta isca (imóvel anunciado)</div>';
+  if (!a.analiseIsca.length) {
+    h += '<p class="vazio">Nenhum imóvel marcado como ISCA no mix ativo.</p>';
+  } else {
+    a.analiseIsca.forEach(function (x) {
+      h += '<div class="isca"><div>' + nomeImovel(x.codigo) + ' · aderência ' + compat(x.aderencia) + '</div>' +
+        '<p style="margin:4px 0;">' + e(x.leitura) + '</p>' +
+        (x.pontosFortes.length ? '<b>Atende</b>' + lista(x.pontosFortes) : '') +
+        (x.pontosDeAtrito.length ? '<b>Possível atrito</b>' + lista(x.pontosDeAtrito) : '') + '</div>';
+    });
+  }
+
+  // Como apresentar
+  var ap = a.apresentacao;
+  if (ap.abrirCom) {
+    h += '<div class="sub7">Como apresentar</div><div class="destaque">' +
+      '<b>Abrir a conversa com:</b> ' + nomeImovel(ap.abrirCom) +
+      (ap.alternativas.length ? '<br><b>Ter prontas:</b> ' + ap.alternativas.map(function (c) { return '<span class="cod">' + e(c) + '</span>'; }).join(', ') : '') +
+      (ap.justificativa ? '<br>' + e(ap.justificativa) : '') + '</div>';
+  }
+
+  // Ranking
+  h += '<div class="sub7">Ranking do mix (' + a.rankingImoveis.length + ' de ' + a.portfolioAnalisado + ' imóveis ativos)</div>';
+  if (!a.rankingImoveis.length) {
+    h += '<p class="vazio">A IA não devolveu ranking válido para este cadastro.</p>';
+  } else {
+    h += '<table class="rank"><tr><th>#</th><th>Imóvel</th><th>Nota</th><th>Por que combina</th><th>Validar</th></tr>' +
+      a.rankingImoveis.map(function (x) {
+        return '<tr><td class="pos">' + x.posicao + '</td>' +
+          '<td><span class="cod">' + e(x.codigo) + '</span> <span class="papel ' + e(x.papel) + '">' + e(x.papel) + '</span><br>' + e(x.titulo) + '</td>' +
+          '<td class="nota"><span class="nota-n">' + x.nota + '</span>' + compat(x.compatibilidade) + '</td>' +
+          '<td>' + lista(x.motivos, '—') + '</td>' +
+          '<td>' + lista(x.aValidar, '—') + '</td></tr>';
+      }).join('') + '</table>';
+  }
+  h += '<p class="vazio" style="margin-top:6px;">Notas de 0 a 100 comparam o que o comprador declarou com a descrição de cada imóvel no ADM. ' +
+    'Não substituem a conversa: confirme os pontos “Validar” antes de agendar visita.</p>';
+  return h;
 }
 
 // ── E-mails da Fase 2 ───────────────────────────────────────────
@@ -934,6 +1155,14 @@ function enviarEmailDossie_(c, a, pdf, urlPdf) {
       '<div style="border:1px solid #e2e8f0;border-top:none;padding:20px;border-radius:0 0 8px 8px;">' +
         '<p style="margin:0 0 12px;"><b>Próximo passo:</b> ' + e(a.proximoPasso && a.proximoPasso.acao) + '</p>' +
         '<p style="margin:0 0 16px;color:#475569;">' + e(a.leituraMotivacao && a.leituraMotivacao.resumo) + '</p>' +
+        (a.rankingImoveis && a.rankingImoveis.length
+          ? '<p style="margin:0 0 6px;"><b>Imóveis mais compatíveis</b>' +
+              (a.apresentacao && a.apresentacao.abrirCom ? ' · abrir com ' + e(a.apresentacao.abrirCom) : '') + '</p>' +
+            '<ol style="margin:0 0 16px 18px;padding:0;color:#334155;">' +
+              a.rankingImoveis.slice(0, 3).map(function (x) {
+                return '<li style="margin-bottom:4px;"><b>' + e(x.codigo) + '</b> (' + x.nota + ') — ' + e(x.titulo) + '</li>';
+              }).join('') + '</ol>'
+          : '') +
         '<a href="' + linkWhatsApp_(c) + '" style="display:block;text-align:center;background:#25D366;color:#fff;font-weight:bold;text-decoration:none;padding:12px;border-radius:6px;margin-bottom:10px;">Falar com ' + e(c.nome) + ' no WhatsApp</a>' +
         '<p style="font-size:12px;color:#94a3b8;margin:12px 0 0;">O dossiê completo está em PDF, anexo. Cópia no Drive: <a href="' + e(urlPdf) + '">abrir</a>.</p>' +
       '</div>' +
@@ -1003,7 +1232,38 @@ function preverEntradaIA() {
   var ultima = aba.getLastRow();
   if (ultima < 2) { Logger.log('Nenhum cadastro na planilha.'); return; }
   var c = lerLinha_(aba, ultima);
-  Logger.log('Cadastro ' + c.idCadastro + ' — dados enviados à IA:\n' + JSON.stringify(montarEntradaIA_(c), null, 2));
+  Logger.log('Cadastro ' + c.idCadastro + ' — dados enviados à IA:\n' +
+    JSON.stringify(montarEntradaIA_(c, portfolioParaIA_()), null, 2));
+}
+
+// Refaz o dossiê do último cadastro da planilha (ex.: depois de mudar o mix
+// no ADM). Gera PDF novo e manda o e-mail do dossiê de novo; NÃO mexe na
+// data oficial de captação nem reenvia o 1º e-mail.
+function refazerUltimoDossie() {
+  if (!PropertiesService.getScriptProperties().getProperty('OPENAI_API_KEY')) {
+    Logger.log('Falta OPENAI_API_KEY em ⚙ Configurações do projeto → Propriedades do script.');
+    return;
+  }
+  var aba = abaCadastros_();
+  var ultima = aba.getLastRow();
+  if (ultima < 2) { Logger.log('Nenhum cadastro na planilha.'); return; }
+  var c = lerLinha_(aba, ultima);
+  if (!c.emailEnviadoEm) {
+    Logger.log(c.idCadastro + ' ainda não teve o e-mail de captação confirmado (status ' + c.status + '). Nada feito.');
+    return;
+  }
+  // Mesma trava do gatilho: evita gerar o mesmo dossiê duas vezes ao mesmo tempo.
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(30000)) { Logger.log('O gatilho está processando agora. Tente de novo em 1 minuto.'); return; }
+  try {
+    atualizarCampos_(aba, ultima, { status: STATUS.PENDENTE_IA, tentativasIA: 0, ultimoErro: '' });
+    gerarDossie_(c.idCadastro);
+  } finally {
+    lock.releaseLock();
+  }
+  var r = lerLinha_(aba, ultima);
+  Logger.log(r.idCadastro + ' → ' + r.status + (r.dossiePdfUrl ? ' · ' + r.dossiePdfUrl : '') +
+    (r.ultimoErro ? ' · ' + r.ultimoErro : '') + '\nRanking: ' + r.rankingImoveis);
 }
 
 // Gera agora o dossiê dos cadastros em PENDENTE_IA (sem esperar o gatilho).
