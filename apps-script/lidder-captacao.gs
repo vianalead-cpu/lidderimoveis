@@ -18,10 +18,14 @@
 //   Se o e-mail falhar: status ERRO_EMAIL e nova tentativa automática a cada
 //   5 min (função processarPendencias, gatilho criado por configurar()).
 //
-// DESTINATÁRIO DO E-MAIL:
-//   Por padrão, a própria conta dona do script. Para mudar sem editar código:
-//   ⚙ Configurações do projeto → Propriedades do script → adicionar
-//   EMAIL_GESTAO = endereço desejado (aceita vários, separados por vírgula).
+// DESTINATÁRIOS DOS E-MAILS (cadastro + dossiê):
+//   Cadastrados no ADM → aba "Destinatários" (nome, e-mail, função, ativo),
+//   gravados na aba DESTINATARIOS da planilha. Todos os ATIVOS recebem o
+//   e-mail do cadastro e, em seguida, o e-mail do dossiê.
+//   Sem nenhum destinatário ativo, vai para EMAIL_GESTAO (Propriedades do
+//   script, aceita vários separados por vírgula) ou, sem ela, para a própria
+//   conta dona do script. Avisos técnicos (teste diário, falha da IA, prévias)
+//   continuam indo só para EMAIL_GESTAO / conta dona.
 //
 // INSTALAÇÃO (uma vez):
 //   1. Na conta Google do gestor, crie uma planilha nova
@@ -92,7 +96,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-04.9';
+var VERSAO_CODIGO = '2026-12-04.10';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -129,7 +133,8 @@ var CAB_CADASTROS = [
   'email', 'quartos', 'prioridades',
   'imoveisInteresse', 'visitarPrimeiro',
   'faixaInvestimento', 'prazoCompra', 'visitaSolicitada', 'idAgendamento',
-  'emailClienteEnviadoEm'
+  'emailClienteEnviadoEm',
+  'emailDestinatarios'
 ];
 
 var OBJETIVOS = { moradia: 'Moradia', investimento: 'Investimento' };
@@ -148,6 +153,16 @@ var PRIORIDADES = [
 function emailGestao_() {
   var prop = PropertiesService.getScriptProperties().getProperty('EMAIL_GESTAO');
   return (prop && prop.trim()) || Session.getEffectiveUser().getEmail();
+}
+
+// Quem recebe o e-mail do cadastro e o do dossiê: os destinatários ATIVOS do
+// ADM; sem nenhum ativo, cai no emailGestao_().
+function emailsEquipe_() {
+  var lista = [];
+  try {
+    lista = listarDestinatarios_().filter(function (d) { return d.ativo; }).map(function (d) { return d.email; });
+  } catch (e) { console.error('Destinatários: ' + (e && e.message || e)); }
+  return lista.length ? lista.join(',') : emailGestao_();
 }
 
 
@@ -433,7 +448,8 @@ function enviarEmailCadastro_(idCadastro) {
     var assunto = '[' + c.idCadastro + '] Novo cadastro — ' + c.nome + ' · ' + c.objetivo +
       (c.visitarPrimeiro ? ' · visitar ' + c.visitarPrimeiro : '') +
       (c.visitaSolicitada ? ' · ' + c.visitaSolicitada : '');
-    GmailApp.sendEmail(emailGestao_(), assunto, emailTexto_(c), {
+    var para = emailsEquipe_();
+    GmailApp.sendEmail(para, assunto, emailTexto_(c), {
       htmlBody: emailHtml_(c),
       name: CONFIG.REMETENTE_NOME
     });
@@ -444,7 +460,8 @@ function enviarEmailCadastro_(idCadastro) {
       emailEnviadoEm: dataHora_(prova ? prova.data : new Date()),
       emailMessageId: prova ? prova.id : 'nao_localizado',
       tentativasEmail: tentativas,
-      ultimoErro: ''
+      ultimoErro: '',
+      emailDestinatarios: para
     });
   } catch (err) {
     atualizarCampos_(aba, linha, {
@@ -745,6 +762,9 @@ function rotaAdm_(d) {
   if (d.acao === 'adm_agenda') return admAgenda_();
   if (d.acao === 'adm_agenda_salvar') return admSalvarAgenda_(d.config);
   if (d.acao === 'adm_agendamento_excluir') return admCancelarAgendamento_(d.idAgendamento);
+  if (d.acao === 'adm_destinatarios') return admDestinatarios_();
+  if (d.acao === 'adm_destinatarios_salvar') return admSalvarDestinatarios_(d.destinatarios);
+  if (d.acao === 'adm_destinatarios_testar') return admTestarDestinatarios_();
   if (d.acao === 'adm_sair') {
     CacheService.getScriptCache().remove('adm_' + d.token);
     return { ok: true };
@@ -1235,6 +1255,101 @@ function admCancelarAgendamento_(id) {
   } finally {
     lock.releaseLock();
   }
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// DESTINATÁRIOS DOS E-MAILS (ADM → aba Destinatários)
+// ═══════════════════════════════════════════════════════════════
+// Pessoas que recebem o e-mail do cadastro do cliente e, em seguida, o do
+// dossiê. O ADM salva a lista inteira de uma vez (a aba é regravada).
+
+var ABA_DESTINATARIOS = 'DESTINATARIOS';
+var CAB_DESTINATARIOS = ['nome', 'email', 'funcao', 'ativo', 'atualizadoEm'];
+var MAX_DESTINATARIOS = 20;
+var RE_EMAIL_ = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
+function abaDestinatarios_() {
+  var ss = planilha_(false);
+  var aba = ss.getSheetByName(ABA_DESTINATARIOS);
+  if (!aba) {
+    aba = ss.insertSheet(ABA_DESTINATARIOS);
+    aba.getRange(1, 1, 1, CAB_DESTINATARIOS.length).setValues([CAB_DESTINATARIOS])
+      .setFontWeight('bold').setBackground('#404040').setFontColor('#ffffff');
+    aba.setFrozenRows(1);
+  }
+  return aba;
+}
+
+function listarDestinatarios_() {
+  var aba = abaDestinatarios_();
+  var ultima = aba.getLastRow();
+  if (ultima < 2) return [];
+  return aba.getRange(2, 1, ultima - 1, CAB_DESTINATARIOS.length).getValues()
+    .filter(function (r) { return String(r[1]).trim(); })
+    .map(function (r) {
+      return {
+        nome: String(r[0] || ''),
+        email: String(r[1]).trim().toLowerCase(),
+        funcao: String(r[2] || ''),
+        ativo: r[3] === true || String(r[3]).toUpperCase() === 'TRUE' || String(r[3]).toUpperCase() === 'SIM',
+        atualizadoEm: r[4] instanceof Date ? dataHora_(r[4]) : String(r[4] || '')
+      };
+    })
+    .filter(function (d) { return RE_EMAIL_.test(d.email); });
+}
+
+function admDestinatarios_() {
+  var prop = PropertiesService.getScriptProperties().getProperty('EMAIL_GESTAO');
+  return {
+    ok: true,
+    destinatarios: listarDestinatarios_(),
+    padrao: (prop && prop.trim()) || Session.getEffectiveUser().getEmail()
+  };
+}
+
+function admSalvarDestinatarios_(lista) {
+  if (!Array.isArray(lista)) return { ok: false, erro: 'dados_invalidos' };
+  var vistos = {};
+  var limpos = [];
+  for (var i = 0; i < lista.length; i++) {
+    var d = lista[i] || {};
+    var email = String(d.email || '').trim().toLowerCase();
+    var nome = texto_(d.nome, 80);
+    if (!email && !nome) continue;
+    if (!RE_EMAIL_.test(email) || email.length > 120) return { ok: false, erro: 'email_invalido', email: email };
+    if (!nome) return { ok: false, erro: 'nome_obrigatorio', email: email };
+    if (vistos[email]) return { ok: false, erro: 'email_repetido', email: email };
+    vistos[email] = true;
+    limpos.push({ nome: nome, email: email, funcao: texto_(d.funcao, 60), ativo: d.ativo !== false });
+  }
+  if (limpos.length > MAX_DESTINATARIOS) return { ok: false, erro: 'limite', max: MAX_DESTINATARIOS };
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, erro: 'servidor_ocupado' };
+  try {
+    var aba = abaDestinatarios_();
+    var ultima = aba.getLastRow();
+    if (ultima >= 2) aba.getRange(2, 1, ultima - 1, CAB_DESTINATARIOS.length).clearContent();
+    var agora = dataHora_(new Date());
+    if (limpos.length) {
+      aba.getRange(2, 1, limpos.length, CAB_DESTINATARIOS.length).setValues(limpos.map(function (d) {
+        return [celulaSegura_(d.nome), celulaSegura_(d.email), celulaSegura_(d.funcao), d.ativo ? 'SIM' : 'NÃO', agora];
+      }));
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  return admDestinatarios_();
+}
+
+// Manda para os destinatários ativos um e-mail curto de teste.
+function admTestarDestinatarios_() {
+  var para = emailsEquipe_();
+  GmailApp.sendEmail(para, '[TESTE] Destinatários da captação Lidder',
+    'Este é um teste. Este endereço vai receber o e-mail de cada novo cadastro do site e, em seguida, o dossiê do cliente.',
+    { name: CONFIG.REMETENTE_NOME });
+  return { ok: true, para: para };
 }
 
 
@@ -2096,7 +2211,7 @@ function enviarEmailDossie_(c, a, pdf, urlPdf) {
         '<p style="font-size:12px;color:#94a3b8;margin:12px 0 0;">O dossiê completo está em PDF, anexo. Cópia no Drive: <a href="' + e(urlPdf) + '">abrir</a>.</p>' +
       '</div>' +
     '</div>';
-  GmailApp.sendEmail(emailGestao_(), assunto,
+  GmailApp.sendEmail(emailsEquipe_(), assunto,
     'Dossiê do cadastro ' + c.idCadastro + ' em anexo.\nPróximo passo: ' + (a.proximoPasso && a.proximoPasso.acao) + '\nDrive: ' + urlPdf,
     { htmlBody: html, name: CONFIG.REMETENTE_NOME, attachments: [pdf] });
 }
@@ -2135,13 +2250,15 @@ function configurar() {
   ScriptApp.newTrigger('testeDiario').timeBased().everyDays(1).atHour(7).inTimezone(CONFIG.TZ).create();
   abaPortfolio_();
   abaAgendamentos_();
+  abaDestinatarios_();
   if (!PropertiesService.getScriptProperties().getProperty('ADM_SENHA')) {
     Logger.log('ATENÇÃO: crie a propriedade ADM_SENHA (senha da página /adm) em ⚙ Configurações do projeto → Propriedades do script.');
   }
 
   Logger.log('Pronto: aba ' + CONFIG.ABA_CADASTROS + ' preparada, gatilho de pendências a cada 5 min e teste diário às 7h.');
   Logger.log('Planilha: ' + ss.getUrl());
-  Logger.log('E-mails irão para: ' + emailGestao_());
+  Logger.log('Cadastro e dossiê irão para: ' + emailsEquipe_());
+  Logger.log('Avisos técnicos irão para: ' + emailGestao_());
 }
 
 function testarCadastro() {
