@@ -45,8 +45,8 @@
     .ficha legend { padding: 0 6px; font-weight: 700; font-size: .86rem; }
     .ficha legend small { font-weight: 400; color: var(--muted); }
     .ficha-grid { display: grid; gap: 10px; grid-template-columns: repeat(2, 1fr); }
-    .ficha-grid .larga { grid-column: 1 / -1; }
-    @media (min-width: 640px) { .ficha-grid { grid-template-columns: repeat(4, 1fr); } .ficha-grid .meia { grid-column: span 2; } }
+    .ficha-grid .larga, .ficha-grid .tres { grid-column: 1 / -1; }
+    @media (min-width: 640px) { .ficha-grid { grid-template-columns: repeat(4, 1fr); } .ficha-grid .meia { grid-column: span 2; } .ficha-grid .tres { grid-column: span 3; } }
     .ficha label span { display: block; font-size: .78rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
     .ficha .input { padding: 9px 11px; font-size: .93rem; }
 
@@ -323,8 +323,10 @@
           <label><span>Situação</span><select class="input" data-campo="situacao"><option value="">—</option><option>Novo</option><option>Revenda</option></select></label>
           <label><span>Quartos</span><input class="input" data-campo="quartos" maxlength="60" placeholder="3 quartos (1 suíte)"></label>
           <label class="meia"><span>Ocupação / visita</span><input class="input" data-campo="ocupacao" maxlength="80" placeholder="Desocupado · visita no mesmo dia"></label>
-          <label class="larga"><span>Destaque (1 frase)</span><input class="input" data-campo="destaque" maxlength="120" placeholder="Vista definitiva para o parque e varanda gourmet"></label>
+          <label><span>COD IMOBZI</span><input class="input" data-campo="codImobzi" maxlength="30" placeholder="código no Imobzi" autocomplete="off"></label>
+          <label class="tres"><span>Destaque (1 frase)</span><input class="input" data-campo="destaque" maxlength="120" placeholder="Vista definitiva para o parque e varanda gourmet"></label>
         </div>
+        <div class="fotos-dica">COD IMOBZI: código deste imóvel no Imobzi (CRM da imobiliária). Aparece para o cliente na página do imóvel.</div>
         <div class="fotos-dica">Promoção: preencha “Preço original” com o valor antigo (maior). O site mostra esse valor riscado e o “Preço” em destaque, com o % de desconto. Vazio = preço normal.</div>
       </fieldset>
       <fieldset class="ficha fotos-box">

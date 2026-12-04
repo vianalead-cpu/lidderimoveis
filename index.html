@@ -104,6 +104,8 @@
     /* ── Conteúdo ─────────────────────────────────────── */
     .conteudo { position: relative; margin-top: -22px; background: var(--card); border-radius: 22px 22px 0 0; padding: 22px 18px 120px; }
     @media (min-width: 980px) { .conteudo { margin-top: 18px; border-radius: 20px; padding: 28px 30px 30px; } }
+    .cod-imobzi { font-size: .8rem; color: var(--muted); margin: -2px 0 8px; letter-spacing: .02em; }
+    .cod-imobzi b { color: inherit; font-weight: 700; }
     .local { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .88rem; margin-bottom: 6px; }
     h1 { margin: 0; font-size: clamp(1.35rem, 4.6vw, 1.9rem); line-height: 1.2; letter-spacing: -.01em; }
     .preco { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 14px 0 4px; }
@@ -391,6 +393,7 @@
           <span id="im-local"></span>
         </div>
         <h1 id="im-manchete"></h1>
+        <div class="cod-imobzi" id="im-imobzi" hidden>Cód. Imobzi: <b id="im-imobzi-cod"></b></div>
         <div class="preco" id="im-preco-box">
           <span class="preco-de" id="im-preco-de" hidden>De <s id="im-preco-original"></s> por</span>
           <b id="im-preco"></b>
@@ -982,6 +985,7 @@
       $('im-selos').innerHTML = (pg.selos || []).map((t, i) => '<span class="selo' + (i === 0 ? ' lar' : '') + '">' + esc(t) + '</span>').join('');
       mostrar('im-local-box', !!pg.local); $('im-local').textContent = pg.local || '';
       $('im-manchete').textContent = titulo;
+      $('im-imobzi').hidden = !im.codImobzi; $('im-imobzi-cod').textContent = im.codImobzi || '';
       $('im-preco').textContent = MIX.preco(im.preco);
       // Preço promocional: só quando "Preço original" (maior que o Preço) está preenchido.
       const original = MIX.original(im);
@@ -1091,7 +1095,7 @@
             '<div class="op-preco">' + MIX.precoHtml(i) + '</div>' +
             (MIX.specs(i) ? '<div class="op-specs">' + esc(MIX.specs(i)) + '</div>' : '') +
             (i.destaque ? '<div class="op-dest">' + esc(i.destaque) + '</div>' : '') +
-            '<div class="op-ref">Ref. ' + esc(i.codigo) + '</div>' +
+            '<div class="op-ref">' + (i.codImobzi ? 'Cód. Imobzi: ' + esc(i.codImobzi) : 'Ref. ' + esc(i.codigo)) + '</div>' +
             '<button type="button" class="interesse" aria-pressed="false">Tenho interesse</button>' +
           '</div>' +
         '</article>';
