@@ -1,7 +1,7 @@
 // Configuração compartilhada do site (formulário da home e página /adm).
 // URL do App da Web do Apps Script (termina em /exec).
 // Se o Apps Script ganhar uma URL nova, troque SÓ aqui.
-window.LIDDER_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxMvimwHMs0QmELlab4uwQQVPisfp-6tmblHZ3zxV9R-yTP_x7i8EmTLB1KuxpPYcNwwA/exec';
+window.LIDDER_ENDPOINT = 'https://script.google.com/macros/s/AKfycbzRNjSBhjI6voDP8wwI-eRvMs7c9UFi5jZ-7LXVDdf-uiQj3F9N0yFyJm-rVpait84UGg/exec';
 
 // ── Rastreamento (Meta Pixel, Google Analytics 4, Microsoft Clarity) ──
 // Cole os IDs entre as aspas. Vazio = desligado (nada é carregado).
