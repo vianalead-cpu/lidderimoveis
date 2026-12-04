@@ -177,6 +177,19 @@
     .agd.cancelado { opacity: .55; }
     .agd .st { font-size: .75rem; font-weight: 700; color: var(--muted); }
     .agd.passado .quando b { color: var(--muted); }
+    /* Destinatários */
+    .dest-cab, .dest { display: grid; grid-template-columns: 1.2fr 1.5fr 1fr 74px 96px; gap: 8px; align-items: center; }
+    .dest-cab { font-size: .76rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 0 0 6px; }
+    .dest { padding: 8px 0; border-top: 1px solid #f0f0f0; }
+    .dest .input { padding: 9px 11px; font-size: .93rem; }
+    .dest.inativo .input { opacity: .55; }
+    .dest .btn-ghost { padding: 8px 10px; }
+    @media (max-width: 720px) {
+      .dest-cab { display: none; }
+      .dest { grid-template-columns: 1fr 1fr; }
+      .dest .d-nome, .dest .d-email { grid-column: 1 / -1; }
+    }
+    .dest-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
     .linha-op { display: flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--muted); margin-bottom: 6px; cursor: pointer; }
   </style>
 </head>
@@ -207,6 +220,7 @@
     <div class="abas" role="tablist">
       <button type="button" class="aba" role="tab" data-aba="imoveis" aria-selected="true">Imóveis</button>
       <button type="button" class="aba" role="tab" data-aba="agenda" aria-selected="false">Agenda de visitas<span class="bolha" id="n-agd" hidden></span></button>
+      <button type="button" class="aba" role="tab" data-aba="destinatarios" aria-selected="false">Destinatários dos e-mails</button>
     </div>
 
     <section id="painel-agenda" hidden>
@@ -230,6 +244,25 @@
         </div>
         <div class="imovel-foot"><span class="estado" id="ag-estado"></span><span class="sp"></span><button type="button" class="btn btn-primary" id="salvar-agenda">Salvar horários</button></div>
         <div class="previa" id="previa"></div>
+      </div>
+    </section>
+
+    <section id="painel-destinatarios" hidden>
+      <div class="ag-card">
+        <h2>Quem recebe o cadastro e o dossiê</h2>
+        <p class="sub">Cada pessoa <b>ativa</b> desta lista recebe por e-mail o <b>cadastro do cliente</b> assim que ele é enviado pelo site
+          e, em seguida, o <b>dossiê</b> em PDF gerado pela IA. Desative quem não deve receber por um tempo, sem apagar.</p>
+        <div class="dest-cab"><span>Nome</span><span>E-mail</span><span>Função</span><span>Recebe</span><span></span></div>
+        <div id="lista-dest"><div class="carregando">Carregando…</div></div>
+        <datalist id="funcoes">
+          <option value="Corretor(a)"><option value="Gerente comercial"><option value="Diretor(a)">
+          <option value="Gestor(a) de tráfego"><option value="Secretária / atendimento"><option value="Sócio(a)">
+        </datalist>
+        <div class="dest-acoes"><button type="button" class="btn btn-soft" id="add-dest">+ Adicionar pessoa</button></div>
+        <div class="imovel-foot"><span class="estado" id="dest-estado"></span><span class="sp"></span>
+          <button type="button" class="btn btn-ghost" id="testar-dest">Enviar e-mail de teste</button>
+          <button type="button" class="btn btn-primary" id="salvar-dest">Salvar destinatários</button></div>
+        <div class="previa" id="dest-padrao"></div>
       </div>
     </section>
 
@@ -677,6 +710,8 @@
       document.querySelectorAll('.aba').forEach(x => x.setAttribute('aria-selected', String(x === b)));
       $('painel-imoveis').hidden = b.dataset.aba !== 'imoveis';
       $('painel-agenda').hidden = b.dataset.aba !== 'agenda';
+      $('painel-destinatarios').hidden = b.dataset.aba !== 'destinatarios';
+      if (b.dataset.aba === 'destinatarios' && !destSujo) carregarDestinatarios();
       if (b.dataset.aba === 'agenda') carregarAgenda();
     }));
 
@@ -825,8 +860,115 @@
     }
     $('mostrar-todos').addEventListener('change', () => { if (agendaDados) desenharAgendamentos(); });
 
+    // ── Destinatários dos e-mails ───────────────────────
+    let destSujo = false, destPadrao = '';
+    const RE_EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+    function estadoDest(texto, tipo) { const e = $('dest-estado'); e.textContent = texto || ''; e.className = 'estado' + (tipo ? ' ' + tipo : ''); }
+    function sujarDest() { destSujo = true; estadoDest('Alterações não salvas', 'sujo'); desenharPadrao(); }
+
+    function linhaDest(d = { nome: '', email: '', funcao: '', ativo: true }) {
+      const row = document.createElement('div');
+      row.className = 'dest' + (d.ativo ? '' : ' inativo');
+      row.innerHTML =
+        '<input class="input d-nome" placeholder="Nome" maxlength="80" aria-label="Nome" value="' + esc(d.nome) + '">' +
+        '<input class="input d-email" type="email" placeholder="email@exemplo.com" maxlength="120" aria-label="E-mail" value="' + esc(d.email) + '">' +
+        '<input class="input d-funcao" list="funcoes" placeholder="Função" maxlength="60" aria-label="Função" value="' + esc(d.funcao) + '">' +
+        '<label class="switch" title="Recebe cadastro e dossiê"><input type="checkbox" class="d-ativo"' + (d.ativo ? ' checked' : '') + '><span class="trk" aria-hidden="true"></span><span class="d-rot">' + (d.ativo ? 'Sim' : 'Não') + '</span></label>' +
+        '<button type="button" class="btn btn-ghost" aria-label="Remover">Remover</button>';
+      row.querySelectorAll('input').forEach(el => el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+        const at = row.querySelector('.d-ativo').checked;
+        row.classList.toggle('inativo', !at); row.querySelector('.d-rot').textContent = at ? 'Sim' : 'Não';
+        sujarDest();
+      }));
+      row.querySelector('.btn-ghost').addEventListener('click', () => {
+        const nome = row.querySelector('.d-nome').value || row.querySelector('.d-email').value;
+        if (nome && !confirm('Remover ' + nome + ' da lista? (só vale depois de Salvar)')) return;
+        row.remove(); sujarDest(); vazioDest();
+      });
+      return row;
+    }
+    function vazioDest() {
+      const lista = $('lista-dest');
+      if (!lista.querySelector('.dest')) lista.innerHTML = '<div class="vazio"><b>Nenhum destinatário cadastrado</b>Clique em "+ Adicionar pessoa".</div>';
+    }
+    function lerDest() {
+      return [...$('lista-dest').querySelectorAll('.dest')].map(r => ({
+        nome: r.querySelector('.d-nome').value.trim(),
+        email: r.querySelector('.d-email').value.trim().toLowerCase(),
+        funcao: r.querySelector('.d-funcao').value.trim(),
+        ativo: r.querySelector('.d-ativo').checked
+      })).filter(d => d.nome || d.email);
+    }
+    function desenharPadrao() {
+      const ativos = lerDest().filter(d => d.ativo && RE_EMAIL.test(d.email)).length;
+      $('dest-padrao').innerHTML = ativos
+        ? '<b>' + ativos + (ativos === 1 ? ' pessoa recebe' : ' pessoas recebem') + '</b> o cadastro e o dossiê de cada cliente.'
+        : '<b>Nenhuma pessoa ativa.</b> Enquanto isso, os e-mails vão para ' + esc(destPadrao || 'a conta dona do Apps Script') + '.';
+    }
+    function desenharDest(lista) {
+      $('lista-dest').innerHTML = '';
+      lista.forEach(d => $('lista-dest').appendChild(linhaDest(d)));
+      vazioDest(); desenharPadrao();
+    }
+    async function carregarDestinatarios() {
+      $('lista-dest').innerHTML = '<div class="carregando">Carregando…</div>';
+      try {
+        const r = await api('adm_destinatarios');
+        if (!r.ok) throw new Error(r.erro === 'acao_desconhecida'
+          ? 'O Apps Script ainda está na versão antiga. Publique o código novo (Gerenciar implantações → Nova versão).'
+          : 'Não foi possível carregar os destinatários.');
+        destPadrao = r.padrao || ''; destSujo = false; estadoDest('');
+        desenharDest(r.destinatarios);
+      } catch (err) {
+        $('lista-dest').innerHTML = '<div class="vazio">' + esc(err.message) + '</div>';
+      }
+    }
+    $('add-dest').addEventListener('click', () => {
+      const v = $('lista-dest').querySelector('.vazio, .carregando'); if (v) v.remove();
+      const row = linhaDest(); $('lista-dest').appendChild(row); row.querySelector('.d-nome').focus(); sujarDest();
+    });
+    const ERROS_DEST = { email_invalido: 'E-mail inválido', nome_obrigatorio: 'Falta o nome de', email_repetido: 'E-mail repetido', limite: 'Máximo de 20 pessoas.', servidor_ocupado: 'Servidor ocupado, tente de novo.' };
+    $('salvar-dest').addEventListener('click', async () => {
+      const lista = lerDest();
+      const vistos = new Set();
+      for (const d of lista) {
+        if (!d.nome) { estadoDest('Preencha o nome de ' + (d.email || 'todas as pessoas') + '.', 'erro'); return; }
+        if (!RE_EMAIL.test(d.email)) { estadoDest('E-mail inválido para ' + d.nome + '.', 'erro'); return; }
+        if (vistos.has(d.email)) { estadoDest('E-mail repetido: ' + d.email + '.', 'erro'); return; }
+        vistos.add(d.email);
+      }
+      const b = $('salvar-dest'); b.disabled = true; b.textContent = 'Salvando…';
+      try {
+        const r = await api('adm_destinatarios_salvar', { destinatarios: lista });
+        if (!r.ok) throw new Error(r.erro === 'acao_desconhecida'
+          ? 'O Apps Script ainda está na versão antiga. Publique o código novo.'
+          : (ERROS_DEST[r.erro] || 'Não foi possível salvar') + (r.email ? ': ' + r.email : '') + '.');
+        destPadrao = r.padrao || destPadrao; destSujo = false;
+        desenharDest(r.destinatarios);
+        estadoDest('Salvo · já vale para o próximo cadastro');
+        toast('Destinatários salvos');
+      } catch (err) {
+        estadoDest(err.message, 'erro');
+      } finally {
+        b.disabled = false; b.textContent = 'Salvar destinatários';
+      }
+    });
+    $('testar-dest').addEventListener('click', async () => {
+      if (destSujo) { estadoDest('Salve a lista antes de testar.', 'sujo'); return; }
+      const b = $('testar-dest'); b.disabled = true; b.textContent = 'Enviando…';
+      try {
+        const r = await api('adm_destinatarios_testar');
+        if (!r.ok) throw new Error('Não foi possível enviar o teste.');
+        estadoDest('Teste enviado para: ' + r.para.split(',').join(', '));
+      } catch (err) {
+        estadoDest(err.message, 'erro');
+      } finally {
+        b.disabled = false; b.textContent = 'Enviar e-mail de teste';
+      }
+    });
+
     window.addEventListener('beforeunload', (e) => {
-      if (document.querySelector('.imovel.sujo') || agendaSuja) { e.preventDefault(); e.returnValue = ''; }
+      if (document.querySelector('.imovel.sujo') || agendaSuja || destSujo) { e.preventDefault(); e.returnValue = ''; }
     });
 
     if (token) abrirPainel();
