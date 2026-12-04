@@ -3,22 +3,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Lidder Imóveis — Encontre o imóvel certo para o seu momento</title>
+  <title>Lídder Imobiliária — Encontre o imóvel certo para o seu momento</title>
   <meta name="description" content="Conte o que você procura e receba opções de imóveis compatíveis com o seu momento.">
-  <meta name="theme-color" content="#0b1f3a">
+  <meta name="theme-color" content="#404040">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <style>
+    /* Identidade visual Lidder: grafite #404040, laranja #EF6236, faixa #565658, branco. */
     :root {
-      --navy: #0b1f3a;
-      --navy-2: #12305a;
-      --ink: #0f172a;
-      --muted: #5b6b82;
-      --line: #dfe5ee;
-      --bg: #f4f6fa;
+      --charcoal: #404040;
+      --charcoal-2: #2f2f2f;
+      --band: #565658;
+      --ink: #262626;
+      --muted: #666666;
+      --line: #e2e2e2;
+      --bg: #f3f3f3;
       --card: #ffffff;
-      --accent: #c8963e;
-      --accent-ink: #8a6420;
-      --brand: #1f5fd6;
-      --brand-soft: #eaf1ff;
+      --orange: #EF6236;
+      --orange-light: #F47A52; /* laranja para texto sobre o grafite */
+      --orange-ink: #C2431B;   /* laranja para texto sobre fundo claro */
+      --orange-soft: #fff1ec;
       --danger: #c0392b;
       --ok: #1f9d63;
       --radius: 16px;
@@ -37,25 +40,29 @@
     /* ── Painel da marca ───────────────────────────── */
     .hero {
       position: relative; overflow: hidden; color: #fff;
-      background: radial-gradient(120% 90% at 0% 0%, var(--navy-2) 0%, var(--navy) 60%);
-      padding: 28px 24px 36px; display: flex; flex-direction: column; gap: 28px;
+      background: var(--charcoal); /* mesmo grafite do fundo do logo */
+      padding: 22px 24px 40px; display: flex; flex-direction: column; gap: 26px;
     }
-    @media (min-width: 960px) { .hero { padding: 48px 56px; justify-content: space-between; } }
-    .hero::after {
-      content: ""; position: absolute; right: -120px; bottom: -120px; width: 360px; height: 360px;
-      border-radius: 50%; border: 1px solid rgba(200, 150, 62, .35); box-shadow: 0 0 0 40px rgba(200,150,62,.06), 0 0 0 80px rgba(200,150,62,.04);
-      pointer-events: none;
-    }
-    .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .04em; font-size: 1.05rem; }
-    .logo-mark {
-      width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
-      background: linear-gradient(135deg, var(--accent), #e8bd6a); color: var(--navy); font-weight: 800;
+    @media (min-width: 960px) { .hero { padding: 40px 56px 48px; justify-content: space-between; } }
+    .hero > * { position: relative; z-index: 1; }
+    /* Prédios do símbolo, em contorno, como marca d'água */
+    .hero-art { position: absolute; z-index: 0; right: -40px; bottom: -30px; width: 260px; height: auto; opacity: .13; pointer-events: none; }
+    @media (min-width: 960px) { .hero-art { width: 380px; right: -50px; bottom: -40px; } }
+
+    /* Logo: recorte da arte original, sem a borda da imagem */
+    .brand { display: block; width: 168px; aspect-ratio: 1600 / 655; overflow: hidden; }
+    .brand img { display: block; width: 125%; height: auto; margin: -5.3125% 0 0 -12.5%; }
+    @media (min-width: 960px) { .brand { width: 220px; } }
+
+    .eyebrow {
+      display: inline-block; margin-bottom: 16px; padding: 6px 12px; background: var(--band); color: #fff;
+      font-size: .72rem; font-weight: 700; letter-spacing: .28em; text-transform: uppercase;
     }
     .hero h1 { margin: 0; font-size: clamp(1.7rem, 3.4vw, 2.6rem); line-height: 1.15; letter-spacing: -.01em; max-width: 16ch; }
-    .hero h1 em { font-style: normal; color: #f0c674; }
-    .hero p.lead { margin: 14px 0 0; color: #c7d3e6; font-size: 1.02rem; line-height: 1.55; max-width: 44ch; }
+    .hero h1 em { font-style: normal; color: var(--orange-light); }
+    .hero p.lead { margin: 14px 0 0; color: #d6d6d6; font-size: 1.02rem; line-height: 1.55; max-width: 44ch; }
     .benefits { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
-    .benefits li { display: flex; gap: 12px; align-items: flex-start; color: #dbe4f3; font-size: .95rem; line-height: 1.45; }
+    .benefits li { display: flex; gap: 12px; align-items: flex-start; color: #e4e4e4; font-size: .95rem; line-height: 1.45; }
     .benefits svg { flex-shrink: 0; margin-top: 1px; }
     @media (max-width: 959px) { .benefits { display: none; } }
 
@@ -64,14 +71,14 @@
     @media (min-width: 960px) { .panel { align-items: center; padding: 48px; } }
     .card {
       width: 100%; max-width: 520px; background: var(--card); border-radius: var(--radius);
-      box-shadow: 0 20px 50px rgba(11, 31, 58, .10), 0 2px 6px rgba(11, 31, 58, .05);
-      padding: 28px 24px 24px; margin-top: -18px; position: relative;
+      box-shadow: 0 20px 50px rgba(40, 40, 40, .10), 0 2px 6px rgba(40, 40, 40, .05);
+      padding: 28px 24px 24px; margin-top: -18px; position: relative; border-top: 4px solid var(--orange);
     }
     @media (min-width: 960px) { .card { margin-top: 0; padding: 36px 36px 30px; } }
 
     .progress { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
-    .progress-bar { flex: 1; height: 6px; background: #edf1f7; border-radius: 99px; overflow: hidden; }
-    .progress-bar span { display: block; height: 100%; width: 33.3%; background: linear-gradient(90deg, var(--brand), #4f8cff); border-radius: 99px; transition: width .35s ease; }
+    .progress-bar { flex: 1; height: 6px; background: #eeeeee; border-radius: 99px; overflow: hidden; }
+    .progress-bar span { display: block; height: 100%; width: 33.3%; background: linear-gradient(90deg, var(--orange), #f58a62); border-radius: 99px; transition: width .35s ease; }
     .progress-label { font-size: .8rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
     .step { display: none; animation: entra .3s ease; }
@@ -91,13 +98,13 @@
       border: 1.5px solid var(--line); border-radius: 14px; padding: 18px 16px; background: #fff;
       transition: border-color .15s, box-shadow .15s, background .15s, transform .15s;
     }
-    .choice label:hover { border-color: #b9c6db; transform: translateY(-1px); }
-    .choice .ico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: #f1f4f9; color: var(--navy); }
+    .choice label:hover { border-color: #bdbdbd; transform: translateY(-1px); }
+    .choice .ico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: #f1f1f1; color: var(--charcoal); }
     .choice strong { font-size: 1.02rem; }
     .choice small { color: var(--muted); font-size: .84rem; line-height: 1.4; }
-    .choice input:checked + label { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 3px rgba(31, 95, 214, .14); }
-    .choice input:checked + label .ico { background: var(--brand); color: #fff; }
-    .choice input:focus-visible + label { outline: 3px solid rgba(31, 95, 214, .45); outline-offset: 2px; }
+    .choice input:checked + label { border-color: var(--orange); background: var(--orange-soft); box-shadow: 0 0 0 3px rgba(239, 98, 54, .14); }
+    .choice input:checked + label .ico { background: var(--orange); color: #fff; }
+    .choice input:focus-visible + label { outline: 3px solid rgba(239, 98, 54, .45); outline-offset: 2px; }
     @media (max-width: 380px) { .choices { grid-template-columns: 1fr; } }
 
     /* Campos */
@@ -107,21 +114,21 @@
       width: 100%; padding: 13px 14px; font: inherit; font-size: 1rem; color: inherit; background: #fff;
       border: 1.5px solid var(--line); border-radius: 11px; transition: border-color .15s, box-shadow .15s;
     }
-    .input::placeholder { color: #9aa7b9; }
-    .input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 4px rgba(31, 95, 214, .12); }
+    .input::placeholder { color: #9a9a9a; }
+    .input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 4px rgba(239, 98, 54, .12); }
     textarea.input { min-height: 118px; resize: vertical; line-height: 1.5; }
-    .counter { text-align: right; font-size: .75rem; color: #9aa7b9; margin-top: 4px; }
+    .counter { text-align: right; font-size: .75rem; color: #9a9a9a; margin-top: 4px; }
 
     .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
     .chip {
       font: inherit; font-size: .85rem; padding: 7px 12px; border-radius: 99px; cursor: pointer;
-      border: 1px solid var(--line); background: #fff; color: #334155; transition: all .15s;
+      border: 1px solid var(--line); background: #fff; color: #3a3a3a; transition: all .15s;
     }
-    .chip:hover { border-color: var(--brand); color: var(--brand); }
-    .chip[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+    .chip:hover { border-color: var(--orange); color: var(--orange-ink); }
+    .chip[aria-pressed="true"] { background: var(--orange-soft); border-color: var(--orange); color: var(--orange-ink); }
 
-    .consent { display: flex; gap: 11px; align-items: flex-start; cursor: pointer; font-size: .86rem; color: #475569; line-height: 1.45; padding: 12px 14px; border-radius: 11px; background: #f7f9fc; border: 1.5px solid transparent; }
-    .consent input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--brand); flex-shrink: 0; }
+    .consent { display: flex; gap: 11px; align-items: flex-start; cursor: pointer; font-size: .86rem; color: #505050; line-height: 1.45; padding: 12px 14px; border-radius: 11px; background: #f7f7f7; border: 1.5px solid transparent; }
+    .consent input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--orange); flex-shrink: 0; }
 
     .error { display: none; color: var(--danger); font-size: .82rem; margin-top: 6px; }
     .invalid .error { display: block; }
@@ -135,17 +142,17 @@
       display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background .15s, transform .1s, opacity .15s;
     }
     .btn:active { transform: translateY(1px); }
-    .btn-primary { flex: 1; color: #fff; background: var(--navy); }
-    .btn-primary:hover { background: var(--navy-2); }
+    .btn-primary { flex: 1; color: #fff; background: var(--charcoal); }
+    .btn-primary:hover { background: var(--charcoal-2); }
     .btn-primary:disabled { opacity: .7; cursor: wait; }
     .btn-ghost { background: transparent; color: var(--muted); border: 1.5px solid var(--line); }
-    .btn-ghost:hover { color: var(--ink); border-color: #b9c6db; }
+    .btn-ghost:hover { color: var(--ink); border-color: #bdbdbd; }
     .spinner { width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: gira .8s linear infinite; display: none; }
     .sending .spinner { display: inline-block; }
     @keyframes gira { to { transform: rotate(360deg); } }
 
     .send-error { display: none; margin: 14px 0 0; padding: 11px 13px; border-radius: 10px; background: #fdecea; color: var(--danger); font-size: .88rem; line-height: 1.45; }
-    .secure { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 16px; font-size: .78rem; color: #8a97a9; }
+    .secure { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 16px; font-size: .78rem; color: #8a8a8a; }
 
     .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 
@@ -156,29 +163,38 @@
     .success .check { width: 68px; height: 68px; border-radius: 50%; margin: 0 auto 18px; display: grid; place-items: center; background: #e7f6ee; color: var(--ok); }
     .success h2 { margin: 0 0 8px; font-size: 1.45rem; }
     .success p { margin: 0 auto; color: var(--muted); line-height: 1.55; max-width: 36ch; }
-    .protocol { display: inline-block; margin-top: 18px; padding: 8px 14px; border-radius: 10px; background: #f4f6fa; font-size: .85rem; color: var(--muted); }
+    .protocol { display: inline-block; margin-top: 18px; padding: 8px 14px; border-radius: 10px; background: #f3f3f3; font-size: .85rem; color: var(--muted); }
     .protocol b { color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
   </style>
 </head>
 <body>
   <div class="layout">
     <header class="hero">
-      <div class="logo"><span class="logo-mark" aria-hidden="true">L</span> LIDDER IMÓVEIS</div>
+      <svg class="hero-art" viewBox="0 0 380 600" fill="none" stroke="#EF6236" stroke-width="6" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="20,145 113,104 113,572 20,540"/>
+        <polygon points="113,98 173,137 173,542 113,577"/>
+        <polygon points="176,52 291,3 291,580 176,542"/>
+        <polygon points="291,3 364,45 364,550 291,585"/>
+      </svg>
+      <a class="brand" href="/" aria-label="Lídder Imobiliária — início">
+        <img src="/assets/logo-lidder.webp" alt="Lídder Imobiliária" width="2000" height="848">
+      </a>
       <div>
+        <span class="eyebrow">Atendimento consultivo</span>
         <h1>Encontre o imóvel certo para o <em>seu momento</em>.</h1>
         <p class="lead">Conte em poucos passos o que você procura. Nossa equipe analisa o seu perfil e apresenta as opções mais compatíveis.</p>
       </div>
       <ul class="benefits">
         <li>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f0c674" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F47A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
           Atendimento consultivo, a partir do que é importante para você.
         </li>
         <li>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f0c674" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F47A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
           Opções selecionadas entre todo o portfólio, não só um imóvel.
         </li>
         <li>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f0c674" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F47A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
           Seus dados usados só para o seu atendimento.
         </li>
       </ul>
@@ -249,7 +265,7 @@
             <div class="field">
               <label class="consent">
                 <input type="checkbox" id="consentimento" name="consentimento">
-                <span id="texto-consentimento">Autorizo a Lidder Imóveis a usar estes dados para entrar em contato comigo e apresentar imóveis compatíveis com o que procuro.</span>
+                <span id="texto-consentimento">Autorizo a Lídder Imobiliária a usar estes dados para entrar em contato comigo e apresentar imóveis compatíveis com o que procuro.</span>
               </label>
               <div class="error">É preciso autorizar o contato para enviar.</div>
             </div>
