@@ -702,10 +702,14 @@ function gerarPdfDossie_(c, a) {
 
   var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' +
     'body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:11pt;line-height:1.45;margin:0;}' +
-    '.topo{background:#0b1f3a;color:#fff;padding:22px 28px;}' +
-    '.topo .marca{color:#f0c674;font-size:9pt;letter-spacing:2px;font-weight:bold;}' +
-    '.topo h1{margin:6px 0 2px;font-size:19pt;}' +
-    '.topo .sub{color:#c7d3e6;font-size:10pt;}' +
+    // Faixa da marca em tabela com bgcolor (o conversor de PDF do Google
+    // respeita melhor que fundo em div). O nome do cliente fica FORA da faixa,
+    // em texto escuro: aparece mesmo se o fundo não for impresso.
+    '.faixa td{padding:14px 28px;border:0;color:#f0c674;font-size:9pt;letter-spacing:2px;font-weight:bold;}' +
+    '.cliente{padding:18px 28px 4px;}' +
+    '.cliente .rotulo{color:#5b6b82;font-size:9pt;letter-spacing:1px;text-transform:uppercase;}' +
+    '.cliente .nome{font-size:21pt;font-weight:bold;color:#0b1f3a;margin:2px 0 4px;}' +
+    '.cliente .sub{color:#5b6b82;font-size:10pt;padding-bottom:10px;border-bottom:2px solid #c8963e;}' +
     '.corpo{padding:18px 28px;}' +
     '.secao{margin:0 0 16px;page-break-inside:avoid;}' +
     'h2{font-size:12.5pt;margin:0 0 8px;padding-bottom:5px;border-bottom:1.5px solid #dfe5ee;color:#0b1f3a;}' +
@@ -720,11 +724,13 @@ function gerarPdfDossie_(c, a) {
     '.destaque{background:#eaf1ff;padding:10px 12px;border-radius:4px;}' +
     '.rodape{color:#8a97a9;font-size:8.5pt;border-top:1px solid #dfe5ee;padding-top:8px;margin-top:6px;}' +
     '</style></head><body>' +
-    '<div class="topo"><div class="marca">LIDDER IMÓVEIS · DOSSIÊ DO COMPRADOR</div>' +
-      '<h1>' + e(c.nome) + '</h1>' +
+    '<table class="faixa" bgcolor="#0b1f3a" style="background:#0b1f3a;"><tr><td bgcolor="#0b1f3a">LIDDER IMÓVEIS · DOSSIÊ DO COMPRADOR</td></tr></table>' +
+    '<div class="cliente"><div class="rotulo">Cliente</div>' +
+      '<div class="nome">' + e(c.nome) + '</div>' +
       '<div class="sub">Protocolo ' + e(c.idCadastro) + ' · Captação oficial ' + e(c.emailEnviadoEm || c.recebidoEm) + '</div></div>' +
     '<div class="corpo">' +
     secao(1, 'Identificação', '', '<table>' +
+      linhaTab('Nome do cliente', c.nome) +
       linhaTab('Protocolo', c.idCadastro) +
       linhaTab('Data oficial de captação', c.emailEnviadoEm || c.recebidoEm) +
       linhaTab('WhatsApp', c.telefone) +
