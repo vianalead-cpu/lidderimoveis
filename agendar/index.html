@@ -135,6 +135,9 @@
     .btn-laranja { width: 100%; background: var(--orange); color: #fff; box-shadow: 0 8px 20px rgba(239, 98, 54, .32); }
     .btn-laranja:hover { background: var(--orange-ink); }
     .btn-laranja:disabled { opacity: .75; cursor: wait; }
+    /* Tudo obrigatório preenchido: o botão vira "QUERO AGENDAR VISITA" (vermelho, caixa alta) */
+    .btn.pronto { background: #D62828; color: #fff; box-shadow: 0 8px 20px rgba(214, 40, 40, .32); text-transform: uppercase; letter-spacing: .04em; }
+    .btn.pronto:hover { background: #B01E1E; }
     .spinner { width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: gira .8s linear infinite; display: none; }
     .sending .spinner { display: inline-block; }
     @keyframes gira { to { transform: rotate(360deg); } }
@@ -153,6 +156,10 @@
     .sucesso h1 { font-size: 1.45rem; }
     .sucesso ol { text-align: left; margin: 14px auto; padding-left: 20px; max-width: 420px; line-height: 1.5; }
     .sucesso .aviso-wa { text-align: left; }
+    .aguarde { margin: 16px auto 18px; max-width: 440px; padding: 16px 18px; border-radius: 16px; background: #e7f6ee; border: 1.5px solid #9fd8b8; color: #134d31; }
+    .aguarde b { display: block; font-size: 1.12rem; margin-bottom: 4px; }
+    .aguarde .fone { display: inline-block; margin-top: 8px; font-size: 1.2rem; font-weight: 800; letter-spacing: .01em; }
+    .sucesso .voltar-site { display: inline-block; margin-top: 16px; color: var(--orange-ink); font-weight: 700; }
     .protocol { display: inline-block; margin-top: 6px; padding: 8px 14px; border-radius: 10px; background: var(--bg); font-size: .85rem; color: var(--muted); }
     .protocol b { color: var(--ink); }
 
@@ -293,10 +300,16 @@
   <section class="sucesso" id="tela-sucesso" role="status" aria-live="polite" hidden>
     <div class="check"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
     <h1 id="s-titulo">Pedido enviado!</h1>
+    <div class="aguarde">
+      <b>Aguarde a confirmação pelo WhatsApp</b>
+      O corretor vai confirmar o agendamento com você pelo WhatsApp informado:
+      <span class="fone" id="s-fone"></span>
+    </div>
     <p class="sub">Suas opções, na ordem de visita:</p>
     <ol id="s-lista"></ol>
     <p class="aviso-wa" id="s-aviso"></p>
     <div class="protocol" id="s-protocolo" hidden>Protocolo <b id="s-protocolo-id"></b></div>
+    <a class="voltar-site" href="/">Voltar ao site</a>
   </section>
 
   <footer class="empresa">
@@ -520,6 +533,22 @@
       });
     });
 
+    // Mesmo que validar(), mas sem marcar erros na tela: só diz se está tudo preenchido.
+    function tudoPreenchido() {
+      const a = digitos(fone), b = digitos(fone2);
+      return escolhas.length > 0 && !!primeiro && agenda.valido() && !!form.objetivo.value && !!form.quartos.value &&
+        prioridades.length > 0 && motivo.value.trim().length > 0 && $('nome').value.trim().length >= 2 &&
+        a.length >= 10 && a === b && emailValido($('email').value.trim()) && $('consentimento').checked;
+    }
+    let enviandoAgora = false;
+    function atualizarBotao() {
+      if (enviandoAgora) return;
+      let ok = false;
+      try { ok = tudoPreenchido(); } catch (e) {}
+      botoes.forEach(b => { b.classList.toggle('pronto', ok); b.querySelector('.txt').textContent = ok ? 'Quero agendar visita' : 'Solicitar agendamento'; });
+    }
+    ['input', 'change', 'click'].forEach(ev => form.addEventListener(ev, () => setTimeout(atualizarBotao, 0)));
+
     function marcar(el, ok) { el.classList.toggle('invalid', !ok); return ok; }
     const emailValido = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
     function validar() {
@@ -571,8 +600,11 @@
     let chaveEnvio = novaChave();
     const botoes = [...document.querySelectorAll('button[type=submit]')];
     function enviando(sim) {
-      botoes.forEach(b => { b.disabled = sim; b.classList.toggle('sending', sim); b.querySelector('.txt').textContent = sim ? 'Enviando…' : 'Solicitar agendamento'; });
+      enviandoAgora = sim;
+      botoes.forEach(b => { b.disabled = sim; b.classList.toggle('sending', sim); if (sim) b.querySelector('.txt').textContent = 'Enviando…'; });
+      if (!sim) atualizarBotao();
     }
+    atualizarBotao();
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -609,6 +641,7 @@
         const r = await enviarDados(dados);
         if (r.ok) {
           $('s-titulo').textContent = 'Pedido enviado, ' + dados.nome.split(/\s+/)[0] + '!';
+          $('s-fone').textContent = dados.telefone;
           $('s-lista').innerHTML = ordem.map((c, i) => { const im = MIX.porCodigo(c); return '<li>' + (i === 0 ? '<b>1ª visita:</b> ' : '') + (im ? esc(im.titulo) + ' · ' + MIX.precoHtml(im, true) : esc(c)) + '</li>'; }).join('');
           $('s-aviso').textContent = (dados.visitaCombinar
               ? 'O corretor vai chamar você no WhatsApp ' + dados.telefone + ' para combinar o dia e o horário. '
