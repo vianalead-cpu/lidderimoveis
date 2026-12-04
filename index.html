@@ -85,6 +85,11 @@
     .preco { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 14px 0 4px; }
     .preco b { font-size: 1.85rem; letter-spacing: -.02em; }
     .preco span { color: var(--muted); font-size: .86rem; }
+    .preco .preco-de { flex-basis: 100%; color: var(--muted); font-size: .95rem; }
+    .preco .preco-de s { text-decoration-color: var(--orange); text-decoration-thickness: 2px; }
+    .preco.promo b { color: var(--orange-ink); }
+    .preco .preco-off { align-self: center; background: var(--orange-ink); color: #fff; font-size: .8rem; font-weight: 800; padding: 4px 10px; border-radius: 99px; }
+    .preco .preco-eco { flex-basis: 100%; color: #1f7a3d; font-weight: 700; font-size: .88rem; }
 
     .specs { display: grid; grid-template-columns: repeat(var(--n, 4), 1fr); gap: 8px; margin: 18px 0; }
     .spec { background: var(--bg); border-radius: 14px; padding: 12px 6px; text-align: center; }
@@ -361,8 +366,11 @@
           <span id="im-local"></span>
         </div>
         <h1 id="im-manchete"></h1>
-        <div class="preco">
+        <div class="preco" id="im-preco-box">
+          <span class="preco-de" id="im-preco-de" hidden>De <s id="im-preco-original"></s> por</span>
           <b id="im-preco"></b>
+          <span class="preco-off" id="im-preco-off" hidden></span>
+          <span class="preco-eco" id="im-preco-eco" hidden></span>
           <span id="im-custos"></span>
         </div>
 
@@ -939,7 +947,7 @@
       const resumo = [q ? q[1] : im.quartos, im.area ? im.area + ' m²' : ''].filter(Boolean).join(' · ');
 
       document.title = titulo + (MIX.bairro() ? ' · ' + MIX.bairro() : '') + ' · Lídder Imobiliária';
-      document.querySelector('meta[name=description]').content = [titulo, MIX.specs(im), MIX.preco(im.preco), im.ocupacao].filter(Boolean).join('. ') + '.';
+      document.querySelector('meta[name=description]').content = [titulo, MIX.specs(im), MIX.precoTexto(im), im.ocupacao].filter(Boolean).join('. ') + '.';
       $('demo').hidden = !/^EXE-/.test(im.codigo); // imóveis de exemplo
       montarGaleria(MIX.fotos(im.codigo), titulo);
       $('mini-foto').onerror = new Function(MIX.fotoErro);
@@ -948,6 +956,15 @@
       mostrar('im-local-box', !!pg.local); $('im-local').textContent = pg.local || '';
       $('im-manchete').textContent = titulo;
       $('im-preco').textContent = MIX.preco(im.preco);
+      // Preço promocional: só quando "Preço original" (maior que o Preço) está preenchido.
+      const original = MIX.original(im);
+      $('im-preco-box').classList.toggle('promo', !!original);
+      $('im-preco-de').hidden = $('im-preco-off').hidden = $('im-preco-eco').hidden = !original;
+      if (original) {
+        $('im-preco-original').textContent = MIX.preco(original);
+        $('im-preco-off').textContent = MIX.descontoPct(im) + '% OFF';
+        $('im-preco-eco').textContent = 'Economia de ' + MIX.preco(original - im.preco);
+      }
       $('im-custos').textContent = pg.custos || '';
 
       const specs = [];
@@ -968,9 +985,9 @@
       if (mostrar('im-faq-box', (pg.faq || []).length > 0)) $('im-faq').innerHTML = pg.faq.map(f => '<details><summary>' + esc(f.pergunta) + '</summary><p>' + esc(f.resposta) + '</p></details>').join('');
 
       $('mini-titulo').textContent = resumo || titulo;
-      $('mini-sub').textContent = [MIX.bairro(), MIX.preco(im.preco)].filter(Boolean).join(' · ');
+      $('mini-sub').innerHTML = [esc(MIX.bairro()), MIX.precoHtml(im, true)].filter(Boolean).join(' · ');
       $('barra-resumo').textContent = resumo;
-      $('barra-preco').textContent = MIX.preco(im.preco);
+      $('barra-preco').innerHTML = MIX.precoHtml(im, true);
       document.querySelectorAll('[data-no-bairro]').forEach(el => { el.textContent = noBairro(); });
       if (selecionadas.length) atualizarPrioridades();
     }
@@ -1044,7 +1061,7 @@
           '<div class="op-corpo">' +
             (tags ? '<div class="op-tags">' + tags + '</div>' : '') +
             '<h3>' + esc(i.titulo) + '</h3>' +
-            '<div class="op-preco">' + MIX.preco(i.preco) + '</div>' +
+            '<div class="op-preco">' + MIX.precoHtml(i) + '</div>' +
             (MIX.specs(i) ? '<div class="op-specs">' + esc(MIX.specs(i)) + '</div>' : '') +
             (i.destaque ? '<div class="op-dest">' + esc(i.destaque) + '</div>' : '') +
             '<div class="op-ref">Ref. ' + esc(i.codigo) + '</div>' +

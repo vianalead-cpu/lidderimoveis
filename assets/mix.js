@@ -40,6 +40,36 @@
   MIX.preco = function (v) {
     return v ? 'R$ ' + Number(v).toLocaleString('pt-BR') : 'Preço sob consulta';
   };
+  // Preço promocional: só existe quando "Preço original" está preenchido e é
+  // MAIOR que o "Preço". Aí o original aparece riscado e o Preço em destaque.
+  MIX.original = function (i) {
+    var de = i && Number(i.precoOriginal), por = i && Number(i.preco);
+    return de > 0 && por > 0 && de > por ? de : 0;
+  };
+  MIX.descontoPct = function (i) {
+    var de = MIX.original(i);
+    return de ? Math.max(1, Math.round((1 - Number(i.preco) / de) * 100)) : 0;
+  };
+  // HTML (para innerHTML): "De ~~R$ 1.050.000~~ R$ 949.000 -10%".
+  MIX.precoHtml = function (i, semSelo) {
+    var p = MIX.preco(i && i.preco);
+    if (!MIX.original(i)) return p;
+    return '<span class="pr-promo"><s class="pr-de" aria-label="Preço original ' + MIX.preco(MIX.original(i)) + '">' +
+      MIX.preco(MIX.original(i)) + '</s> <span class="pr-por">' + p + '</span>' +
+      (semSelo ? '' : ' <span class="pr-off">-' + MIX.descontoPct(i) + '%</span>') + '</span>';
+  };
+  // Texto simples (títulos, meta): "R$ 949.000 (de R$ 1.050.000)".
+  MIX.precoTexto = function (i) {
+    var p = MIX.preco(i && i.preco);
+    return MIX.original(i) ? p + ' (de ' + MIX.preco(MIX.original(i)) + ')' : p;
+  };
+  (function () {
+    var css = '.pr-promo{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px}' +
+      '.pr-de{color:#8a8a8a;font-weight:500;font-size:.78em;text-decoration:line-through;text-decoration-color:#EF6236;text-decoration-thickness:2px}' +
+      '.pr-por{color:#C2431B;font-weight:800}' +
+      '.pr-off{background:#C2431B;color:#fff;font-size:.68em;font-weight:800;padding:2px 7px;border-radius:99px;letter-spacing:0;align-self:center}';
+    var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  })();
   // "98 m² · 3 quartos (1 suíte) · 2 vagas", pulando o que não foi preenchido.
   MIX.specs = function (i) {
     var p = [];
