@@ -367,7 +367,7 @@
             '<img src="' + MIX.foto(cod) + '" onerror="' + MIX.fotoErro + '" alt="">' +
             '<span class="corpo"><span class="t">' + esc(i.titulo) + '</span>' +
               '<span class="p" style="display:block">' + MIX.precoHtml(i) + '</span>' +
-              '<span class="s" style="display:block">' + esc([MIX.specs(i), i.codImobzi ? 'Cód. Imobzi ' + i.codImobzi : ''].filter(Boolean).join(' · ')) + '</span>' +
+              '<span class="s" style="display:block">' + esc([MIX.specs(i), i.codImobzi ? 'COD ' + i.codImobzi : ''].filter(Boolean).join(' · ')) + '</span>' +
               '<span class="linha"><span class="selo-1">1ª visita</span><span class="radio-fake"><i></i>Visitar primeiro</span>' +
               '<button type="button" class="remover" data-remover="' + esc(cod) + '">Remover</button></span>' +
             '</span></label>';
