@@ -214,10 +214,13 @@
     .btn-laranja { background: var(--orange); color: #fff; box-shadow: 0 8px 20px rgba(239, 98, 54, .32); }
     .btn-laranja:hover { background: var(--orange-ink); }
     .btn-laranja:disabled { opacity: .75; cursor: wait; }
-    /* "Revisar minhas opções": amarelo, letra preta, sem sombra, caixa alta */
-    .btn.btn-amarelo { background: #FFD60A; color: #111; box-shadow: none; text-transform: uppercase; letter-spacing: .03em; }
+    /* "Revisar minhas opções": amarelo, borda fina preta, letra preta, sem sombra */
+    .btn.btn-amarelo { background: #FFD60A; color: #111; box-shadow: none; border: 1px solid #111; }
     .btn.btn-amarelo:hover { background: #F2C200; }
     .btn-amarelo .cont { background: #111; color: #FFD60A; }
+    /* Último passo do formulário ("Quero agendar a visita"): vermelho, caixa alta */
+    #avancar.final { background: #D62828; color: #fff; box-shadow: 0 8px 20px rgba(214, 40, 40, .32); text-transform: uppercase; letter-spacing: .04em; }
+    #avancar.final:hover { background: #B01E1E; }
     .btn-ghost { background: transparent; color: var(--muted); border: 1.5px solid var(--line); }
     .btn-ghost:hover { color: var(--ink); border-color: #bdbdbd; }
 
@@ -568,7 +571,7 @@
           </section>
 
           <section class="step" data-step="7" aria-labelledby="t5">
-            <h3 id="t5">Para onde enviamos as opções?</h3>
+            <h3 id="t5">Confirme seus dados pessoais</h3>
             <p class="hint">Um especialista chama você no WhatsApp para combinar a visita. Por e-mail, você recebe os detalhes.</p>
             <div class="field">
               <label for="nome">Nome</label>
@@ -747,6 +750,7 @@
       focarPasso();
     }
     function textoBotao() {
+      $('avancar').classList.toggle('final', passo === TOTAL_PASSOS);
       $('avancar-texto').textContent = passo === TOTAL_PASSOS ? 'Quero agendar a visita'
         : passo === PASSO_OPCIONAL && !faixaSel && !prazoSel ? 'Pular' : 'Continuar';
     }
