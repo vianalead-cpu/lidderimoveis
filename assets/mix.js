@@ -53,11 +53,16 @@
     var l = MIX.imovel && MIX.imovel.pagina && MIX.imovel.pagina.local;
     return l ? l.split(/\s*[·,]\s*/)[0] : '';
   };
-  // Foto: URL de /assets/fotos.js (window.FOTOS) se houver; senão /assets/imoveis/<código>.jpg, depois .svg.
-  MIX.foto = function (cod) {
-    var f = window.FOTOS && window.FOTOS[cod];
-    return f || '/assets/imoveis/' + encodeURIComponent(cod) + '.jpg';
+  // Fotos (até 3, a 1ª é a capa), nesta ordem de preferência:
+  // 1) coluna "fotos" da planilha (enviadas pelo ADM); 2) exemplos de /assets/fotos.js;
+  // 3) arquivo /assets/imoveis/<código>.jpg (e .svg se faltar).
+  MIX.fotos = function (cod) {
+    var im = (MIX.imovel && MIX.imovel.codigo === cod) ? MIX.imovel : MIX.porCodigo(cod);
+    var f = im && Array.isArray(im.fotos) && im.fotos.length ? im.fotos : (window.FOTOS && window.FOTOS[cod]);
+    if (typeof f === 'string') f = [f];
+    return f && f.length ? f.slice(0, 3) : ['/assets/imoveis/' + encodeURIComponent(cod) + '.jpg'];
   };
+  MIX.foto = function (cod) { return MIX.fotos(cod)[0]; };
   MIX.fotoErro = "if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace(/\\.jpg$/,'.svg')}else if(this.closest('.op')){this.style.display='none'}else{this.style.visibility='hidden'}";
 
   MIX.definirAgenda = function (dias) {

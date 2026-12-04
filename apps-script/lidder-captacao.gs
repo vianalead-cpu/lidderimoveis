@@ -80,10 +80,15 @@
 //     preverEntradaIA      → mostra no registro EXATAMENTE o que seria enviado à IA
 //     testarIA             → gera agora o dossiê dos cadastros em PENDENTE_IA
 //     refazerUltimoDossie  → refaz o dossiê do último cadastro (ex.: após mudar o mix)
+//
+// FOTOS DOS IMÓVEIS: até 3 por imóvel (a 1ª é a capa), enviadas pelo ADM.
+//   Cada foto vai para a pasta do Drive "LIDDER — Fotos dos imóveis" com
+//   acesso "qualquer pessoa com o link pode ver" e a URL fica na coluna
+//   "fotos" da aba PORTFOLIO (lista JSON).
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-04.7';
+var VERSAO_CODIGO = '2026-12-04.8';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -719,11 +724,12 @@ var ABA_PORTFOLIO = 'PORTFOLIO';
 // As colunas depois de atualizadoEm são os dados PÚBLICOS que o site mostra
 // na lista de opções (a descricao é só interna/IA e nunca vai para o site).
 var CAB_PORTFOLIO = ['idImovel', 'papel', 'titulo', 'descricao', 'ativo', 'criadoEm', 'atualizadoEm',
-  'preco', 'area', 'quartos', 'vagas', 'situacao', 'ocupacao', 'destaque', 'pagina'];
+  'preco', 'area', 'quartos', 'vagas', 'situacao', 'ocupacao', 'destaque', 'pagina', 'fotos'];
 var SITUACOES = ['Novo', 'Revenda'];
-var CACHE_MIX = 'mix_publico_v1';
+var CACHE_MIX = 'mix_publico_v2';
 var PAPEIS = { ISCA: 'ISCA', AFIM: 'AFIM' };
 var ADM = { SESSAO_SEG: 6 * 60 * 60, MAX_FALHAS: 5, BLOQUEIO_SEG: 15 * 60, MAX_DESCRICAO: 5000 };
+var FOTOS = { MAX: 3, MAX_BYTES: 4 * 1024 * 1024, PASTA: 'LIDDER — Fotos dos imóveis', PROP_PASTA: 'FOTOS_PASTA_ID' };
 
 function rotaAdm_(d) {
   if (d.acao === 'adm_login') return admLogin_(d.senha);
@@ -731,6 +737,7 @@ function rotaAdm_(d) {
   if (d.acao === 'adm_listar') return { ok: true, imoveis: listarPortfolio_() };
   if (d.acao === 'adm_salvar') return salvarImovel_(d.imovel || {});
   if (d.acao === 'adm_excluir') return excluirImovel_(d.idImovel);
+  if (d.acao === 'adm_foto_enviar') return admEnviarFoto_(d);
   if (d.acao === 'adm_agenda') return admAgenda_();
   if (d.acao === 'adm_agenda_salvar') return admSalvarAgenda_(d.config);
   if (d.acao === 'adm_agendamento_excluir') return admCancelarAgendamento_(d.idAgendamento);
@@ -803,7 +810,8 @@ function mixPublico_() {
         vagas: numero_(im.vagas),
         situacao: SITUACOES.indexOf(String(im.situacao)) >= 0 ? String(im.situacao) : '',
         ocupacao: String(im.ocupacao || ''),
-        destaque: String(im.destaque || '')
+        destaque: String(im.destaque || ''),
+        fotos: im.fotos
       };
     });
   try { cache.put(CACHE_MIX, JSON.stringify(lista), 300); } catch (err) { /* lista grande demais p/ cache: segue sem */ }
@@ -833,6 +841,7 @@ function listarPortfolio_() {
       CAB_PORTFOLIO.forEach(function (col, i) { o[col] = r[i] instanceof Date ? dataHora_(r[i]) : r[i]; });
       o.ativo = o.ativo !== 'NÃO';
       o.pagina = limparPagina_(o.pagina);
+      o.fotos = limparFotos_(o.fotos);
       return o;
     });
 }
@@ -882,6 +891,9 @@ function salvarImovel_(im) {
     reg.ocupacao = texto_(im.ocupacao, 80);
     reg.destaque = texto_(im.destaque, 120);
     reg.pagina = JSON.stringify(limparPagina_(im.pagina));
+    // Sem "fotos" no pedido (ADM antigo), mantém as fotos que já estavam na planilha.
+    reg.fotos = JSON.stringify(limparFotos_(im.fotos !== undefined ? im.fotos
+      : (linha ? aba.getRange(linha, CAB_PORTFOLIO.indexOf('fotos') + 1).getValue() : [])));
 
     var valores = CAB_PORTFOLIO.map(function (col) { return celulaSegura_(reg[col] instanceof Date ? dataHora_(reg[col]) : reg[col]); });
     if (linha) aba.getRange(linha, 1, 1, CAB_PORTFOLIO.length).setValues([valores]);
@@ -890,11 +902,54 @@ function salvarImovel_(im) {
 
     reg.ativo = reg.ativo === 'SIM';
     reg.pagina = limparPagina_(reg.pagina);
+    reg.fotos = limparFotos_(reg.fotos);
     if (reg.criadoEm instanceof Date) reg.criadoEm = dataHora_(reg.criadoEm);
     return { ok: true, imovel: reg };
   } finally {
     lock.releaseLock();
   }
+}
+
+// ── Fotos ──────────────────────────────────────────────────────
+// Lista de até 3 URLs https (JSON na planilha). Aceita texto JSON, lista ou
+// URLs separadas por quebra de linha/vírgula (quem editar direto na planilha).
+function limparFotos_(v) {
+  if (typeof v === 'string') {
+    var t = v.trim();
+    if (t.charAt(0) === '[') { try { v = JSON.parse(t); } catch (e) { v = []; } }
+    else v = t ? t.split(/[\n,]+/) : [];
+  }
+  return (Array.isArray(v) ? v : [])
+    .map(function (u) { return String(u || '').trim(); })
+    .filter(function (u) { return /^https:\/\/[^\s"'<>]{8,500}$/.test(u); })
+    .slice(0, FOTOS.MAX);
+}
+
+// ADM envia { base64, tipo, nome }: o site já reduz a foto antes (até 1600 px).
+// Grava no Drive, deixa pública por link e devolve a URL para usar no <img>.
+function admEnviarFoto_(d) {
+  var tipo = String(d.tipo || '');
+  if (['image/jpeg', 'image/png', 'image/webp'].indexOf(tipo) < 0) return { ok: false, erro: 'tipo_invalido' };
+  var bytes;
+  try { bytes = Utilities.base64Decode(String(d.base64 || '')); } catch (e) { return { ok: false, erro: 'arquivo_invalido' }; }
+  if (!bytes.length) return { ok: false, erro: 'arquivo_invalido' };
+  if (bytes.length > FOTOS.MAX_BYTES) return { ok: false, erro: 'arquivo_grande' };
+  var cod = /^[A-Z]{3}-\d{2,6}$/.test(String(d.idImovel || '')) ? String(d.idImovel) : 'NOVO';
+  var nome = cod + ' · ' + Utilities.formatDate(new Date(), CONFIG.TZ, 'yyyy-MM-dd HH-mm-ss') + '.' + tipo.split('/')[1].replace('jpeg', 'jpg');
+  var arquivo = pastaFotos_().createFile(Utilities.newBlob(bytes, tipo, nome));
+  arquivo.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return { ok: true, url: 'https://lh3.googleusercontent.com/d/' + arquivo.getId() + '=w1600' };
+}
+
+function pastaFotos_() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty(FOTOS.PROP_PASTA);
+  if (id) {
+    try { return DriveApp.getFolderById(id); } catch (e) { /* pasta apagada: cria outra */ }
+  }
+  var pasta = DriveApp.createFolder(FOTOS.PASTA);
+  props.setProperty(FOTOS.PROP_PASTA, pasta.getId());
+  return pasta;
 }
 
 function excluirImovel_(idImovel) {
@@ -963,6 +1018,7 @@ function paginaPublica_(id) {
       preco: numero_(alvo.preco), area: numero_(alvo.area), quartos: String(alvo.quartos || ''),
       vagas: numero_(alvo.vagas), situacao: SITUACOES.indexOf(String(alvo.situacao)) >= 0 ? String(alvo.situacao) : '',
       ocupacao: String(alvo.ocupacao || ''), destaque: String(alvo.destaque || ''),
+      fotos: alvo.fotos,
       pagina: limparPagina_(alvo.pagina)
     };
   }

@@ -84,11 +84,23 @@
 
     .imovel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: 0 2px 6px rgba(40, 40, 40,.04); transition: border-color .15s, opacity .15s; }
     .imovel.sujo { border-color: #f1d9a8; }
-    /* Foto do imóvel: arquivo /assets/imoveis/<código>.svg|.jpg, se existir */
+    /* Capa do imóvel (1ª das fotos) ao lado do card */
     .imovel.com-foto { display: grid; gap: 16px; }
     .foto { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 12px; background: #ebebeb; }
     @media (min-width: 760px) { .imovel.com-foto { grid-template-columns: 240px 1fr; align-items: start; } }
     .corpo { min-width: 0; }
+    /* Fotos (até 3): a 1ª é a capa do site */
+    .fotos-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .slot { position: relative; border-radius: 10px; overflow: hidden; background: #f1f1f1; aspect-ratio: 3 / 2; }
+    .slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .slot .tag { letter-spacing: 0; position: absolute; top: 6px; left: 6px; background: var(--orange-ink); color: #fff; font-size: .68rem; font-weight: 700; padding: 3px 7px; border-radius: 99px; }
+    .slot .acoes { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 4px; padding: 6px; background: linear-gradient(transparent, rgba(0,0,0,.55)); }
+    .slot .acoes button { flex: 1; border: 0; border-radius: 6px; padding: 5px 0; font-size: .72rem; font-weight: 700; cursor: pointer; background: rgba(255,255,255,.92); color: #262626; }
+    .slot .acoes button.rm { color: var(--danger); }
+    .slot.vazio-slot { display: grid; place-items: center; border: 2px dashed var(--line); background: #fafafa; cursor: pointer; color: var(--muted); font-weight: 700; font-size: .82rem; text-align: center; padding: 6px; }
+    .slot.vazio-slot:hover { border-color: var(--orange-ink); color: var(--orange-ink); }
+    .slot.enviando { display: grid; place-items: center; color: var(--muted); font-size: .8rem; }
+    .fotos-dica { color: var(--muted); font-size: .76rem; margin-top: 8px; }
     .imovel.inativo { opacity: .65; }
     .imovel-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
     .codigo { font-size: .75rem; font-weight: 700; color: var(--muted); background: #f1f1f1; padding: 4px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
@@ -280,6 +292,12 @@
           <label class="larga"><span>Destaque (1 frase)</span><input class="input" data-campo="destaque" maxlength="120" placeholder="Vista definitiva para o parque e varanda gourmet"></label>
         </div>
       </fieldset>
+      <fieldset class="ficha fotos-box">
+        <legend>Fotos <small>— até 3, aparecem no carrossel do site; a 1ª é a capa</small></legend>
+        <div class="fotos-grid"></div>
+        <div class="fotos-dica">JPG, PNG ou WEBP. A foto é reduzida para 1600 px antes de enviar. Depois de enviar, trocar ou remover, clique em Salvar.</div>
+        <input type="file" class="foto-arquivo" accept="image/jpeg,image/png,image/webp" hidden>
+      </fieldset>
       <details class="pg-box" hidden>
         <summary>Página do anúncio <small>— o que aparece em lidderimoveis.com/?id=<span class="pg-cod">…</span></small></summary>
         <div class="pg-grid">
@@ -393,10 +411,13 @@
       const card = $('tpl-imovel').content.firstElementChild.cloneNode(true);
       const q = (s) => card.querySelector(s);
       card.dados = im || null;
+      // Fotos da planilha; sem nenhuma ainda, começa com as de exemplo de /assets/fotos.js.
+      const exemplo = im && window.FOTOS && window.FOTOS[im.idImovel];
+      card.fotos = im && Array.isArray(im.fotos) && im.fotos.length ? im.fotos.slice(0, 3)
+        : (exemplo ? [].concat(exemplo).slice(0, 3) : []);
       q('.atende').innerHTML = PRIORIDADES.map(p => '<label><span>' + esc(p) + '</span><input class="input" data-atende="' + esc(p) + '" maxlength="160" placeholder="vazio = o corretor verifica"></label>').join('');
       if (im) {
         q('.codigo').textContent = im.idImovel;
-        mostrarFoto(card, im.idImovel, im.titulo);
         q('.titulo').value = im.titulo || '';
         q('.descricao').value = im.descricao || '';
         q('.ativo').checked = im.ativo !== false;
@@ -418,6 +439,9 @@
       card.classList.toggle('inativo', !q('.ativo').checked);
 
       const sujar = () => { card.classList.add('sujo'); estado(card, 'Alterações não salvas', 'sujo'); };
+      card.sujar = sujar;
+      montarFotos(card);
+      q('.foto-arquivo').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) enviarFoto(card, f, card.slotAlvo); });
       q('.titulo').addEventListener('input', sujar);
       card.querySelectorAll('[data-campo]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', sujar));
       card.querySelectorAll('[data-pg], [data-atende]').forEach(el => el.addEventListener('input', sujar));
@@ -429,17 +453,82 @@
       return card;
     }
 
-    // Usa a URL de /assets/fotos.js se houver; senão tenta /assets/imoveis/<código>.jpg e .svg.
+    // Capa ao lado do card: 1ª foto; sem fotos, tenta /assets/imoveis/<código>.jpg e .svg.
     function mostrarFoto(card, id, titulo) {
-      if (!/^[A-Z]{3}-\d{2,6}$/.test(id || '')) return;
       const img = card.querySelector('.foto');
-      const base = '/assets/imoveis/' + id;
-      const tentativas = [base + '.jpg', base + '.svg'];
-      if (window.FOTOS && window.FOTOS[id]) tentativas.unshift(window.FOTOS[id]);
+      const tentativas = (card.fotos || []).slice(0, 1);
+      if (/^[A-Z]{3}-\d{2,6}$/.test(id || '')) tentativas.push('/assets/imoveis/' + id + '.jpg', '/assets/imoveis/' + id + '.svg');
+      if (!tentativas.length) { img.hidden = true; card.classList.remove('com-foto'); return; }
       img.alt = 'Foto do imóvel ' + (titulo || id);
       img.onload = () => { img.hidden = false; card.classList.add('com-foto'); };
-      img.onerror = () => { if (tentativas.length) img.src = tentativas.shift(); };
+      img.onerror = () => { if (tentativas.length) img.src = tentativas.shift(); else { img.hidden = true; card.classList.remove('com-foto'); } };
       img.src = tentativas.shift();
+    }
+
+    // ── Fotos (até 3) ───────────────────────────────────
+    function montarFotos(card) {
+      const grid = card.querySelector('.fotos-grid'), fotos = card.fotos;
+      let html = fotos.map((url, i) =>
+        '<div class="slot" data-i="' + i + '"><img src="' + esc(url) + '" alt="Foto ' + (i + 1) + '" loading="lazy">' +
+        (i === 0 ? '<span class="tag">Capa</span>' : '') +
+        '<div class="acoes">' +
+          (i > 0 ? '<button type="button" data-f="capa" title="Mover para a esquerda">◀</button>' : '') +
+          '<button type="button" data-f="trocar">Trocar</button>' +
+          '<button type="button" class="rm" data-f="remover">Remover</button>' +
+        '</div></div>').join('');
+      if (fotos.length < 3) html += '<div class="slot vazio-slot" role="button" tabindex="0" data-f="enviar">+ Enviar foto' + (fotos.length ? '' : '<br>(capa)') + '</div>';
+      grid.innerHTML = html;
+      grid.querySelectorAll('[data-f]').forEach(el => {
+        const acao = () => {
+          const slot = el.closest('[data-i]'), i = slot ? Number(slot.dataset.i) : -1;
+          const f = el.dataset.f;
+          if (f === 'enviar' || f === 'trocar') { card.slotAlvo = f === 'trocar' ? i : fotos.length; card.querySelector('.foto-arquivo').click(); return; }
+          if (f === 'remover') { if (!confirm('Remover esta foto do imóvel?')) return; fotos.splice(i, 1); }
+          if (f === 'capa') { const [x] = fotos.splice(i, 1); fotos.splice(i - 1, 0, x); }
+          montarFotos(card); card.sujar();
+        };
+        el.addEventListener('click', acao);
+        if (el.dataset.f === 'enviar') el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); acao(); } });
+      });
+      const id = card.dados ? card.dados.idImovel : '';
+      mostrarFoto(card, id, card.dados && card.dados.titulo);
+    }
+
+    // Reduz para no máximo 1600 px (JPEG ~82%) antes de mandar ao Apps Script.
+    function reduzirFoto(arquivo) {
+      return new Promise((ok, falha) => {
+        const url = URL.createObjectURL(arquivo), img = new Image();
+        img.onload = () => {
+          const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          ok(c.toDataURL('image/jpeg', 0.82).split(',')[1]);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); falha(new Error('Não foi possível ler esta imagem.')); };
+        img.src = url;
+      });
+    }
+
+    const ERROS_FOTO = { tipo_invalido: 'Use JPG, PNG ou WEBP.', arquivo_grande: 'Foto grande demais.', arquivo_invalido: 'Arquivo inválido.', acao_desconhecida: 'O Apps Script ainda não tem o envio de fotos: publique a nova versão.' };
+    async function enviarFoto(card, arquivo, i) {
+      if (!/^image\/(jpeg|png|webp)$/.test(arquivo.type)) { estado(card, ERROS_FOTO.tipo_invalido, 'erro'); return; }
+      const grid = card.querySelector('.fotos-grid');
+      const alvo = grid.querySelector('[data-i="' + i + '"]') || grid.querySelector('.vazio-slot');
+      if (alvo) { alvo.className = 'slot enviando'; alvo.innerHTML = 'Enviando…'; }
+      try {
+        const base64 = await reduzirFoto(arquivo);
+        const r = await api('adm_foto_enviar', { idImovel: card.dados ? card.dados.idImovel : '', tipo: 'image/jpeg', base64 });
+        if (!r.ok) throw new Error(ERROS_FOTO[r.erro] || 'Não foi possível enviar a foto (' + r.erro + ').');
+        if (i < card.fotos.length) card.fotos[i] = r.url; else card.fotos.push(r.url);
+        card.fotos = card.fotos.slice(0, 3);
+        montarFotos(card); card.sujar();
+        estado(card, 'Foto enviada — clique em Salvar para publicar', 'sujo');
+      } catch (err) {
+        montarFotos(card);
+        estado(card, err.message.includes('fetch') ? 'Sem conexão com o servidor.' : err.message, 'erro');
+      }
     }
 
     function definirPapel(card, papel) {
@@ -519,6 +608,7 @@
       };
       card.querySelectorAll('[data-campo]').forEach(el => { imovel[el.dataset.campo] = el.value.trim(); });
       imovel.pagina = camposParaPagina(card);
+      imovel.fotos = card.fotos.slice(0, 3);
       if (!imovel.titulo) { estado(card, 'Dê um nome ao imóvel antes de salvar.', 'erro'); q('.titulo').focus(); return; }
       if (!imovel.descricao) { estado(card, 'Escreva a descrição do imóvel.', 'erro'); q('.descricao').focus(); return; }
       q('.salvar').disabled = true; q('.salvar').textContent = 'Salvando…';
@@ -530,7 +620,8 @@
         q('.pg-cod').textContent = r.imovel.idImovel;
         q('.ver-pagina').href = '/?id=' + encodeURIComponent(r.imovel.idImovel);
         q('.ver-pagina').hidden = false;
-        if (!card.classList.contains('com-foto')) mostrarFoto(card, r.imovel.idImovel, r.imovel.titulo);
+        if (Array.isArray(r.imovel.fotos)) card.fotos = r.imovel.fotos.slice(0, 3);
+        montarFotos(card);
         card.classList.remove('sujo');
         estado(card, 'Salvo · ' + r.imovel.atualizadoEm);
         toast(r.imovel.idImovel + ' salvo');
