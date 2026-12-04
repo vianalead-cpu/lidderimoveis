@@ -153,6 +153,13 @@
     .sucesso .aviso-wa { text-align: left; }
     .protocol { display: inline-block; margin-top: 6px; padding: 8px 14px; border-radius: 10px; background: var(--bg); font-size: .85rem; color: var(--muted); }
     .protocol b { color: var(--ink); }
+
+    /* ── Rodapé com dados da empresa ──────────────────── */
+    .empresa { max-width: 1180px; margin: 0 auto; padding: 22px 16px 28px; border-top: 1px solid var(--line, #e2e2e2);
+      color: #8a8a8a; font-size: .78rem; line-height: 1.55; text-align: center; }
+    .empresa p { margin: 0 0 4px; }
+    .empresa b { color: var(--muted, #666); }
+    @media (max-width: 979px) { .empresa { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); } }
   </style>
 </head>
 <body>
@@ -289,6 +296,12 @@
     <p class="aviso-wa" id="s-aviso"></p>
     <div class="protocol" id="s-protocolo" hidden>Protocolo <b id="s-protocolo-id"></b></div>
   </section>
+
+  <footer class="empresa">
+    <p><b>Lídder Imobiliária</b></p>
+    <p>Av. Ana Nunes de Morais, Qd. 194, Lt. 15, Parque Amazônia<br>CEP 74.835-370, Goiânia-GO</p>
+    <p>CNPJ 26.161.864/0001-89 · CRECI CJ 27357</p>
+  </footer>
 
   <script src="/config.js"></script>
   <script src="/assets/fotos.js"></script>
