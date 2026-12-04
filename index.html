@@ -3,14 +3,133 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Lidder Imóveis — Home</title>
+  <title>Lidder Imóveis — Cadastro</title>
   <style>
-    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-           font-family: system-ui, Arial, sans-serif; background: #f4f5f7; color: #1f2933; }
-    h1 { font-size: 2.5rem; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 24px 16px; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+      background: #f2f4f7; color: #1f2933;
+    }
+    .card {
+      width: 100%; max-width: 440px; background: #fff; border-radius: 14px;
+      padding: 32px 28px; box-shadow: 0 8px 30px rgba(15, 23, 42, .08);
+    }
+    h1 { margin: 0 0 4px; font-size: 1.5rem; }
+    .sub { margin: 0 0 24px; color: #64748b; font-size: .95rem; }
+    .field { margin-bottom: 18px; }
+    label, legend { display: block; font-weight: 600; font-size: .9rem; margin-bottom: 6px; }
+    input[type=text], input[type=tel], textarea {
+      width: 100%; padding: 12px 14px; font: inherit; border: 1px solid #cbd5e1;
+      border-radius: 8px; background: #fff; color: inherit;
+    }
+    textarea { min-height: 96px; resize: vertical; }
+    input:focus, textarea:focus { outline: none; border-color: #1d4ed8; box-shadow: 0 0 0 3px rgba(29, 78, 216, .15); }
+    fieldset { border: 0; padding: 0; margin: 0 0 22px; }
+    .options { display: flex; gap: 10px; }
+    .option {
+      flex: 1; display: flex; align-items: center; gap: 8px; padding: 12px 14px;
+      border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; font-weight: 500; margin: 0;
+    }
+    .option:has(input:checked) { border-color: #1d4ed8; background: #eff4ff; }
+    .option input { accent-color: #1d4ed8; margin: 0; }
+    .error { display: none; color: #b91c1c; font-size: .82rem; margin-top: 5px; }
+    .invalid .error { display: block; }
+    .invalid input[type=text], .invalid input[type=tel], .invalid textarea, .invalid .option { border-color: #b91c1c; }
+    button {
+      width: 100%; padding: 14px; font: inherit; font-weight: 700; letter-spacing: .03em;
+      color: #fff; background: #1d4ed8; border: 0; border-radius: 8px; cursor: pointer;
+    }
+    button:hover { background: #1e40af; }
+    .success { display: none; text-align: center; }
+    .success h2 { margin: 0 0 8px; font-size: 1.3rem; }
+    .success p { margin: 0; color: #64748b; }
+    .done form, .done .head { display: none; }
+    .done .success { display: block; }
   </style>
 </head>
 <body>
-  <h1>FORM DE CADASTRO</h1>
+  <main class="card" id="card">
+    <div class="head">
+      <h1>FORM DE CADASTRO</h1>
+      <p class="sub">Preencha seus dados e entraremos em contato.</p>
+    </div>
+
+    <form id="form" novalidate>
+      <div class="field">
+        <label for="nome">NOME</label>
+        <input type="text" id="nome" name="nome" autocomplete="name">
+        <div class="error">Informe seu nome.</div>
+      </div>
+
+      <div class="field">
+        <label for="fone">FONE</label>
+        <input type="tel" id="fone" name="fone" autocomplete="tel" inputmode="numeric" placeholder="(00) 00000-0000" maxlength="15">
+        <div class="error">Informe um telefone com DDD.</div>
+      </div>
+
+      <div class="field">
+        <label for="motivo">QUAL O MOTIVO DE COMPRA?</label>
+        <textarea id="motivo" name="motivo"></textarea>
+        <div class="error">Conte o motivo da compra.</div>
+      </div>
+
+      <fieldset class="field" id="objetivo-box">
+        <legend>OBJETIVO PRINCIPAL</legend>
+        <div class="options">
+          <label class="option"><input type="radio" name="objetivo" value="moradia"> Moradia</label>
+          <label class="option"><input type="radio" name="objetivo" value="investimento"> Investimento</label>
+        </div>
+        <div class="error">Escolha um objetivo.</div>
+      </fieldset>
+
+      <button type="submit">ENVIAR</button>
+    </form>
+
+    <div class="success" role="status">
+      <h2>Cadastro enviado!</h2>
+      <p>Obrigado. Em breve entraremos em contato.</p>
+    </div>
+  </main>
+
+  <script>
+    const form = document.getElementById('form');
+    const fone = document.getElementById('fone');
+
+    // Máscara de telefone: (00) 00000-0000
+    fone.addEventListener('input', () => {
+      const d = fone.value.replace(/\D/g, '').slice(0, 11);
+      let v = d;
+      if (d.length > 2) v = `(${d.slice(0, 2)}) ${d.slice(2)}`;
+      if (d.length > 7) v = `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`;
+      fone.value = v;
+    });
+
+    function check(el, ok) {
+      el.closest('.field').classList.toggle('invalid', !ok);
+      return ok;
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const dados = {
+        nome: form.nome.value.trim(),
+        fone: form.fone.value.trim(),
+        motivo: form.motivo.value.trim(),
+        objetivo: form.objetivo.value
+      };
+      const ok = [
+        check(form.nome, dados.nome.length >= 2),
+        check(fone, dados.fone.replace(/\D/g, '').length >= 10),
+        check(form.motivo, dados.motivo.length > 0),
+        check(document.getElementById('objetivo-box').querySelector('input'), dados.objetivo !== '')
+      ].every(Boolean);
+      if (!ok) return;
+
+      // TODO: enviar "dados" para o destino (planilha, e-mail ou WhatsApp) quando definido.
+      console.log('Cadastro:', dados);
+      document.getElementById('card').classList.add('done');
+    });
+  </script>
 </body>
 </html>
