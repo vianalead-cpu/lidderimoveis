@@ -93,10 +93,19 @@ var CAB_CADASTROS = [
   'tentativasEmail', 'ultimoErro',
   'tentativasIA', 'dossieEm', 'rankingImoveis', 'dossie',
   'chaveEnvio', 'recebidoTimestamp', 'userAgent',
-  'dossiePdfUrl'
+  'dossiePdfUrl',
+  'email', 'quartos', 'prioridades'
 ];
 
 var OBJETIVOS = { moradia: 'Moradia', investimento: 'Investimento' };
+var QUARTOS = ['1', '2', '3', '4+'];
+// Opções do formulário "O que é mais importante encontrar" (texto exato).
+var PRIORIDADES = [
+  'Localização e proximidade de serviços', 'Segurança e tranquilidade', 'Conforto para minha família',
+  'Planta e distribuição dos ambientes', 'Quantidade de quartos e suítes', 'Varanda e área de lazer',
+  'Acabamento e qualidade construtiva', 'Vagas de garagem', 'Preço e condições de pagamento',
+  'Potencial de valorização do imóvel', 'Facilidade para alugar'
+];
 
 function emailGestao_() {
   var prop = PropertiesService.getScriptProperties().getProperty('EMAIL_GESTAO');
@@ -159,7 +168,14 @@ function validar_(d) {
   var motivo = texto_(d.motivo, 2000);
   var objetivo = String(d.objetivo || '').toLowerCase();
   var chave = texto_(d.chaveEnvio, 64);
+  // Campos novos: opcionais aqui para o formulário antigo (/cadastro) continuar valendo.
+  var email = texto_(d.email, 120).toLowerCase();
+  var quartos = QUARTOS.indexOf(texto_(d.quartos, 3)) >= 0 ? texto_(d.quartos, 3) : '';
+  var prioridades = (Array.isArray(d.prioridades) ? d.prioridades : [])
+    .map(function (p) { return String(p); })
+    .filter(function (p, i, arr) { return PRIORIDADES.indexOf(p) >= 0 && arr.indexOf(p) === i; });
 
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { ok: false, erro: 'email_invalido' };
   if (nome.length < 2) return { ok: false, erro: 'nome_invalido' };
   if (digitos.length < 10 || digitos.length > 13) return { ok: false, erro: 'telefone_invalido' };
   if (!motivo) return { ok: false, erro: 'motivo_obrigatorio' };
@@ -185,7 +201,10 @@ function validar_(d) {
       consentimentoLGPD: 'SIM',
       textoConsentimento: texto_(d.textoConsentimento, 500),
       chaveEnvio: chave,
-      userAgent: texto_(d.userAgent, 300)
+      userAgent: texto_(d.userAgent, 300),
+      email: email,
+      quartos: quartos,
+      prioridades: prioridades.join('; ')
     }
   };
 }
@@ -375,7 +394,10 @@ function emailTexto_(c) {
     'Recebido em: ' + c.recebidoEm,
     'Nome: ' + c.nome,
     'Telefone: ' + c.telefone,
+    'E-mail: ' + (c.email || '-'),
     'Objetivo: ' + c.objetivo,
+    'Quartos: ' + (c.quartos || '-'),
+    'Prioridades: ' + (c.prioridades || '-'),
     'Motivo da compra: ' + c.motivo,
     'Imóvel de origem: ' + (c.imovelOrigem || '-'),
     'Campanha: ' + (c.utm_campaign || '-'),
@@ -406,7 +428,10 @@ function emailHtml_(c) {
           'font-weight:bold;text-decoration:none;padding:12px;border-radius:6px;margin-bottom:18px;">' +
           'Falar com ' + e(c.nome) + ' no WhatsApp</a>' +
         '<table style="width:100%;border-collapse:collapse;font-size:14px;">' +
+          linhaTabela('E-mail', c.email) +
           linhaTabela('Objetivo', c.objetivo) +
+          linhaTabela('Quartos', c.quartos) +
+          linhaTabela('Prioridades', c.prioridades) +
           linhaTabela('Motivo da compra', c.motivo) +
           linhaTabela('Imóvel de origem', c.imovelOrigem) +
           linhaTabela('Campanha', c.utm_campaign) +
@@ -420,8 +445,10 @@ function emailHtml_(c) {
 function linkWhatsApp_(c) {
   var tel = String(c.telefone || '').replace(/\D/g, '');
   if (tel.length === 10 || tel.length === 11) tel = '55' + tel;
-  var msg = 'Olá ' + c.nome + '! Aqui é da Lidder Imóveis. Recebemos o seu cadastro' +
-    (c.imovelOrigem ? ' sobre ' + c.imovelOrigem : '') + '. Podemos conversar?';
+  // A mensagem vai para o CLIENTE: nada de código interno de imóvel.
+  var doAnuncio = c.imovelOrigem && ['home', 'cadastro', 'teste'].indexOf(String(c.imovelOrigem)) < 0;
+  var msg = 'Olá ' + String(c.nome || '').split(/\s+/)[0] + '! Aqui é da Lídder Imobiliária. Recebemos o seu cadastro' +
+    (doAnuncio ? ' sobre o apartamento do anúncio' : '') + '. Podemos conversar?';
   return 'https://wa.me/' + tel + '?text=' + encodeURIComponent(msg);
 }
 
@@ -624,12 +651,17 @@ var IA = {
 };
 
 var PROMPT_SISTEMA_ = [
-  'Você é um analista comercial imobiliário que prepara corretores para o primeiro contato com um comprador.',
-  'Você recebe as respostas que o comprador deu num formulário. Produza um dossiê objetivo e útil para o corretor.',
+  'Você é um analista comercial imobiliário sênior que prepara corretores para um atendimento presencial muito assertivo.',
+  'Você recebe as respostas que o comprador deu num formulário: finalidade, quartos desejados, prioridades marcadas',
+  '(campo "prioridades", na ordem em que ele marcou) e o texto livre sobre a motivação. Explore ao máximo essas respostas:',
+  'o que foi marcado, o que NÃO foi marcado, as palavras escolhidas no texto livre e a coerência entre tudo isso.',
+  'Produza um dossiê profundo e prático, que diga ao corretor o que este comprador precisa (necessidades básicas)',
+  'e o que ele busca de forma subjetiva (segurança, status, pertencimento, liberdade, cuidado com a família, patrimônio etc.).',
   '',
   'REGRAS OBRIGATÓRIAS:',
   '1. Use SOMENTE as informações fornecidas. Não invente renda, profissão, estado civil, família, prazos, valores, bairros nem preferências que não foram declaradas.',
-  '2. Não atribua características psicológicas, emocionais ou de personalidade ao comprador.',
+  '2. PERFIL DO COMPRADOR ("perfilComprador"): é um perfil comportamental de COMPRA, não um diagnóstico. Cada hipótese tem de citar a evidência declarada que a sustenta e um nível de confiança. Proibido inferir ou comentar saúde (física ou mental), religião, política, orientação sexual, origem étnica, situação financeira não declarada ou qualquer dado sensível. Não rotule a pessoa (ex.: "ansioso", "inseguro"); descreva o que ela parece valorizar e temer na compra.',
+  '2b. O roteiro de visita e a estratégia devem ser HONESTOS: nada de pressão, falsa urgência, escassez inventada ou exploração de medos. O objetivo é atender bem, mostrando com clareza o que o imóvel tem e não tem.',
   '3. Separe sempre o que foi DECLARADO pelo comprador do que é sua LEITURA (inferência). Em "leituraMotivacao.sinais", cite apenas trechos ou fatos declarados que sustentam a leitura.',
   '4. Tudo que não foi informado e é relevante para a compra vai em "informacoesAEsclarecer" — nunca preencha lacunas por suposição.',
   '5. Os dados de contato vêm mascarados de propósito. Não tente reconstruí-los nem comente sobre eles.',
@@ -641,13 +673,19 @@ var PROMPT_SISTEMA_ = [
   'ISCA = imóvel anunciado na campanha, que atraiu o comprador. AFIM = alternativa do mesmo perfil para oferecer.',
   '8. Considere SOMENTE os imóveis da lista, sempre citados pelo "codigo" exato. Nunca cite imóvel que não está na lista.',
   '9. Sobre os imóveis, use só o que está na descrição. Não invente metragem, preço, localização, lazer, condição de pagamento nem situação documental.',
-  '10. Compare o imóvel com o que o comprador DECLAROU (objetivo e motivo). Cada motivo do ranking liga um fato declarado a uma característica descrita do imóvel.',
+  '10. Compare o imóvel com o que o comprador DECLAROU (finalidade, quartos, prioridades e motivo). Cada motivo do ranking liga um fato declarado a uma característica descrita do imóvel. Quarto a menos que o pedido ou prioridade marcada que o imóvel não atende pesa contra.',
   '11. Não descarte nem rebaixe imóvel por suposição de renda, família ou estilo de vida não declarados: o que for decisivo e não foi dito vai em "aValidar".',
   '12. Calibre a nota (0 a 100) pela força da evidência: com poucas informações declaradas, prefira notas moderadas e compatibilidade "indeterminada" ou "media". Acima de 85 só com vários pontos declarados batendo diretamente com a descrição.',
   '13. Imóvel com pendência documental, ocupação que atrase a mudança ou restrição de pagamento indicada na descrição: diga isso em "aValidar" ou "pontosDeAtrito" e não o coloque como primeira opção sem justificar.',
   '14. "analiseIsca": um item para CADA imóvel ISCA, dizendo se a oferta anunciada atende ao que o comprador declarou e onde pode haver atrito. "rankingImoveis": TODOS os imóveis da lista (ISCA e AFIM), do mais ao menos compatível, com no máximo 3 motivos e 3 pontos a validar curtos por imóvel.',
   '15. "apresentacao": com qual imóvel abrir a conversa (pode ser a isca ou uma alternativa melhor) e quais 1 a 3 alternativas ter prontas.',
-  '16. Se a lista vier vazia, devolva "analiseIsca" e "rankingImoveis" vazios e, em "apresentacao", "abrirCom" vazio explicando que não há portfólio ativo.'
+  '16. Se a lista vier vazia, devolva "analiseIsca" e "rankingImoveis" vazios e, em "apresentacao", "abrirCom" vazio explicando que não há portfólio ativo.',
+  '',
+  'ROTEIRO DA VISITA PRESENCIAL ("roteiroVisita"):',
+  '17. Baseie o roteiro no imóvel de "apresentacao.abrirCom". "mostrarPrimeiro": por onde começar a visita e por quê, ligado à prioridade nº 1 do comprador. "destacar": características DESCRITAS do imóvel que respondem a cada prioridade marcada (cite a prioridade). "perguntasNaVisita": perguntas para fazer dentro do imóvel que aprofundam o que ficou em aberto.',
+  '18. "objecoesProvaveis": objeções que o comprador pode levantar, deduzidas do que ele declarou e do que o imóvel NÃO oferece segundo a descrição; "comoTratar" deve ser uma resposta verdadeira (inclusive oferecer uma alternativa do mix quando o imóvel realmente não atende).',
+  '19. "sinaisDeInteresse": o que observar durante a visita para saber se o imóvel está fazendo sentido para ele.',
+  '20. Seja denso e direto: frases curtas, sem repetir a mesma ideia em seções diferentes; listas com no máximo 4 itens, salvo limite diferente indicado acima.'
 ].join('\n');
 
 var SCHEMA_DOSSIE_ = {
@@ -655,8 +693,73 @@ var SCHEMA_DOSSIE_ = {
   additionalProperties: false,
   required: ['leituraMotivacao', 'informacoesAEsclarecer', 'perguntasPrimeiroContato',
              'estrategiaAbordagem', 'proximoPasso', 'alertas',
-             'analiseIsca', 'rankingImoveis', 'apresentacao'],
+             'analiseIsca', 'rankingImoveis', 'apresentacao',
+             'perfilComprador', 'roteiroVisita'],
   properties: {
+    perfilComprador: {
+      type: 'object', additionalProperties: false,
+      required: ['leituraDasPrioridades', 'necessidadesBasicas', 'necessidadesSubjetivas',
+                 'estiloDeDecisao', 'receiosProvaveis', 'comoFalar'],
+      properties: {
+        leituraDasPrioridades: { type: 'string', description: 'O que a escolha, a ordem e as ausências nas prioridades revelam, em 2 a 4 frases.' },
+        necessidadesBasicas: { type: 'array', items: { type: 'string' }, description: 'Requisitos práticos declarados ou diretamente deduzidos.' },
+        necessidadesSubjetivas: {
+          type: 'array',
+          items: {
+            type: 'object', additionalProperties: false, required: ['necessidade', 'evidencia', 'confianca'],
+            properties: {
+              necessidade: { type: 'string', description: 'O que busca além do prático (ex.: tranquilidade para a família, conquista, patrimônio).' },
+              evidencia: { type: 'string', description: 'Trecho ou resposta declarada que sustenta.' },
+              confianca: { type: 'string', enum: ['alta', 'media', 'baixa'] }
+            }
+          }
+        },
+        estiloDeDecisao: {
+          type: 'object', additionalProperties: false, required: ['leitura', 'evidencia', 'confianca'],
+          properties: {
+            leitura: { type: 'string', description: 'Como tende a decidir (mais racional/comparativo, mais emocional/visual, prático/rápido, cauteloso) e o que isso pede do corretor.' },
+            evidencia: { type: 'string' },
+            confianca: { type: 'string', enum: ['alta', 'media', 'baixa'] }
+          }
+        },
+        receiosProvaveis: {
+          type: 'array',
+          items: {
+            type: 'object', additionalProperties: false, required: ['receio', 'evidencia', 'confianca'],
+            properties: {
+              receio: { type: 'string' },
+              evidencia: { type: 'string' },
+              confianca: { type: 'string', enum: ['alta', 'media', 'baixa'] }
+            }
+          }
+        },
+        comoFalar: { type: 'array', items: { type: 'string' }, description: 'Palavras, argumentos e ritmo de conversa que tendem a funcionar com este comprador.' }
+      }
+    },
+    roteiroVisita: {
+      type: 'object', additionalProperties: false,
+      required: ['imovel', 'mostrarPrimeiro', 'destacar', 'perguntasNaVisita', 'objecoesProvaveis', 'sinaisDeInteresse'],
+      properties: {
+        imovel: { type: 'string', description: 'Código do imóvel da visita (o mesmo de apresentacao.abrirCom).' },
+        mostrarPrimeiro: { type: 'string' },
+        destacar: {
+          type: 'array',
+          items: {
+            type: 'object', additionalProperties: false, required: ['prioridade', 'noImovel'],
+            properties: { prioridade: { type: 'string' }, noImovel: { type: 'string' } }
+          }
+        },
+        perguntasNaVisita: { type: 'array', items: { type: 'string' } },
+        objecoesProvaveis: {
+          type: 'array',
+          items: {
+            type: 'object', additionalProperties: false, required: ['objecao', 'comoTratar'],
+            properties: { objecao: { type: 'string' }, comoTratar: { type: 'string' } }
+          }
+        },
+        sinaisDeInteresse: { type: 'array', items: { type: 'string' } }
+      }
+    },
     analiseIsca: {
       type: 'array',
       description: 'Um item para cada imóvel ISCA do portfólio.',
@@ -789,6 +892,10 @@ function portfolioParaIA_() {
     });
 }
 
+function prioridadesDe_(c) {
+  return String(c.prioridades || '').split(';').map(function (s) { return s.trim(); }).filter(String);
+}
+
 // O que vai para a IA. Nome NÃO vai (o PDF recebe o nome direto da planilha).
 function montarEntradaIA_(c, portfolio) {
   return {
@@ -796,6 +903,13 @@ function montarEntradaIA_(c, portfolio) {
     protocolo: c.idCadastro,
     dataCaptacao: c.emailEnviadoEm || c.recebidoEm,
     objetivo: c.objetivo,
+    quartosDesejados: c.quartos || 'não informado',
+    // Na ordem em que o comprador marcou; lista completa vai junto para a IA
+    // poder ler também o que NÃO foi escolhido.
+    // (Formulário antigo não tinha a pergunta: sem prioridades, não manda as opções,
+    // para a IA não ler "nada marcado" como rejeição.)
+    prioridades: prioridadesDe_(c),
+    opcoesDePrioridadeOferecidas: prioridadesDe_(c).length ? PRIORIDADES : [],
     motivoDeclarado: anonimizarTexto_(c.motivo, c.nome),
     imovelDeOrigem: c.imovelOrigem || '',
     campanha: c.utm_campaign || '',
@@ -921,6 +1035,18 @@ function normalizarPortfolioIA_(a, portfolio) {
     justificativa: ap.justificativa || ''
   };
   a.portfolioAnalisado = (portfolio || []).length;
+
+  // Roteiro da visita: só imóvel que existe no mix (senão, o de abrirCom).
+  var rv = a.roteiroVisita || {};
+  var codRv = String(rv.imovel || '').trim();
+  a.roteiroVisita = {
+    imovel: mapa[codRv] ? codRv : abrir,
+    mostrarPrimeiro: rv.mostrarPrimeiro || '',
+    destacar: (rv.destacar || []).filter(function (x) { return x && x.noImovel; }).slice(0, 8),
+    perguntasNaVisita: curta(rv.perguntasNaVisita, 6),
+    objecoesProvaveis: (rv.objecoesProvaveis || []).filter(function (x) { return x && x.objecao; }).slice(0, 5),
+    sinaisDeInteresse: curta(rv.sinaisDeInteresse, 5)
+  };
   return a;
 }
 
@@ -1041,6 +1167,8 @@ function gerarPdfDossie_(c, a) {
     'table.rank th{font-size:8.5pt;text-align:left;color:#5b6b82;padding:4px 8px;border-bottom:1.5px solid #dfe5ee;}' +
     'table.rank ul{margin:0 0 0 14px;}td.pos{width:22px;font-weight:bold;color:#0b1f3a;}td.nota{width:70px;text-align:center;}' +
     '.nota-n{font-size:13pt;font-weight:bold;color:#0b1f3a;display:block;}' +
+    '.conf{font-size:7.5pt;font-weight:normal;padding:0 5px;border-radius:3px;white-space:nowrap;background:#eef1f6;color:#5b6b82;}' +
+    '.conf.alta{background:#e7f6ee;color:#1f7a4d;}.conf.baixa{background:#fff4e0;color:#8a6420;}' +
     '</style></head><body>' +
     '<table class="faixa" bgcolor="#0b1f3a" style="background:#0b1f3a;"><tr><td bgcolor="#0b1f3a">LIDDER IMÓVEIS · DOSSIÊ DO COMPRADOR</td></tr></table>' +
     '<div class="cliente"><div class="rotulo">Cliente</div>' +
@@ -1052,22 +1180,33 @@ function gerarPdfDossie_(c, a) {
       linhaTab('Protocolo', c.idCadastro) +
       linhaTab('Data oficial de captação', c.emailEnviadoEm || c.recebidoEm) +
       linhaTab('WhatsApp', c.telefone) +
+      linhaTab('E-mail', c.email) +
       linhaTab('Imóvel de origem', c.imovelOrigem) +
       linhaTab('Campanha', c.utm_campaign) +
       linhaTab('Canal', origem) + '</table>') +
-    secao(2, 'Perfil declarado', 'decl', '<table>' + linhaTab('Objetivo', c.objetivo) + '</table>' +
+    secao(2, 'Perfil declarado', 'decl', '<table>' +
+        linhaTab('Finalidade', c.objetivo) +
+        linhaTab('Quartos desejados', c.quartos || 'não informado') + '</table>' +
+      (prioridadesDe_(c).length
+        ? '<div style="margin:6px 0 2px;"><b>Prioridades marcadas</b> <span style="color:#5b6b82;font-size:9.5pt;">(na ordem em que marcou)</span></div>' + numerada(prioridadesDe_(c))
+        : '') +
+      '<div style="margin-top:6px;"><b>Motivação, nas palavras do comprador</b></div>' +
       '<div class="citacao">“' + e(c.motivo) + '”</div>') +
     secao(3, 'Leitura da motivação', 'ia', '<p style="margin:0 0 6px;">' + e(a.leituraMotivacao && a.leituraMotivacao.resumo) + '</p>' +
       '<div style="color:#5b6b82;font-size:10pt;">Baseado em:</div>' + lista(a.leituraMotivacao && a.leituraMotivacao.sinais)) +
-    secao(4, 'Informações a esclarecer', 'pend', esclarecer ? '<table>' + esclarecer + '</table>' : '<p class="vazio">Nada a registrar.</p>') +
-    secao(5, 'Perguntas para o primeiro contato', 'ia', numerada(a.perguntasPrimeiroContato)) +
-    secao(6, 'Estratégia de abordagem', 'ia',
+    '<div class="secao longa"><h2><span class="num">4</span> Perfil do comprador <span class="selo ia">Leitura da IA</span></h2>' +
+      htmlPerfil_(a.perfilComprador) + '</div>' +
+    secao(5, 'Informações a esclarecer', 'pend', esclarecer ? '<table>' + esclarecer + '</table>' : '<p class="vazio">Nada a registrar.</p>') +
+    secao(6, 'Perguntas para o primeiro contato', 'ia', numerada(a.perguntasPrimeiroContato)) +
+    secao(7, 'Estratégia de abordagem', 'ia',
       '<p style="margin:0 0 6px;"><b>Tom:</b> ' + e(a.estrategiaAbordagem && a.estrategiaAbordagem.tom) + '</p>' +
       '<div><b>Destacar</b></div>' + lista(a.estrategiaAbordagem && a.estrategiaAbordagem.destacar) +
       '<div style="margin-top:6px;"><b>Evitar / não presumir</b></div>' + lista(a.estrategiaAbordagem && a.estrategiaAbordagem.evitar)) +
-    '<div class="secao longa"><h2><span class="num">7</span> Compatibilidade com o portfólio <span class="selo ia">Leitura da IA</span></h2>' +
+    '<div class="secao longa"><h2><span class="num">8</span> Compatibilidade com o portfólio <span class="selo ia">Leitura da IA</span></h2>' +
       htmlPortfolio_(a) + '</div>' +
-    secao(8, 'Próximo passo recomendado', 'ia',
+    '<div class="secao longa"><h2><span class="num">9</span> Roteiro da visita presencial <span class="selo ia">Leitura da IA</span></h2>' +
+      htmlRoteiro_(a) + '</div>' +
+    secao(10, 'Próximo passo recomendado', 'ia',
       '<div class="destaque"><b>' + e(a.proximoPasso && a.proximoPasso.acao) + '</b><br>' +
       e(a.proximoPasso && a.proximoPasso.justificativa) + '</div>' +
       ((a.alertas && a.alertas.length) ? '<div style="margin-top:8px;"><b>Pontos de atenção</b></div>' + lista(a.alertas) : '')) +
@@ -1081,6 +1220,64 @@ function gerarPdfDossie_(c, a) {
 }
 
 var ROTULO_COMPAT_ = { alta: 'Alta', media: 'Média', baixa: 'Baixa', indeterminada: 'Indeterminada' };
+var ROTULO_CONF_ = { alta: 'confiança alta', media: 'confiança média', baixa: 'confiança baixa' };
+
+// Seção 4: perfil comportamental de compra (hipóteses com evidência).
+function htmlPerfil_(p) {
+  var e = escaparHtml_;
+  p = p || {};
+  var lista = function (itens) {
+    if (!itens || !itens.length) return '<p class="vazio">Nada a registrar.</p>';
+    return '<ul>' + itens.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul>';
+  };
+  var conf = function (c) { return '<span class="conf ' + e(c) + '">' + (ROTULO_CONF_[c] || e(c || '')) + '</span>'; };
+  var hipoteses = function (itens, campo) {
+    if (!itens || !itens.length) return '<p class="vazio">Nada a registrar.</p>';
+    return '<table>' + itens.map(function (x) {
+      return '<tr><td class="rot" style="width:44%;color:#0f172a;"><b>' + e(x[campo]) + '</b><br>' + conf(x.confianca) + '</td>' +
+        '<td style="color:#5b6b82;">Evidência: ' + e(x.evidencia) + '</td></tr>';
+    }).join('') + '</table>';
+  };
+  var est = p.estiloDeDecisao || {};
+  return '<p style="margin:0 0 8px;">' + e(p.leituraDasPrioridades) + '</p>' +
+    '<div class="sub7">Necessidades básicas</div>' + lista(p.necessidadesBasicas) +
+    '<div class="sub7">Necessidades subjetivas (o que busca além do prático)</div>' + hipoteses(p.necessidadesSubjetivas, 'necessidade') +
+    '<div class="sub7">Como tende a decidir</div>' +
+      '<p style="margin:0;">' + e(est.leitura) + ' ' + conf(est.confianca) + '</p>' +
+      (est.evidencia ? '<p style="margin:2px 0 0;color:#5b6b82;font-size:10pt;">Evidência: ' + e(est.evidencia) + '</p>' : '') +
+    '<div class="sub7">Receios prováveis</div>' + hipoteses(p.receiosProvaveis, 'receio') +
+    '<div class="sub7">Como falar com este comprador</div>' + lista(p.comoFalar) +
+    '<p class="vazio" style="margin-top:6px;">Perfil comportamental de compra, em hipóteses: confirme na conversa antes de agir sobre elas.</p>';
+}
+
+// Seção 9: roteiro para a visita ao imóvel recomendado.
+function htmlRoteiro_(a) {
+  var e = escaparHtml_;
+  var r = a.roteiroVisita || {};
+  if (!r.imovel) return '<p class="vazio">Sem imóvel recomendado para visita (portfólio vazio ou sem compatibilidade).</p>';
+  var item = a.rankingImoveis.filter(function (x) { return x.codigo === r.imovel; })[0];
+  var lista = function (itens, numerar) {
+    if (!itens || !itens.length) return '<p class="vazio">Nada a registrar.</p>';
+    var tag = numerar ? 'ol' : 'ul';
+    return '<' + tag + '>' + itens.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</' + tag + '>';
+  };
+  return '<div class="destaque"><b>Imóvel:</b> <span class="cod">' + e(r.imovel) + '</span>' + (item ? ' — ' + e(item.titulo) : '') +
+      (r.mostrarPrimeiro ? '<br><b>Comece por:</b> ' + e(r.mostrarPrimeiro) : '') + '</div>' +
+    '<div class="sub7">O que destacar, por prioridade do comprador</div>' +
+    (r.destacar.length
+      ? '<table>' + r.destacar.map(function (x) {
+          return '<tr><td class="rot">' + e(x.prioridade) + '</td><td>' + e(x.noImovel) + '</td></tr>';
+        }).join('') + '</table>'
+      : '<p class="vazio">Nada a registrar.</p>') +
+    '<div class="sub7">Perguntas para fazer durante a visita</div>' + lista(r.perguntasNaVisita, true) +
+    '<div class="sub7">Objeções prováveis e como responder</div>' +
+    (r.objecoesProvaveis.length
+      ? '<table>' + r.objecoesProvaveis.map(function (x) {
+          return '<tr><td class="rot">“' + e(x.objecao) + '”</td><td>' + e(x.comoTratar) + '</td></tr>';
+        }).join('') + '</table>'
+      : '<p class="vazio">Nada a registrar.</p>') +
+    '<div class="sub7">Sinais de interesse para observar</div>' + lista(r.sinaisDeInteresse);
+}
 
 // Seção 7: oferta isca, com qual imóvel abrir e ranking do mix.
 function htmlPortfolio_(a) {
