@@ -177,8 +177,20 @@
     .agd .quando small, .agd .quem small { color: var(--muted); font-size: .8rem; }
     .agd .quem b { margin-right: 8px; }
     .agd .quem a { color: #1a7f4b; font-weight: 600; font-size: .9rem; }
-    .agd.cancelado { opacity: .55; }
-    .agd .st { font-size: .75rem; font-weight: 700; color: var(--muted); }
+    .agd .st { font-size: .8rem; font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+    .agd .st.ok { color: var(--ok); }
+    .agd .st.cancel { color: var(--danger); }
+    .agd .st.erro { color: var(--warn); }
+    .agd .ck { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ok); color: #fff; font-size: .8rem; }
+    .agd-acoes { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+    .agd-acoes .btn { padding: 7px 10px; font-size: .82rem; }
+    .agd-acoes .b-ok { border-color: #bfe5d1; color: var(--ok); background: #f1faf5; }
+    .agd-acoes .b-ok:hover { background: var(--ok); color: #fff; border-color: var(--ok); }
+    .agd .atraso { color: var(--warn); font-weight: 700; }
+    .sub-abas { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; border-bottom: 1px solid var(--line); }
+    .sub-aba { border: 0; background: none; padding: 9px 12px; font: inherit; font-size: .9rem; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+    .sub-aba[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--orange-ink); }
+    .sub-aba .n { font-size: .75rem; background: #f0f0f0; border-radius: 99px; padding: 1px 7px; margin-left: 4px; }
     .agd.passado .quando b { color: var(--muted); }
     /* Destinatários */
     .dest-cab, .dest { display: grid; grid-template-columns: 1.2fr 1.5fr 1fr 74px 96px; gap: 8px; align-items: center; }
@@ -229,9 +241,20 @@
     <section id="painel-agenda" hidden>
       <div class="ag-card">
         <h2>Agendamentos solicitados</h2>
-        <p class="sub">Pedidos feitos pelo site. Confirme cada um com o cliente pelo WhatsApp. Se o cliente desistir, exclua: o horário volta a aparecer no site na hora.</p>
-        <label class="linha-op"><input type="checkbox" id="mostrar-todos"> Mostrar também os excluídos e os já passados (últimos 30 dias)</label>
+        <p class="sub">Pedidos feitos pelo site. Fale com o cliente pelo WhatsApp e marque o resultado: <b>Confirmada</b> (o horário continua reservado),
+          <b>Cancelada</b> ou <b>Erro no cadastro</b> (o horário volta a aparecer no site na hora). Depois de marcada, a visita vai para o histórico abaixo.</p>
         <div id="lista-agd"><div class="carregando">Carregando…</div></div>
+      </div>
+
+      <div class="ag-card">
+        <h2>Histórico de agendamentos</h2>
+        <p class="sub">Visitas já marcadas. Nada é apagado: tudo continua também na planilha, aba AGENDAMENTOS.</p>
+        <div class="sub-abas" role="tablist" id="hist-abas">
+          <button type="button" class="sub-aba" role="tab" data-st="CONFIRMADO" aria-selected="true">Confirmadas<span class="n" id="n-CONFIRMADO">0</span></button>
+          <button type="button" class="sub-aba" role="tab" data-st="CANCELADO" aria-selected="false">Canceladas<span class="n" id="n-CANCELADO">0</span></button>
+          <button type="button" class="sub-aba" role="tab" data-st="ERRO_CADASTRO" aria-selected="false">Com erro no cadastro<span class="n" id="n-ERRO_CADASTRO">0</span></button>
+        </div>
+        <div id="lista-hist"></div>
       </div>
 
       <div class="ag-card">
@@ -853,41 +876,82 @@
         : '<b>Nenhum horário livre no site.</b> O cliente só verá a opção "combinar pelo WhatsApp".';
     }
 
-    function desenharAgendamentos() {
-      const todos = $('mostrar-todos').checked;
-      const hoje = agendaDados.hoje;
-      const lista = agendaDados.agendamentos.filter(a => todos || (a.status === 'SOLICITADO' && a.data >= hoje));
-      const pendentes = agendaDados.agendamentos.filter(a => a.status === 'SOLICITADO' && a.data >= hoje).length;
-      $('n-agd').textContent = pendentes; $('n-agd').hidden = !pendentes;
-      if (!lista.length) { $('lista-agd').innerHTML = '<div class="vazio"><b>Nenhum agendamento solicitado</b>Os pedidos feitos no site aparecem aqui.</div>'; return; }
-      $('lista-agd').innerHTML = lista.map(a => {
-        const tel = String(a.telefone || '').replace(/\D/g, '');
-        const wa = 'https://wa.me/' + (tel.length <= 11 ? '55' : '') + tel;
-        const passado = a.data < hoje;
-        return '<div class="agd' + (a.status !== 'SOLICITADO' ? ' cancelado' : '') + (passado ? ' passado' : '') + '">' +
-          '<div class="quando"><b>' + esc(semanaDe(a.data) + ' ' + brData(a.data)) + '</b><small>' + esc(a.hora) + ' · 45 min</small></div>' +
-          '<div class="quem"><b>' + esc(a.nome) + '</b><a href="' + wa + '" target="_blank" rel="noopener">' + esc(a.telefone) + '</a><br>' +
-            '<small>Imóvel ' + esc(a.imovel || '—') + ' · ' + esc(a.idCadastro) + ' · pedido em ' + esc(a.criadoEm) + '</small></div>' +
-          '<div>' + (a.status === 'SOLICITADO'
-            ? '<button type="button" class="btn btn-ghost" data-excluir="' + esc(a.idAgendamento) + '">Excluir (desistência)</button>'
-            : '<span class="st">Excluído' + (a.canceladoEm ? ' em ' + esc(a.canceladoEm) : '') + '</span>') + '</div>' +
-        '</div>';
-      }).join('');
-      $('lista-agd').querySelectorAll('[data-excluir]').forEach(b => b.addEventListener('click', async () => {
-        const a = agendaDados.agendamentos.find(x => x.idAgendamento === b.dataset.excluir);
-        if (!confirm('Excluir o agendamento de ' + a.nome + ' (' + semanaDe(a.data) + ' ' + brData(a.data) + ' às ' + a.hora + ')?\n\nO horário volta a ficar disponível no site. O registro continua na planilha como CANCELADO.')) return;
-        b.disabled = true; b.textContent = 'Excluindo…';
-        try {
-          const r = await api('adm_agendamento_excluir', { idAgendamento: a.idAgendamento });
-          if (!r.ok) throw new Error('Não foi possível excluir (' + r.erro + ').');
-          toast('Agendamento excluído · horário liberado');
-          carregarAgenda();
-        } catch (err) {
-          b.disabled = false; b.textContent = 'Excluir (desistência)'; toast(err.message);
-        }
-      }));
+    const ST_AG = {
+      CONFIRMADO: { rotulo: 'Confirmada', classe: 'ok', icone: '<span class="ck" aria-hidden="true">✓</span>',
+        pergunta: 'Marcar como CONFIRMADA a visita de {q}?\n\nO horário continua reservado e a visita vai para o histórico de confirmadas.' },
+      CANCELADO: { rotulo: 'Cancelada', classe: 'cancel', icone: '✕',
+        pergunta: 'Marcar como CANCELADA a visita de {q}?\n\nO dia e o horário voltam a ficar disponíveis no site.' },
+      ERRO_CADASTRO: { rotulo: 'Erro no cadastro', classe: 'erro', icone: '⚠',
+        pergunta: 'Marcar como ERRO NO CADASTRO a visita de {q}?\n\nO dia e o horário voltam a ficar disponíveis no site.' }
+    };
+    let abaHist = 'CONFIRMADO';
+
+    function linhaAgd(a, acoes) {
+      const tel = String(a.telefone || '').replace(/\D/g, '');
+      const wa = 'https://wa.me/' + (tel.length <= 11 ? '55' : '') + tel;
+      const passado = a.data < agendaDados.hoje;
+      return '<div class="agd' + (passado ? ' passado' : '') + '">' +
+        '<div class="quando"><b>' + esc(semanaDe(a.data) + ' ' + brData(a.data)) + '</b><small>' + esc(a.hora) + ' · 45 min</small></div>' +
+        '<div class="quem"><b>' + esc(a.nome) + '</b><a href="' + wa + '" target="_blank" rel="noopener">' + esc(a.telefone) + '</a><br>' +
+          '<small>Imóvel ' + esc(a.imovel || '—') + (a.codImobzi ? ' (Imobzi ' + esc(a.codImobzi) + ')' : '') + ' · ' + esc(a.idCadastro) + ' · pedido em ' + esc(a.criadoEm) + '</small>' +
+          (passado && a.status === 'SOLICITADO' ? '<br><small class="atraso">A data já passou: marque o resultado.</small>' : '') + '</div>' +
+        '<div>' + acoes + '</div>' +
+      '</div>';
     }
-    $('mostrar-todos').addEventListener('change', () => { if (agendaDados) desenharAgendamentos(); });
+
+    function botoesStatus(a, opcoes) {
+      return '<div class="agd-acoes">' + opcoes.map(st =>
+        '<button type="button" class="btn btn-ghost' + (st === 'CONFIRMADO' ? ' b-ok' : '') + '" data-ag="' + esc(a.idAgendamento) + '" data-st="' + st + '">' +
+          (st === 'CONFIRMADO' ? '✓ ' : '') + ST_AG[st].rotulo + '</button>').join('') + '</div>';
+    }
+
+    function desenharAgendamentos() {
+      const pend = agendaDados.agendamentos.filter(a => a.status === 'SOLICITADO');
+      $('n-agd').textContent = pend.length; $('n-agd').hidden = !pend.length;
+      $('lista-agd').innerHTML = pend.length
+        ? pend.map(a => linhaAgd(a, botoesStatus(a, ['CONFIRMADO', 'CANCELADO', 'ERRO_CADASTRO']))).join('')
+        : '<div class="vazio"><b>Nenhum agendamento aguardando</b>Os pedidos feitos no site aparecem aqui até serem marcados.</div>';
+      desenharHistorico();
+    }
+
+    function desenharHistorico() {
+      const hist = agendaDados.agendamentos.filter(a => a.status !== 'SOLICITADO');
+      Object.keys(ST_AG).forEach(st => { $('n-' + st).textContent = hist.filter(a => a.status === st).length; });
+      document.querySelectorAll('#hist-abas .sub-aba').forEach(b => b.setAttribute('aria-selected', String(b.dataset.st === abaHist)));
+      const lista = hist.filter(a => a.status === abaHist);
+      const info = ST_AG[abaHist];
+      $('lista-hist').innerHTML = lista.length
+        ? lista.map(a => linhaAgd(a,
+            '<div class="agd-acoes"><span class="st ' + info.classe + '">' + info.icone + ' ' + info.rotulo +
+              (a.statusEm || a.canceladoEm ? ' em ' + esc(a.statusEm || a.canceladoEm) : '') + '</span></div>' +
+            (a.status === 'CONFIRMADO' ? botoesStatus(a, ['CANCELADO']).replace('>Cancelada<', '>Cliente desistiu: cancelar<') : ''))).join('')
+        : '<div class="vazio"><b>Nenhuma visita aqui</b>As visitas marcadas como "' + info.rotulo.toLowerCase() + '" aparecem nesta aba.</div>';
+    }
+
+    document.querySelectorAll('#hist-abas .sub-aba').forEach(b => b.addEventListener('click', () => {
+      abaHist = b.dataset.st; if (agendaDados) desenharHistorico();
+    }));
+
+    // Um único ouvinte para os botões de status (pendentes e histórico).
+    $('painel-agenda').addEventListener('click', async (ev) => {
+      const b = ev.target.closest('[data-ag]'); if (!b) return;
+      const a = agendaDados.agendamentos.find(x => x.idAgendamento === b.dataset.ag);
+      const st = b.dataset.st; if (!a || !ST_AG[st]) return;
+      if (!confirm(ST_AG[st].pergunta.replace('{q}', a.nome + ' (' + semanaDe(a.data) + ' ' + brData(a.data) + ' às ' + a.hora + ')'))) return;
+      const txt = b.textContent;
+      b.closest('.agd').querySelectorAll('button').forEach(x => x.disabled = true); b.textContent = 'Salvando…';
+      try {
+        const r = await api('adm_agendamento_status', { idAgendamento: a.idAgendamento, status: st });
+        if (!r.ok) throw new Error(r.erro === 'acao_desconhecida'
+          ? 'O Apps Script ainda está na versão antiga: publique a nova versão.'
+          : 'Não foi possível salvar (' + r.erro + ').');
+        toast(st === 'CONFIRMADO' ? 'Visita confirmada ✓' : ST_AG[st].rotulo + ' · horário liberado no site');
+        abaHist = st;
+        carregarAgenda();
+      } catch (err) {
+        b.closest('.agd').querySelectorAll('button').forEach(x => x.disabled = false); b.textContent = txt; toast(err.message);
+      }
+    });
 
     // ── Destinatários dos e-mails ───────────────────────
     let destSujo = false, destPadrao = '';

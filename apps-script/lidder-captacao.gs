@@ -70,8 +70,10 @@
 //
 // AGENDA DE VISITAS: ADM → aba Agenda define dias/horários (visitas a cada
 //   45 min). O cliente escolhe dia e horário no 1º passo do formulário; o
-//   horário pedido some do site (aba AGENDAMENTOS). Excluir no ADM devolve o
-//   horário. Dois clientes no mesmo horário: o 2º recebe aviso para trocar.
+//   horário pedido some do site (aba AGENDAMENTOS). No ADM a visita não é
+//   apagada: é marcada como CONFIRMADA (mantém o horário), CANCELADA ou
+//   ERRO NO CADASTRO (devolvem o horário ao site) e vai para o "Histórico de
+//   agendamentos". Dois clientes no mesmo horário: o 2º recebe aviso para trocar.
 //
 // TESTE DIÁRIO (7h): confere site, URL/versão do Apps Script, página do
 //   anúncio, horários livres e fila de cadastros; manda e-mail se algo falhar.
@@ -108,7 +110,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-04.12';
+var VERSAO_CODIGO = '2026-12-04.13';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -597,7 +599,7 @@ function emailHtml_(c) {
         (c.visitaSolicitada ? '<div style="background:#fff1ec;border:1px solid #f6c4b2;border-radius:6px;padding:12px 16px;margin-bottom:16px;">' +
           '<div style="font-size:12px;color:#C2431B;font-weight:bold;letter-spacing:.04em;text-transform:uppercase;">Visita solicitada</div>' +
           '<div style="font-size:17px;font-weight:bold;margin-top:2px;">' + e(c.visitaSolicitada) + '</div>' +
-          '<div style="font-size:12px;color:#64748b;margin-top:4px;">Confirme com o cliente pelo WhatsApp antes. Desistência: ADM → Agenda → Excluir.</div></div>' : '') +
+          '<div style="font-size:12px;color:#64748b;margin-top:4px;">Confirme com o cliente pelo WhatsApp antes. Depois marque em ADM → Agenda: Confirmada, Cancelada ou Erro no cadastro.</div></div>' : '') +
         '<table style="width:100%;border-collapse:collapse;font-size:14px;">' +
           linhaTabela('Visitar primeiro', interesse.primeiro) +
           linhaTabela('Também tem interesse', interesse.outros.join(' | ')) +
@@ -801,7 +803,8 @@ function rotaAdm_(d) {
   if (d.acao === 'adm_foto_enviar') return admEnviarFoto_(d);
   if (d.acao === 'adm_agenda') return admAgenda_();
   if (d.acao === 'adm_agenda_salvar') return admSalvarAgenda_(d.config);
-  if (d.acao === 'adm_agendamento_excluir') return admCancelarAgendamento_(d.idAgendamento);
+  if (d.acao === 'adm_agendamento_status') return admStatusAgendamento_(d.idAgendamento, d.status);
+  if (d.acao === 'adm_agendamento_excluir') return admStatusAgendamento_(d.idAgendamento, STATUS_AG.CANCELADO); // painel antigo
   if (d.acao === 'adm_destinatarios') return admDestinatarios_();
   if (d.acao === 'adm_destinatarios_salvar') return admSalvarDestinatarios_(d.destinatarios);
   if (d.acao === 'adm_destinatarios_testar') return admTestarDestinatarios_();
@@ -1136,12 +1139,15 @@ function paginaPublica_(id) {
 // ═══════════════════════════════════════════════════════════════
 // O ADM define os dias da semana e as faixas de horário; o site oferece
 // horários a cada 45 min dentro de cada faixa. Horário pedido por um cliente
-// some do site (aba AGENDAMENTOS, status SOLICITADO). Excluir no ADM
-// (desistência) marca CANCELADO e o horário volta a ficar livre.
+// some do site (aba AGENDAMENTOS, status SOLICITADO). Nada é apagado: o ADM
+// marca CONFIRMADO (o horário continua ocupado), CANCELADO ou ERRO_CADASTRO
+// (o horário volta a ficar livre). A data da marcação vai em "statusEm".
 
 var ABA_AGENDAMENTOS = 'AGENDAMENTOS';
-var CAB_AGENDAMENTOS = ['idAgendamento', 'data', 'hora', 'status', 'idCadastro', 'nome', 'telefone', 'imovel', 'criadoEm', 'canceladoEm', 'codImobzi'];
-var STATUS_AG = { SOLICITADO: 'SOLICITADO', CANCELADO: 'CANCELADO' };
+var CAB_AGENDAMENTOS = ['idAgendamento', 'data', 'hora', 'status', 'idCadastro', 'nome', 'telefone', 'imovel', 'criadoEm', 'canceladoEm', 'codImobzi', 'statusEm'];
+var STATUS_AG = { SOLICITADO: 'SOLICITADO', CONFIRMADO: 'CONFIRMADO', CANCELADO: 'CANCELADO', ERRO_CADASTRO: 'ERRO_CADASTRO' };
+// Status que seguram o horário (os demais devolvem o horário ao site).
+function ocupaHorario_(status) { return status === STATUS_AG.SOLICITADO || status === STATUS_AG.CONFIRMADO; }
 var DIAS_SEMANA = ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']; // índice = dia ISO (1 = segunda)
 var DIAS_SEMANA_LONGO = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
 var AGENDA = {
@@ -1263,7 +1269,7 @@ function gerarHorarios_(cfg, ocupados, agora) {
 function horariosLivres_() {
   var ocupados = {};
   listarAgendamentos_().forEach(function (a) {
-    if (a.status === STATUS_AG.SOLICITADO) ocupados[a.data + ' ' + a.hora] = true;
+    if (ocupaHorario_(a.status)) ocupados[a.data + ' ' + a.hora] = true;
   });
   return gerarHorarios_(configAgenda_(), ocupados, new Date());
 }
@@ -1286,17 +1292,19 @@ function reservarHorario_(v, idCadastro) {
 }
 
 function admAgenda_() {
-  var hoje = Utilities.formatDate(new Date(new Date().getTime() - 30 * 86400000), CONFIG.TZ, 'yyyy-MM-dd');
-  var lista = listarAgendamentos_()
-    .filter(function (a) { return a.data >= hoje; })
-    .sort(function (a, b) { return (a.data + a.hora) < (b.data + b.hora) ? -1 : 1; });
+  var todos = listarAgendamentos_();
+  var ordem = function (a, b) { return (a.data + a.hora) < (b.data + b.hora) ? -1 : 1; };
+  // Pendentes: todo SOLICITADO (inclusive os já passados, para alguém marcar o resultado).
+  var pendentes = todos.filter(function (a) { return a.status === STATUS_AG.SOLICITADO; }).sort(ordem);
+  // Histórico: tudo que já foi marcado, mais recentes primeiro.
+  var historico = todos.filter(function (a) { return a.status !== STATUS_AG.SOLICITADO; }).sort(ordem).reverse().slice(0, 500);
   return {
     ok: true,
     config: configAgenda_(),
     configurada: !!PropertiesService.getScriptProperties().getProperty(AGENDA.PROP),
     duracaoMin: AGENDA.DURACAO_MIN,
     hoje: Utilities.formatDate(new Date(), CONFIG.TZ, 'yyyy-MM-dd'),
-    agendamentos: lista,
+    agendamentos: pendentes.concat(historico),
     livres: horariosLivres_()
   };
 }
@@ -1307,7 +1315,11 @@ function admSalvarAgenda_(c) {
   return admAgenda_();
 }
 
-function admCancelarAgendamento_(id) {
+// Muda o status de um agendamento (nunca apaga a linha).
+// SOLICITADO → CONFIRMADO | CANCELADO | ERRO_CADASTRO; CONFIRMADO → CANCELADO (desistiu depois).
+function admStatusAgendamento_(id, status) {
+  status = String(status || '').toUpperCase();
+  if ([STATUS_AG.CONFIRMADO, STATUS_AG.CANCELADO, STATUS_AG.ERRO_CADASTRO].indexOf(status) < 0) return { ok: false, erro: 'status_invalido' };
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { ok: false, erro: 'servidor_ocupado' };
   try {
@@ -1316,9 +1328,15 @@ function admCancelarAgendamento_(id) {
     var ids = ultima < 2 ? [] : aba.getRange(2, 1, ultima - 1, 1).getValues();
     for (var i = 0; i < ids.length; i++) {
       if (String(ids[i][0]) === String(id)) {
-        aba.getRange(i + 2, CAB_AGENDAMENTOS.indexOf('status') + 1).setValue(STATUS_AG.CANCELADO);
-        aba.getRange(i + 2, CAB_AGENDAMENTOS.indexOf('canceladoEm') + 1).setValue(dataHora_(new Date()));
-        return { ok: true };
+        var linha = i + 2;
+        var atual = String(aba.getRange(linha, CAB_AGENDAMENTOS.indexOf('status') + 1).getValue());
+        var pode = atual === STATUS_AG.SOLICITADO || (atual === STATUS_AG.CONFIRMADO && status === STATUS_AG.CANCELADO);
+        if (!pode) return { ok: false, erro: 'status_ja_definido' };
+        var agora = dataHora_(new Date());
+        aba.getRange(linha, CAB_AGENDAMENTOS.indexOf('status') + 1).setValue(status);
+        aba.getRange(linha, CAB_AGENDAMENTOS.indexOf('statusEm') + 1).setValue(agora);
+        if (!ocupaHorario_(status)) aba.getRange(linha, CAB_AGENDAMENTOS.indexOf('canceladoEm') + 1).setValue(agora);
+        return { ok: true, status: status };
       }
     }
     return { ok: false, erro: 'agendamento_nao_encontrado' };
