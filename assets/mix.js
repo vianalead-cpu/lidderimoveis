@@ -1,17 +1,36 @@
-// Mix da campanha, lido AUTOMATICAMENTE da aba PORTFOLIO (via Apps Script,
-// GET ?acao=mix). Só vão para o site os imóveis ATIVOS e só a "Ficha pública"
-// preenchida no ADM — a descrição interna nunca sai da planilha.
-// A última lista recebida fica guardada no aparelho para abrir rápido e para
-// o caso de o servidor demorar; a lista nova substitui assim que chega.
+// Dados da página do imóvel, do mix da campanha e dos horários de visita,
+// lidos AUTOMATICAMENTE da planilha (Apps Script, GET ?acao=pagina&id=...).
+// Só vão para o site imóveis ATIVOS e só a parte pública (Ficha pública e
+// "Página do anúncio" do ADM) — a descrição interna nunca sai da planilha.
+// A última resposta fica guardada no aparelho para abrir rápido; a nova
+// substitui assim que chega.
 (function () {
-  var CHAVE = 'lidder_mix_v1';
-  var guardado = null;
-  try { guardado = JSON.parse(localStorage.getItem(CHAVE)); } catch (e) { guardado = null; }
+  var CHAVE_MIX = 'lidder_mix_v1';
+  var CHAVE_PG = 'lidder_pg_v1';
+  var AGENDA_VALIDADE_MS = 20 * 60 * 1000; // horários guardados valem pouco: mudam a cada pedido
+
+  var ler = function (k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  var gravar = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+  var pedido = (new URLSearchParams(location.search).get('id') || '').trim().toUpperCase();
+  var mixGuardado = ler(CHAVE_MIX);
+  var pgs = ler(CHAVE_PG) || {};
+  pgs.porId = pgs.porId || {};
+  var idInicial = pedido || pgs.padrao || '';
+  var pgInicial = pgs.porId[idInicial] || null;
+  var hoje = new Date().toISOString().slice(0, 10);
+  var agendaGuardada = pgs.agenda && Date.now() - (pgs.agenda.em || 0) < AGENDA_VALIDADE_MS
+    ? pgs.agenda.dias.filter(function (d) { return d.data >= hoje; }) : null;
 
   var MIX = window.LIDDER_MIX = {
-    anuncio: 'EXE-01', // imóvel do anúncio desta landing (mesmo código do ADM)
-    imoveis: guardado && Array.isArray(guardado.imoveis) ? guardado.imoveis : [],
-    atualizado: false, // true depois que a lista veio do servidor nesta visita
+    pedido: pedido,                                 // código pedido na URL (?id=)
+    anuncio: pgInicial ? pgInicial.codigo : '',     // imóvel desta página (isca)
+    imovel: pgInicial,                              // dados públicos + "pagina"
+    imoveis: mixGuardado && Array.isArray(mixGuardado.imoveis) ? mixGuardado.imoveis : [],
+    agenda: agendaGuardada,                         // null = ainda não sabemos
+    duracaoVisitaMin: 45,
+    atualizado: false, // true depois que os dados vieram do servidor nesta visita
+    falhou: false,
     aviso: 'O corretor vai considerar todas as opções que você marcou e confirmará o agendamento com você antes, pelo WhatsApp informado.'
   };
 
@@ -29,26 +48,48 @@
     if (i.vagas) p.push(i.vagas + (i.vagas > 1 ? ' vagas' : ' vaga'));
     return p.join(' · ');
   };
+  // Bairro = 1ª parte do campo "local" da página ("Jardim Goiás · Goiânia-GO").
+  MIX.bairro = function () {
+    var l = MIX.imovel && MIX.imovel.pagina && MIX.imovel.pagina.local;
+    return l ? l.split(/\s*[·,]\s*/)[0] : '';
+  };
   // Foto por convenção: /assets/imoveis/<código>.jpg, senão .svg.
   MIX.foto = function (cod) { return '/assets/imoveis/' + encodeURIComponent(cod) + '.jpg'; };
-  MIX.fotoErro = "if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace(/\.jpg$/,'.svg')}else if(this.closest('.op')){this.style.display='none'}else{this.style.visibility='hidden'}";
+  MIX.fotoErro = "if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace(/\\.jpg$/,'.svg')}else if(this.closest('.op')){this.style.display='none'}else{this.style.visibility='hidden'}";
 
-  // Busca a lista atual. Resolve sempre (com a lista guardada se falhar).
+  MIX.definirAgenda = function (dias) {
+    MIX.agenda = Array.isArray(dias) ? dias : [];
+    pgs.agenda = { em: Date.now(), dias: MIX.agenda };
+    gravar(CHAVE_PG, pgs);
+  };
+
+  // Busca tudo de novo. Resolve sempre (com o que estiver guardado se falhar).
   MIX.carregar = function () {
     var url = window.LIDDER_ENDPOINT;
-    if (!url) return Promise.resolve(MIX.imoveis);
+    if (!url) { MIX.falhou = true; return Promise.resolve(MIX); }
     var ctrl = window.AbortController ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 12000);
-    return fetch(url + (url.indexOf('?') >= 0 ? '&' : '?') + 'acao=mix', { signal: ctrl ? ctrl.signal : undefined })
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 15000);
+    var q = 'acao=pagina' + (pedido ? '&id=' + encodeURIComponent(pedido) : '');
+    return fetch(url + (url.indexOf('?') >= 0 ? '&' : '?') + q, { signal: ctrl ? ctrl.signal : undefined })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (!j || !j.ok || !Array.isArray(j.imoveis)) throw new Error('resposta_invalida');
         MIX.imoveis = j.imoveis;
+        MIX.imovel = j.imovel || null;
+        MIX.anuncio = j.imovel ? j.imovel.codigo : '';
+        MIX.duracaoVisitaMin = j.duracaoVisitaMin || 45;
         MIX.atualizado = true;
-        try { localStorage.setItem(CHAVE, JSON.stringify({ em: Date.now(), imoveis: j.imoveis })); } catch (e) {}
-        return MIX.imoveis;
+        MIX.falhou = false;
+        gravar(CHAVE_MIX, { em: Date.now(), imoveis: j.imoveis });
+        if (j.imovel) {
+          pgs.porId[j.imovel.codigo] = j.imovel;
+          if (pedido && pedido !== j.imovel.codigo) pgs.porId[pedido] = j.imovel; // código antigo → isca atual
+          if (!pedido) pgs.padrao = j.imovel.codigo;
+        }
+        MIX.definirAgenda(j.agenda);
+        return MIX;
       })
-      .catch(function () { return MIX.imoveis; })
-      .then(function (lista) { clearTimeout(timer); return lista; });
+      .catch(function () { MIX.falhou = true; return MIX; })
+      .then(function (m) { clearTimeout(timer); return m; });
   };
 })();

@@ -57,13 +57,32 @@
 //   abrir a conversa (seção 7 do dossiê). Telefones e e-mails escritos nas
 //   descrições dos imóveis são mascarados antes do envio.
 //
+// PÁGINA DO IMÓVEL: lidderimoveis.com/?id=<idImovel> (só ISCA ativa). Conteúdo
+//   vem da Ficha pública + "Página do imóvel" do ADM (coluna "pagina" da aba
+//   PORTFOLIO). Sem ?id, o site mostra a 1ª isca ativa.
+//
+// AGENDA DE VISITAS: ADM → aba Agenda define dias/horários (visitas a cada
+//   45 min). O cliente escolhe dia e horário no 1º passo do formulário; o
+//   horário pedido some do site (aba AGENDAMENTOS). Excluir no ADM devolve o
+//   horário. Dois clientes no mesmo horário: o 2º recebe aviso para trocar.
+//
+// TESTE DIÁRIO (7h): confere site, URL/versão do Apps Script, página do
+//   anúncio, horários livres e fila de cadastros; manda e-mail se algo falhar.
+//   VERSAO_CODIGO: aumente a cada mudança no código — o teste avisa quando o
+//   site ainda roda uma implantação antiga ("Nova versão" esquecida).
+//
 //   Funções para rodar no editor:
+//     testarAgora          → roda o teste diário agora e mostra no registro
 //     preverEntradaIA      → mostra no registro EXATAMENTE o que seria enviado à IA
 //     testarIA             → gera agora o dossiê dos cadastros em PENDENTE_IA
 //     refazerUltimoDossie  → refaz o dossiê do último cadastro (ex.: após mudar o mix)
 // ═══════════════════════════════════════════════════════════════
 
+// Aumente a cada alteração do código (o teste diário compara com a implantação).
+var VERSAO_CODIGO = '2026-12-04.6';
+
 var CONFIG = {
+  SITE: 'https://lidderimoveis.com',
   REMETENTE_NOME: 'Lidder Imóveis — Captação',
   TZ: 'America/Sao_Paulo',
   ABA_CADASTROS: 'CADASTROS',
@@ -95,11 +114,15 @@ var CAB_CADASTROS = [
   'chaveEnvio', 'recebidoTimestamp', 'userAgent',
   'dossiePdfUrl',
   'email', 'quartos', 'prioridades',
-  'imoveisInteresse', 'visitarPrimeiro'
+  'imoveisInteresse', 'visitarPrimeiro',
+  'faixaInvestimento', 'prazoCompra', 'visitaSolicitada', 'idAgendamento'
 ];
 
 var OBJETIVOS = { moradia: 'Moradia', investimento: 'Investimento' };
 var QUARTOS = ['1', '2', '3', '4+'];
+// Perguntas opcionais do formulário (texto exato).
+var FAIXAS_INVESTIMENTO = ['Até R$ 700 mil', 'R$ 700 a 850 mil', 'R$ 850 mil a R$ 1 milhão', 'Acima de R$ 1 milhão'];
+var PRAZOS_COMPRA = ['O quanto antes', 'Em até 3 meses', 'De 3 a 6 meses', 'Mais de 6 meses'];
 // Opções do formulário "O que é mais importante encontrar" (texto exato).
 var PRIORIDADES = [
   'Localização e proximidade de serviços', 'Segurança e tranquilidade', 'Conforto para minha família',
@@ -120,8 +143,15 @@ function emailGestao_() {
 
 function doGet(e) {
   var acao = e && e.parameter && e.parameter.acao;
-  if (acao === 'mix') return json_({ ok: true, imoveis: mixPublico_() });
-  return json_({ ok: true, servico: 'lidder-captacao' });
+  try {
+    if (acao === 'mix') return json_({ ok: true, imoveis: mixPublico_() });
+    if (acao === 'pagina') return json_(paginaPublica_(e.parameter.id));
+    if (acao === 'saude') return json_({ ok: true, servico: 'lidder-captacao', versao: VERSAO_CODIGO });
+  } catch (err) {
+    console.error('Falha no GET ' + acao + ': ' + (err && err.message || err));
+    return json_({ ok: false, erro: 'erro_interno' });
+  }
+  return json_({ ok: true, servico: 'lidder-captacao', versao: VERSAO_CODIGO });
 }
 
 function doPost(e) {
@@ -154,7 +184,7 @@ function doPost(e) {
     console.error('Falha ao gravar cadastro: ' + (err && err.message || err));
     return json_({ ok: false, erro: 'erro_interno' });
   }
-  if (!reg.ok) return json_(reg);
+  if (!reg.ok) return json_(reg); // inclui horario_indisponivel (+ agenda atualizada)
   if (!reg.duplicado) enviarEmailCadastro_(reg.idCadastro);
   return json_({ ok: true, idCadastro: reg.idCadastro });
 }
@@ -185,6 +215,13 @@ function validar_(d) {
     .slice(0, 10);
   var primeiro = String(d.visitarPrimeiro || '').trim().toUpperCase();
   if (interesse.indexOf(primeiro) < 0) primeiro = interesse[0] || '';
+
+  // Perguntas opcionais e horário da visita (o horário é conferido de novo na gravação).
+  var faixa = FAIXAS_INVESTIMENTO.indexOf(String(d.faixaInvestimento || '')) >= 0 ? String(d.faixaInvestimento) : '';
+  var prazo = PRAZOS_COMPRA.indexOf(String(d.prazoCompra || '')) >= 0 ? String(d.prazoCompra) : '';
+  var visitaData = RE_DATA_.test(String(d.visitaData || '')) ? String(d.visitaData) : '';
+  var visitaHora = RE_HORA_.test(String(d.visitaHora || '')) ? String(d.visitaHora) : '';
+  if (!visitaData || !visitaHora) { visitaData = ''; visitaHora = ''; }
 
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { ok: false, erro: 'email_invalido' };
   if (nome.length < 2) return { ok: false, erro: 'nome_invalido' };
@@ -217,7 +254,12 @@ function validar_(d) {
       quartos: quartos,
       prioridades: prioridades.join('; '),
       imoveisInteresse: interesse.join(', '),
-      visitarPrimeiro: primeiro
+      visitarPrimeiro: primeiro,
+      faixaInvestimento: faixa,
+      prazoCompra: prazo,
+      visitaData: visitaData,
+      visitaHora: visitaHora,
+      visitaSolicitada: visitaData ? rotuloVisita_(visitaData, visitaHora) : (d.visitaCombinar === true ? 'A combinar pelo WhatsApp' : '')
     }
   };
 }
@@ -243,6 +285,13 @@ function registrarCadastro_(v) {
       return { ok: true, duplicado: true, idCadastro: lerLinha_(aba, existente).idCadastro };
     }
 
+    // Horário pedido ainda livre? (outro cliente pode ter pegado segundos antes)
+    if (v.visitaData) {
+      var livres = horariosLivres_();
+      var dia = livres.filter(function (x) { return x.data === v.visitaData; })[0];
+      if (!dia || dia.horarios.indexOf(v.visitaHora) < 0) return { ok: false, erro: 'horario_indisponivel', agenda: livres };
+    }
+
     var agora = new Date();
     var registro = {};
     Object.keys(v).forEach(function (k) { registro[k] = v[k]; });
@@ -252,6 +301,7 @@ function registrarCadastro_(v) {
     registro.recebidoTimestamp = agora.getTime();
     registro.tentativasEmail = 0;
     registro.tentativasIA = 0;
+    if (v.visitaData) registro.idAgendamento = reservarHorario_(v, registro.idCadastro);
 
     aba.appendRow(CAB_CADASTROS.map(function (col) {
       return celulaSegura_(registro[col]);
@@ -364,7 +414,8 @@ function enviarEmailCadastro_(idCadastro) {
 
   try {
     var assunto = '[' + c.idCadastro + '] Novo cadastro — ' + c.nome + ' · ' + c.objetivo +
-      (c.visitarPrimeiro ? ' · visitar ' + c.visitarPrimeiro : '');
+      (c.visitarPrimeiro ? ' · visitar ' + c.visitarPrimeiro : '') +
+      (c.visitaSolicitada ? ' · ' + c.visitaSolicitada : '');
     GmailApp.sendEmail(emailGestao_(), assunto, emailTexto_(c), {
       htmlBody: emailHtml_(c),
       name: CONFIG.REMETENTE_NOME
@@ -426,6 +477,7 @@ function textoInteresse_(c) {
 function emailTexto_(c) {
   var int = textoInteresse_(c);
   return [
+    'VISITA SOLICITADA: ' + (c.visitaSolicitada || '-') + ' (confirmar com o cliente pelo WhatsApp)',
     'Quer visitar primeiro: ' + (int.primeiro || '-'),
     'Também tem interesse: ' + (int.outros.join(' | ') || '-'),
     'Cadastro: ' + c.idCadastro,
@@ -435,6 +487,8 @@ function emailTexto_(c) {
     'E-mail: ' + (c.email || '-'),
     'Objetivo: ' + c.objetivo,
     'Quartos: ' + (c.quartos || '-'),
+    'Faixa de investimento: ' + (c.faixaInvestimento || 'não informou'),
+    'Prazo para comprar: ' + (c.prazoCompra || 'não informou'),
     'Prioridades: ' + (c.prioridades || '-'),
     'Motivo da compra: ' + c.motivo,
     'Imóvel de origem: ' + (c.imovelOrigem || '-'),
@@ -466,12 +520,18 @@ function emailHtml_(c) {
         '<a href="' + linkWhatsApp_(c) + '" style="display:block;text-align:center;background:#25D366;color:#fff;' +
           'font-weight:bold;text-decoration:none;padding:12px;border-radius:6px;margin-bottom:18px;">' +
           'Falar com ' + e(c.nome) + ' no WhatsApp</a>' +
+        (c.visitaSolicitada ? '<div style="background:#fff1ec;border:1px solid #f6c4b2;border-radius:6px;padding:12px 16px;margin-bottom:16px;">' +
+          '<div style="font-size:12px;color:#C2431B;font-weight:bold;letter-spacing:.04em;text-transform:uppercase;">Visita solicitada</div>' +
+          '<div style="font-size:17px;font-weight:bold;margin-top:2px;">' + e(c.visitaSolicitada) + '</div>' +
+          '<div style="font-size:12px;color:#64748b;margin-top:4px;">Confirme com o cliente pelo WhatsApp antes. Desistência: ADM → Agenda → Excluir.</div></div>' : '') +
         '<table style="width:100%;border-collapse:collapse;font-size:14px;">' +
           linhaTabela('Visitar primeiro', interesse.primeiro) +
           linhaTabela('Também tem interesse', interesse.outros.join(' | ')) +
           linhaTabela('E-mail', c.email) +
           linhaTabela('Objetivo', c.objetivo) +
           linhaTabela('Quartos', c.quartos) +
+          linhaTabela('Investimento', c.faixaInvestimento || 'não informou') +
+          linhaTabela('Prazo', c.prazoCompra || 'não informou') +
           linhaTabela('Prioridades', c.prioridades) +
           linhaTabela('Motivo da compra', c.motivo) +
           linhaTabela('Imóvel de origem', c.imovelOrigem) +
@@ -546,7 +606,7 @@ var ABA_PORTFOLIO = 'PORTFOLIO';
 // As colunas depois de atualizadoEm são os dados PÚBLICOS que o site mostra
 // na lista de opções (a descricao é só interna/IA e nunca vai para o site).
 var CAB_PORTFOLIO = ['idImovel', 'papel', 'titulo', 'descricao', 'ativo', 'criadoEm', 'atualizadoEm',
-  'preco', 'area', 'quartos', 'vagas', 'situacao', 'ocupacao', 'destaque'];
+  'preco', 'area', 'quartos', 'vagas', 'situacao', 'ocupacao', 'destaque', 'pagina'];
 var SITUACOES = ['Novo', 'Revenda'];
 var CACHE_MIX = 'mix_publico_v1';
 var PAPEIS = { ISCA: 'ISCA', AFIM: 'AFIM' };
@@ -558,6 +618,9 @@ function rotaAdm_(d) {
   if (d.acao === 'adm_listar') return { ok: true, imoveis: listarPortfolio_() };
   if (d.acao === 'adm_salvar') return salvarImovel_(d.imovel || {});
   if (d.acao === 'adm_excluir') return excluirImovel_(d.idImovel);
+  if (d.acao === 'adm_agenda') return admAgenda_();
+  if (d.acao === 'adm_agenda_salvar') return admSalvarAgenda_(d.config);
+  if (d.acao === 'adm_agendamento_excluir') return admCancelarAgendamento_(d.idAgendamento);
   if (d.acao === 'adm_sair') {
     CacheService.getScriptCache().remove('adm_' + d.token);
     return { ok: true };
@@ -656,6 +719,7 @@ function listarPortfolio_() {
       var o = {};
       CAB_PORTFOLIO.forEach(function (col, i) { o[col] = r[i] instanceof Date ? dataHora_(r[i]) : r[i]; });
       o.ativo = o.ativo !== 'NÃO';
+      o.pagina = limparPagina_(o.pagina);
       return o;
     });
 }
@@ -704,6 +768,7 @@ function salvarImovel_(im) {
     reg.situacao = SITUACOES.indexOf(String(im.situacao)) >= 0 ? String(im.situacao) : '';
     reg.ocupacao = texto_(im.ocupacao, 80);
     reg.destaque = texto_(im.destaque, 120);
+    reg.pagina = JSON.stringify(limparPagina_(im.pagina));
 
     var valores = CAB_PORTFOLIO.map(function (col) { return celulaSegura_(reg[col] instanceof Date ? dataHora_(reg[col]) : reg[col]); });
     if (linha) aba.getRange(linha, 1, 1, CAB_PORTFOLIO.length).setValues([valores]);
@@ -711,6 +776,7 @@ function salvarImovel_(im) {
     limparCacheMix_();
 
     reg.ativo = reg.ativo === 'SIM';
+    reg.pagina = limparPagina_(reg.pagina);
     if (reg.criadoEm instanceof Date) reg.criadoEm = dataHora_(reg.criadoEm);
     return { ok: true, imovel: reg };
   } finally {
@@ -731,6 +797,370 @@ function excluirImovel_(idImovel) {
   } finally {
     lock.releaseLock();
   }
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// PÁGINA DO IMÓVEL (site gerado pela planilha)
+// ═══════════════════════════════════════════════════════════════
+// Cada imóvel ISCA ativo tem uma página: lidderimoveis.com/?id=<idImovel>.
+// Sem ?id (ou com código que não é isca ativa), o site mostra a 1ª isca ativa.
+// O conteúdo vem da "Ficha pública" + coluna "pagina" (JSON editado no ADM).
+
+// Limpa o que vem do ADM: só campos conhecidos, com limite de tamanho.
+function limparPagina_(p) {
+  if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { p = {}; } }
+  p = p && typeof p === 'object' ? p : {};
+  var linhas = function (arr, max, tam) {
+    return (Array.isArray(arr) ? arr : []).map(function (s) { return texto_(s, tam); }).filter(String).slice(0, max);
+  };
+  var atende = {};
+  PRIORIDADES.forEach(function (pr) {
+    var v = texto_(p.atende && p.atende[pr], 160);
+    if (v) atende[pr] = v;
+  });
+  return {
+    manchete: texto_(p.manchete, 140),
+    local: texto_(p.local, 80),
+    selos: linhas(p.selos, 3, 40),
+    andar: texto_(p.andar, 20),
+    custos: texto_(p.custos, 160),
+    pronto: linhas(p.pronto, 5, 180),
+    destaques: (Array.isArray(p.destaques) ? p.destaques : []).map(function (d) {
+      return { titulo: texto_(d && d.titulo, 50), texto: texto_(d && d.texto, 160) };
+    }).filter(function (d) { return d.titulo; }).slice(0, 8),
+    lazer: linhas(p.lazer, 16, 40),
+    localizacao: linhas(p.localizacao, 8, 100),
+    faq: (Array.isArray(p.faq) ? p.faq : []).map(function (q) {
+      return { pergunta: texto_(q && q.pergunta, 120), resposta: texto_(q && q.resposta, 600) };
+    }).filter(function (q) { return q.pergunta && q.resposta; }).slice(0, 8),
+    atende: atende
+  };
+}
+
+// GET ?acao=pagina&id=EXE-01 → imóvel da página + mix + horários livres (uma chamada só).
+function paginaPublica_(id) {
+  id = String(id || '').trim().toUpperCase();
+  var iscas = listarPortfolio_().filter(function (im) { return im.ativo && im.papel === PAPEIS.ISCA; });
+  var alvo = iscas.filter(function (im) { return String(im.idImovel) === id; })[0] || iscas[0] || null;
+  var imovel = null;
+  if (alvo) {
+    imovel = {
+      codigo: String(alvo.idImovel), titulo: String(alvo.titulo || ''),
+      preco: numero_(alvo.preco), area: numero_(alvo.area), quartos: String(alvo.quartos || ''),
+      vagas: numero_(alvo.vagas), situacao: SITUACOES.indexOf(String(alvo.situacao)) >= 0 ? String(alvo.situacao) : '',
+      ocupacao: String(alvo.ocupacao || ''), destaque: String(alvo.destaque || ''),
+      pagina: limparPagina_(alvo.pagina)
+    };
+  }
+  return {
+    ok: true,
+    imovel: imovel,
+    pedido: id,                 // código pedido na URL (pode não existir mais)
+    imoveis: mixPublico_(),
+    agenda: horariosLivres_(),
+    duracaoVisitaMin: AGENDA.DURACAO_MIN
+  };
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// AGENDA DE VISITAS
+// ═══════════════════════════════════════════════════════════════
+// O ADM define os dias da semana e as faixas de horário; o site oferece
+// horários a cada 45 min dentro de cada faixa. Horário pedido por um cliente
+// some do site (aba AGENDAMENTOS, status SOLICITADO). Excluir no ADM
+// (desistência) marca CANCELADO e o horário volta a ficar livre.
+
+var ABA_AGENDAMENTOS = 'AGENDAMENTOS';
+var CAB_AGENDAMENTOS = ['idAgendamento', 'data', 'hora', 'status', 'idCadastro', 'nome', 'telefone', 'imovel', 'criadoEm', 'canceladoEm'];
+var STATUS_AG = { SOLICITADO: 'SOLICITADO', CANCELADO: 'CANCELADO' };
+var DIAS_SEMANA = ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']; // índice = dia ISO (1 = segunda)
+var DIAS_SEMANA_LONGO = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
+var AGENDA = {
+  DURACAO_MIN: 45,
+  PROP: 'AGENDA_CONFIG',
+  // Usado até o ADM salvar a agenda pela primeira vez.
+  PADRAO: {
+    semana: {
+      '1': [['09:00', '12:00'], ['14:00', '18:00']], '2': [['09:00', '12:00'], ['14:00', '18:00']],
+      '3': [['09:00', '12:00'], ['14:00', '18:00']], '4': [['09:00', '12:00'], ['14:00', '18:00']],
+      '5': [['09:00', '12:00'], ['14:00', '18:00']], '6': [['09:00', '12:00']], '7': []
+    },
+    antecedenciaHoras: 2,
+    diasExibidos: 14,
+    bloqueadas: []
+  }
+};
+
+function minutos_(hhmm) { var p = String(hhmm).split(':'); return Number(p[0]) * 60 + Number(p[1]); }
+function hhmm_(min) { return ('0' + Math.floor(min / 60)).slice(-2) + ':' + ('0' + (min % 60)).slice(-2); }
+var RE_HORA_ = /^([01]\d|2[0-3]):[0-5]\d$/;
+var RE_DATA_ = /^\d{4}-\d{2}-\d{2}$/;
+
+function limparConfigAgenda_(c) {
+  c = c && typeof c === 'object' ? c : {};
+  var semana = {};
+  for (var d = 1; d <= 7; d++) {
+    var faixas = (c.semana && Array.isArray(c.semana[d]) ? c.semana[d] : []).filter(function (f) {
+      return Array.isArray(f) && RE_HORA_.test(f[0]) && RE_HORA_.test(f[1]) && minutos_(f[1]) - minutos_(f[0]) >= AGENDA.DURACAO_MIN;
+    }).map(function (f) { return [f[0], f[1]]; }).slice(0, 3);
+    faixas.sort(function (a, b) { return minutos_(a[0]) - minutos_(b[0]); });
+    semana[d] = faixas;
+  }
+  var inteiro = function (v, min, max, padrao) {
+    var n = parseInt(v, 10);
+    return isFinite(n) ? Math.max(min, Math.min(max, n)) : padrao;
+  };
+  return {
+    semana: semana,
+    antecedenciaHoras: inteiro(c.antecedenciaHoras, 0, 72, 2),
+    diasExibidos: inteiro(c.diasExibidos, 1, 60, 14),
+    bloqueadas: (Array.isArray(c.bloqueadas) ? c.bloqueadas : []).map(function (s) { return String(s).trim(); })
+      .filter(function (s, i, a) { return RE_DATA_.test(s) && a.indexOf(s) === i; }).sort().slice(0, 200)
+  };
+}
+
+function configAgenda_() {
+  var bruto = PropertiesService.getScriptProperties().getProperty(AGENDA.PROP);
+  if (!bruto) return limparConfigAgenda_(AGENDA.PADRAO);
+  try { return limparConfigAgenda_(JSON.parse(bruto)); } catch (e) { return limparConfigAgenda_(AGENDA.PADRAO); }
+}
+
+function abaAgendamentos_() {
+  var ss = planilha_(false);
+  var aba = ss.getSheetByName(ABA_AGENDAMENTOS);
+  if (!aba) {
+    aba = ss.insertSheet(ABA_AGENDAMENTOS);
+    aba.getRange(1, 1, 1, CAB_AGENDAMENTOS.length).setValues([CAB_AGENDAMENTOS])
+      .setFontWeight('bold').setBackground('#EF6236').setFontColor('#ffffff');
+    aba.setFrozenRows(1);
+  }
+  return aba;
+}
+
+// Datas/horas são gravadas como texto (com apóstrofo); se alguém editar à mão
+// e o Sheets converter para data, volta ao formato de texto aqui.
+function dataTexto_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, CONFIG.TZ, 'yyyy-MM-dd');
+  return String(v == null ? '' : v).replace(/^'/, '').trim();
+}
+function horaTexto_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, CONFIG.TZ, 'HH:mm');
+  var s = String(v == null ? '' : v).replace(/^'/, '').trim();
+  return /^\d:\d\d$/.test(s) ? '0' + s : s;
+}
+
+function listarAgendamentos_() {
+  var aba = abaAgendamentos_();
+  var ultima = aba.getLastRow();
+  if (ultima < 2) return [];
+  return aba.getRange(2, 1, ultima - 1, CAB_AGENDAMENTOS.length).getValues()
+    .filter(function (r) { return r[0]; })
+    .map(function (r) {
+      var o = {};
+      CAB_AGENDAMENTOS.forEach(function (col, i) { o[col] = r[i] instanceof Date ? dataHora_(r[i]) : r[i]; });
+      o.data = dataTexto_(r[1]);
+      o.hora = horaTexto_(r[2]);
+      return o;
+    });
+}
+
+// Dias com pelo menos um horário livre: [{ data, semana, dia, horarios: ['09:00', ...] }]
+function gerarHorarios_(cfg, ocupados, agora) {
+  var tz = CONFIG.TZ;
+  var limite = Utilities.formatDate(new Date(agora.getTime() + cfg.antecedenciaHoras * 3600000), tz, 'yyyy-MM-dd HH:mm');
+  var dias = [];
+  for (var i = 0; i < cfg.diasExibidos; i++) {
+    var d = new Date(agora.getTime() + i * 86400000);
+    var data = Utilities.formatDate(d, tz, 'yyyy-MM-dd');
+    if (cfg.bloqueadas.indexOf(data) >= 0) continue;
+    var ds = Number(Utilities.formatDate(d, tz, 'u'));
+    var horarios = [];
+    (cfg.semana[ds] || []).forEach(function (f) {
+      for (var m = minutos_(f[0]); m + AGENDA.DURACAO_MIN <= minutos_(f[1]); m += AGENDA.DURACAO_MIN) {
+        var h = hhmm_(m);
+        if (data + ' ' + h > limite && !ocupados[data + ' ' + h] && horarios.indexOf(h) < 0) horarios.push(h);
+      }
+    });
+    horarios.sort();
+    if (horarios.length) dias.push({ data: data, semana: DIAS_SEMANA[ds], dia: data.slice(8, 10) + '/' + data.slice(5, 7), horarios: horarios });
+  }
+  return dias;
+}
+
+function horariosLivres_() {
+  var ocupados = {};
+  listarAgendamentos_().forEach(function (a) {
+    if (a.status === STATUS_AG.SOLICITADO) ocupados[a.data + ' ' + a.hora] = true;
+  });
+  return gerarHorarios_(configAgenda_(), ocupados, new Date());
+}
+
+// "sáb 06/12/2026 às 09:45" (texto que o Sheets não converte em data)
+function rotuloVisita_(data, hora) {
+  var d = new Date(Number(data.slice(0, 4)), Number(data.slice(5, 7)) - 1, Number(data.slice(8, 10)), 12);
+  var ds = d.getDay() === 0 ? 7 : d.getDay();
+  return DIAS_SEMANA[ds] + ' ' + data.slice(8, 10) + '/' + data.slice(5, 7) + '/' + data.slice(0, 4) + ' às ' + hora;
+}
+
+// Só chamado dentro do lock do recebimento.
+function reservarHorario_(v, idCadastro) {
+  var aba = abaAgendamentos_();
+  var id = 'AG-' + String(idCadastro).replace(/^LDR-/, '');
+  aba.appendRow([id, "'" + v.visitaData, "'" + v.visitaHora, STATUS_AG.SOLICITADO, idCadastro,
+    celulaSegura_(v.nome), celulaSegura_(v.telefone), celulaSegura_(v.visitarPrimeiro || v.imovelOrigem), dataHora_(new Date()), '']);
+  return id;
+}
+
+function admAgenda_() {
+  var hoje = Utilities.formatDate(new Date(new Date().getTime() - 30 * 86400000), CONFIG.TZ, 'yyyy-MM-dd');
+  var lista = listarAgendamentos_()
+    .filter(function (a) { return a.data >= hoje; })
+    .sort(function (a, b) { return (a.data + a.hora) < (b.data + b.hora) ? -1 : 1; });
+  return {
+    ok: true,
+    config: configAgenda_(),
+    configurada: !!PropertiesService.getScriptProperties().getProperty(AGENDA.PROP),
+    duracaoMin: AGENDA.DURACAO_MIN,
+    hoje: Utilities.formatDate(new Date(), CONFIG.TZ, 'yyyy-MM-dd'),
+    agendamentos: lista,
+    livres: horariosLivres_()
+  };
+}
+
+function admSalvarAgenda_(c) {
+  var cfg = limparConfigAgenda_(c);
+  PropertiesService.getScriptProperties().setProperty(AGENDA.PROP, JSON.stringify(cfg));
+  return admAgenda_();
+}
+
+function admCancelarAgendamento_(id) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, erro: 'servidor_ocupado' };
+  try {
+    var aba = abaAgendamentos_();
+    var ultima = aba.getLastRow();
+    var ids = ultima < 2 ? [] : aba.getRange(2, 1, ultima - 1, 1).getValues();
+    for (var i = 0; i < ids.length; i++) {
+      if (String(ids[i][0]) === String(id)) {
+        aba.getRange(i + 2, CAB_AGENDAMENTOS.indexOf('status') + 1).setValue(STATUS_AG.CANCELADO);
+        aba.getRange(i + 2, CAB_AGENDAMENTOS.indexOf('canceladoEm') + 1).setValue(dataHora_(new Date()));
+        return { ok: true };
+      }
+    }
+    return { ok: false, erro: 'agendamento_nao_encontrado' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// TESTE AUTOMÁTICO DIÁRIO (gatilho criado por configurar, 7h)
+// ═══════════════════════════════════════════════════════════════
+// Confere o site, a URL do Apps Script usada pelo site (e se ela roda a
+// versão atual do código), a página do anúncio, os horários livres e a
+// fila de cadastros. Só manda e-mail se encontrar problema ou aviso.
+
+function testeDiario() {
+  var r = verificarSistema_();
+  PropertiesService.getScriptProperties().setProperty('ULTIMO_TESTE',
+    dataHora_(new Date()) + ' · ' + r.problemas.length + ' problema(s), ' + r.avisos.length + ' aviso(s)');
+  if (r.problemas.length || r.avisos.length) {
+    var assunto = '[LIDDER] Teste diário: ' + (r.problemas.length ? r.problemas.length + ' problema(s)' : r.avisos.length + ' aviso(s)');
+    var corpo = (r.problemas.length ? 'PROBLEMAS (precisam de ação):\n- ' + r.problemas.join('\n- ') + '\n\n' : '') +
+      (r.avisos.length ? 'AVISOS:\n- ' + r.avisos.join('\n- ') + '\n\n' : '') +
+      'Verificado em ' + dataHora_(new Date()) + '.\nItens conferidos: ' + r.conferidos.join(', ') + '.';
+    GmailApp.sendEmail(emailGestao_(), assunto, corpo, { name: CONFIG.REMETENTE_NOME });
+  }
+  return r;
+}
+
+// Roda o mesmo teste agora e mostra o resultado no registro (não manda e-mail).
+function testarAgora() {
+  var r = verificarSistema_();
+  Logger.log(r.problemas.length ? 'PROBLEMAS:\n- ' + r.problemas.join('\n- ') : 'Nenhum problema.');
+  if (r.avisos.length) Logger.log('AVISOS:\n- ' + r.avisos.join('\n- '));
+  Logger.log('Conferido: ' + r.conferidos.join(', '));
+}
+
+function verificarSistema_() {
+  var problemas = [], avisos = [], conferidos = [];
+  var buscar = function (url) {
+    try {
+      var resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
+      return { codigo: resp.getResponseCode(), texto: resp.getContentText() };
+    } catch (err) {
+      return { codigo: 0, texto: '', erro: String(err && err.message || err) };
+    }
+  };
+  var json = function (t) { try { return JSON.parse(t); } catch (e) { return null; } };
+
+  ['/', '/agendar/', '/adm/', '/assets/mix.js', '/assets/agenda.js'].forEach(function (p) {
+    var r = buscar(CONFIG.SITE + p);
+    if (r.codigo !== 200) problemas.push('A página ' + CONFIG.SITE + p + ' não abriu (' + (r.erro || 'código ' + r.codigo) + ').');
+  });
+  conferidos.push('páginas do site');
+
+  var cfg = buscar(CONFIG.SITE + '/config.js');
+  var m = cfg.texto && cfg.texto.match(/LIDDER_ENDPOINT\s*=\s*'([^']+)'/);
+  if (!m) {
+    problemas.push('Não encontrei a URL do Apps Script no config.js do site.');
+  } else {
+    var endpoint = m[1];
+    var saude = json(buscar(endpoint + '?acao=saude').texto);
+    if (!saude || !saude.ok) {
+      problemas.push('A URL do Apps Script usada pelo site não respondeu. Confira a implantação (Implantar → Gerenciar implantações).');
+    } else if (saude.versao !== VERSAO_CODIGO) {
+      problemas.push('O site está usando uma versão ANTIGA do Apps Script (' + (saude.versao || 'sem número') + '; o código salvo é ' + VERSAO_CODIGO +
+        '). Faça: Implantar → Gerenciar implantações → lápis → Versão: "Nova versão" → Implantar.');
+    }
+    conferidos.push('Apps Script do site');
+
+    var pg = json(buscar(endpoint + '?acao=pagina').texto);
+    if (!pg || !pg.ok) {
+      problemas.push('A página do imóvel não conseguiu carregar os dados (rota ?acao=pagina).');
+    } else {
+      if (!pg.imovel) problemas.push('Nenhum imóvel ISCA ativo no ADM: a página do anúncio fica vazia.');
+      if (!(pg.imoveis || []).length) avisos.push('Nenhum imóvel ativo no mix.');
+      var em7 = Utilities.formatDate(new Date(new Date().getTime() + 7 * 86400000), CONFIG.TZ, 'yyyy-MM-dd');
+      var livres = (pg.agenda || []).filter(function (d) { return d.data <= em7; })
+        .reduce(function (n, d) { return n + d.horarios.length; }, 0);
+      if (!livres) avisos.push('Nenhum horário de visita livre nos próximos 7 dias: o cliente só consegue "combinar pelo WhatsApp". Abra mais horários no ADM → Agenda.');
+      conferidos.push('página do anúncio e agenda');
+    }
+  }
+
+  try {
+    var aba = abaCadastros_();
+    var ultima = aba.getLastRow();
+    if (ultima >= 2) {
+      var dados = aba.getRange(2, 1, ultima - 1, CAB_CADASTROS.length).getValues();
+      var iSt = coluna_('status') - 1, iTs = coluna_('recebidoTimestamp') - 1, iId = coluna_('idCadastro') - 1;
+      var agora = Date.now(), lista = { email: [], ia: [], parado: [] };
+      dados.forEach(function (r) {
+        if (r[iSt] === STATUS.ERRO_EMAIL || r[iSt] === STATUS.FALHA_EMAIL) lista.email.push(r[iId]);
+        if (r[iSt] === STATUS.ERRO_IA) lista.ia.push(r[iId]);
+        if (r[iSt] === STATUS.PENDENTE_IA && agora - Number(r[iTs] || 0) > 2 * 3600000) lista.parado.push(r[iId]);
+      });
+      if (lista.email.length) problemas.push('E-mail de cadastro não enviado: ' + lista.email.join(', ') + ' (status ERRO_EMAIL/FALHA_EMAIL).');
+      if (lista.ia.length) avisos.push('Dossiê da IA falhou: ' + lista.ia.join(', ') + ' (status ERRO_IA).');
+      if (lista.parado.length) avisos.push('Dossiê esperando há mais de 2 h: ' + lista.parado.join(', ') + '. Confira a chave da OpenAI e o gatilho de 5 min.');
+    }
+    conferidos.push('fila de cadastros');
+  } catch (err) {
+    problemas.push('Não consegui ler a planilha: ' + String(err && err.message || err));
+  }
+
+  var props = PropertiesService.getScriptProperties();
+  if (!props.getProperty('OPENAI_API_KEY')) avisos.push('Falta a propriedade OPENAI_API_KEY: os dossiês não são gerados.');
+  if (!props.getProperty('ADM_SENHA')) avisos.push('Falta a propriedade ADM_SENHA: ninguém consegue entrar no ADM.');
+  var gatilhos = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
+  if (gatilhos.indexOf('processarPendencias') < 0) problemas.push('O gatilho de 5 min (processarPendencias) não existe: rode a função configurar.');
+  conferidos.push('propriedades e gatilhos');
+
+  return { problemas: problemas, avisos: avisos, conferidos: conferidos };
 }
 
 
@@ -786,7 +1216,8 @@ var PROMPT_SISTEMA_ = [
   'ESCOLHAS FEITAS PELO COMPRADOR NA PÁGINA:',
   '20. "imoveisComInteresseDeclarado" são imóveis em que ELE clicou "Tenho interesse" (ou "Agendar visita"), e "querVisitarPrimeiro" é o que escolheu para a 1ª visita. Isso é interesse declarado, o sinal mais forte que você tem: o corretor vai considerar todos eles e confirmar o agendamento pelo WhatsApp.',
   '21. Use essas escolhas na leitura do perfil (o que os imóveis escolhidos têm em comum, o que o primeiro revela). "apresentacao.abrirCom" e "roteiroVisita.imovel" devem ser o "querVisitarPrimeiro", a menos que ele contradiga claramente o que foi declarado; nesse caso mantenha-o e explique o ponto a esclarecer na justificativa e em "aValidar". Se houver imóvel fora das escolhas com compatibilidade claramente maior, cite-o em "apresentacao.alternativas" como sugestão do corretor.',
-  '22. Seja denso e direto: frases curtas, sem repetir a mesma ideia em seções diferentes; listas com no máximo 4 itens, salvo limite diferente indicado acima.'
+  '22. Seja denso e direto: frases curtas, sem repetir a mesma ideia em seções diferentes; listas com no máximo 4 itens, salvo limite diferente indicado acima.',
+  '23. "faixaDeInvestimento" e "prazoParaComprar" são opcionais: use quando informados (faixa x preço dos imóveis, urgência no plano de contato); "não informado" NÃO indica falta de recursos nem de pressa — vira, no máximo, pergunta a esclarecer.'
 ].join('\n');
 
 var SCHEMA_DOSSIE_ = {
@@ -1010,6 +1441,10 @@ function montarEntradaIA_(c, portfolio) {
     dataCaptacao: c.emailEnviadoEm || c.recebidoEm,
     objetivo: c.objetivo,
     quartosDesejados: c.quartos || 'não informado',
+    // Perguntas OPCIONAIS: "não informado" é só isso (não é falta de dinheiro nem de pressa).
+    faixaDeInvestimento: c.faixaInvestimento || 'não informado',
+    prazoParaComprar: c.prazoCompra || 'não informado',
+    visitaSolicitada: c.visitaSolicitada || 'não escolheu horário',
     // Escolha explícita do comprador na página (botão "Tenho interesse" / "Agendar visita").
     imoveisComInteresseDeclarado: codigosInteresse_(c),
     querVisitarPrimeiro: c.visitarPrimeiro || '',
@@ -1295,10 +1730,13 @@ function gerarPdfDossie_(c, a) {
       linhaTab('Campanha', c.utm_campaign) +
       linhaTab('Canal', origem) + '</table>') +
     secao(2, 'Perfil declarado', 'decl', '<table>' +
+        linhaTab('Visita solicitada', c.visitaSolicitada || 'não escolheu horário') +
         linhaTab('Quer visitar primeiro', interessePdf.primeiro || 'não escolheu') +
         linhaTab('Também tem interesse', interessePdf.outros.join(' | ') || '—') +
         linhaTab('Finalidade', c.objetivo) +
-        linhaTab('Quartos desejados', c.quartos || 'não informado') + '</table>' +
+        linhaTab('Quartos desejados', c.quartos || 'não informado') +
+        linhaTab('Faixa de investimento', c.faixaInvestimento || 'não informou') +
+        linhaTab('Prazo para comprar', c.prazoCompra || 'não informou') + '</table>' +
       (prioridadesDe_(c).length
         ? '<div style="margin:6px 0 2px;"><b>Prioridades marcadas</b> <span style="color:#5b6b82;font-size:9.5pt;">(na ordem em que marcou)</span></div>' + numerada(prioridadesDe_(c))
         : '') +
@@ -1509,12 +1947,17 @@ function configurar() {
     if (t.getHandlerFunction() === 'processarPendencias') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('processarPendencias').timeBased().everyMinutes(5).create();
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'testeDiario') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('testeDiario').timeBased().everyDays(1).atHour(7).inTimezone(CONFIG.TZ).create();
   abaPortfolio_();
+  abaAgendamentos_();
   if (!PropertiesService.getScriptProperties().getProperty('ADM_SENHA')) {
     Logger.log('ATENÇÃO: crie a propriedade ADM_SENHA (senha da página /adm) em ⚙ Configurações do projeto → Propriedades do script.');
   }
 
-  Logger.log('Pronto: aba ' + CONFIG.ABA_CADASTROS + ' preparada, gatilho de pendências a cada 5 min.');
+  Logger.log('Pronto: aba ' + CONFIG.ABA_CADASTROS + ' preparada, gatilho de pendências a cada 5 min e teste diário às 7h.');
   Logger.log('Planilha: ' + ss.getUrl());
   Logger.log('E-mails irão para: ' + emailGestao_());
 }

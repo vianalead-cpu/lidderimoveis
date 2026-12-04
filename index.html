@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Apartamento 3 quartos com vista para o Parque Flamboyant · Jardim Goiás · Lídder Imobiliária</title>
-  <meta name="description" content="Apartamento novo de 98 m², 3 quartos (1 suíte), 2 vagas, vista definitiva para o Parque Flamboyant. Desocupado, visita no mesmo dia. Aceita financiamento.">
-  <!-- Página de demonstração (imóvel ilustrativo): fora dos buscadores até virar anúncio real. -->
+  <title>Lídder Imobiliária · Agende sua visita</title>
+  <meta name="description" content="Imóvel à venda pela Lídder Imobiliária. Veja fotos, detalhes e agende sua visita.">
+  <!-- Página gerada pela planilha (ADM): cada imóvel isca em /?id=<código>.
+       Fora dos buscadores enquanto houver imóveis de demonstração. -->
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#404040">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -43,6 +44,17 @@
       .pagina { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 32px; padding: 24px 24px 60px; align-items: start; }
     }
 
+    /* ── Carregando / erro ────────────────────────────── */
+    .estado-carga { padding: 18px; }
+    .esq { background: linear-gradient(90deg, #e9e9e9 25%, #f5f5f5 50%, #e9e9e9 75%); background-size: 200% 100%; animation: brilho 1.2s infinite; border-radius: 14px; }
+    @keyframes brilho { to { background-position: -200% 0; } }
+    .esq.foto-esq { aspect-ratio: 4 / 3; margin: -18px -18px 18px; border-radius: 0; }
+    @media (min-width: 980px) { .estado-carga { padding: 0; } .esq.foto-esq { margin: 0 0 18px; border-radius: 20px; aspect-ratio: 16 / 10; } }
+    .esq.linha { height: 18px; margin: 10px 0; }
+    .erro-carga { text-align: center; padding: 40px 20px; color: var(--muted); }
+    .erro-carga b { display: block; color: var(--ink); font-size: 1.1rem; margin-bottom: 6px; }
+    @media (prefers-reduced-motion: reduce) { .esq { animation: none; } }
+
     /* ── Foto ─────────────────────────────────────────── */
     .foto { position: relative; background: #ddd; }
     .foto img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
@@ -60,7 +72,7 @@
     .preco b { font-size: 1.85rem; letter-spacing: -.02em; }
     .preco span { color: var(--muted); font-size: .86rem; }
 
-    .specs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 18px 0; }
+    .specs { display: grid; grid-template-columns: repeat(var(--n, 4), 1fr); gap: 8px; margin: 18px 0; }
     .spec { background: var(--bg); border-radius: 14px; padding: 12px 6px; text-align: center; }
     .spec svg { color: var(--orange); }
     .spec b { display: block; font-size: 1.02rem; margin-top: 4px; }
@@ -211,6 +223,15 @@
     .retorno svg { flex-shrink: 0; margin-top: 1px; }
     .retorno.neutro { background: #f1f1f1; color: #3a3a3a; }
 
+    /* Perguntas opcionais: chips de escolha única (toque de novo desmarca) */
+    .grupo-op { margin-bottom: 16px; }
+    .grupo-op .lbl { display: block; font-weight: 600; font-size: .9rem; margin-bottom: 8px; }
+    .chips-op { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip-op { padding: 10px 13px; border: 1.5px solid var(--line); border-radius: 99px; background: #fff; cursor: pointer; font-size: .88rem; }
+    .chip-op:hover { border-color: #bdbdbd; }
+    .chip-op[aria-checked="true"] { border-color: var(--orange); background: var(--orange-soft); color: var(--orange-ink); font-weight: 700; }
+    .tag-opc { font-size: .72rem; font-weight: 700; color: var(--muted); background: var(--bg); border-radius: 99px; padding: 3px 8px; margin-left: 6px; vertical-align: middle; }
+
     /* Prioridades: seleção múltipla com ordem */
     .prios { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     @media (max-width: 360px) { .prios { grid-template-columns: 1fr; } }
@@ -278,7 +299,7 @@
   </style>
 </head>
 <body>
-  <div class="demo">Página de demonstração · imóvel e foto ilustrativos</div>
+  <div class="demo" id="demo" hidden>Página de demonstração · imóvel e foto ilustrativos</div>
   <header class="topo">
     <div class="topo-in">
       <a class="brand" href="/" aria-label="Lídder Imobiliária — início"><img src="/assets/logo-lidder.webp" alt="Lídder Imobiliária" width="2000" height="848"></a>
@@ -289,98 +310,73 @@
 
   <div class="pagina">
     <main>
+      <!-- Enquanto os dados do imóvel não chegam (1ª visita, sem cópia no aparelho) -->
+      <div class="estado-carga" id="carregando">
+        <div class="esq foto-esq"></div>
+        <div class="esq linha" style="width:40%"></div>
+        <div class="esq linha" style="width:85%;height:28px"></div>
+        <div class="esq linha" style="width:30%;height:30px"></div>
+        <span class="sr-only">Carregando o imóvel…</span>
+      </div>
+      <div class="erro-carga" id="erro-carga" hidden>
+        <b>Não conseguimos carregar o imóvel agora.</b>
+        Verifique sua conexão e tente de novo.
+        <p><button type="button" class="btn btn-laranja" id="tentar-de-novo">Tentar de novo</button></p>
+      </div>
+
+      <div id="imovel" hidden>
       <div class="foto">
-        <img src="/assets/imoveis/EXE-01.svg" alt="Fachada do edifício do apartamento, ao lado do Parque Flamboyant (foto ilustrativa)" width="1200" height="800">
-        <div class="selos">
-          <span class="selo lar">Novo · nunca habitado</span>
-          <span class="selo">Vista para o parque</span>
-        </div>
+        <img id="im-foto" alt="" width="1200" height="800">
+        <div class="selos" id="im-selos"></div>
       </div>
 
       <article class="conteudo">
-        <div class="local">
+        <div class="local" id="im-local-box">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
-          Jardim Goiás · Goiânia-GO
+          <span id="im-local"></span>
         </div>
-        <h1>Apartamento de 3 quartos com vista definitiva para o Parque Flamboyant</h1>
+        <h1 id="im-manchete"></h1>
         <div class="preco">
-          <b>R$ 949.000</b>
-          <span>Condomínio aprox. R$ 780/mês · IPTU aprox. R$ 2.600/ano</span>
+          <b id="im-preco"></b>
+          <span id="im-custos"></span>
         </div>
 
-        <div class="specs" aria-label="Características principais">
-          <div class="spec">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h18v18H3z"/><path d="M3 9h6V3M15 21v-6h6"/></svg>
-            <b>98 m²</b><small>privativos</small>
-          </div>
-          <div class="spec">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6"/><path d="M3 18h18M5 10V6h14v4"/></svg>
-            <b>3 quartos</b><small>1 suíte</small>
-          </div>
-          <div class="spec">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14M6 17l1.5-6h9L18 17"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg>
-            <b>2 vagas</b><small>garagem</small>
-          </div>
-          <div class="spec">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V3h12v18"/><path d="M10 7h4M10 11h4M10 15h4"/></svg>
-            <b>24º</b><small>andar</small>
-          </div>
-        </div>
+        <div class="specs" id="im-specs" aria-label="Características principais"></div>
 
-        <section class="pronto" aria-labelledby="t-pronto">
+        <section class="pronto" id="im-pronto-box" aria-labelledby="t-pronto">
           <h2 id="t-pronto"><span class="pulso" aria-hidden="true"></span> Pronto para visitar</h2>
-          <ul>
-            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Desocupado, com a chave na imobiliária: visita no mesmo dia.</li>
-            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Aceita financiamento bancário.</li>
-            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Documentação livre de pendências: matrícula individualizada, habite-se, IPTU e condomínio em dia.</li>
-          </ul>
+          <ul id="im-pronto"></ul>
         </section>
 
-        <section class="bloco" aria-labelledby="t-dest">
-          <h2 id="t-dest">Destaques do apartamento</h2>
-          <div class="destaques">
-            <div class="dest"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg></span><div><b>Vista definitiva</b><small>Para o Parque Flamboyant, com sol da manhã.</small></div></div>
-            <div class="dest"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h16M6 11l1 9h10l1-9M9 7a3 3 0 0 1 6 0"/></svg></span><div><b>Varanda gourmet</b><small>Com churrasqueira, integrada à sala.</small></div></div>
-            <div class="dest"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></span><div><b>Novo, nunca habitado</b><small>Entregue em 2025. Sem reforma para fazer.</small></div></div>
-            <div class="dest"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v10H3z"/><path d="M7 12h10"/></svg></span><div><b>Pronto para climatizar</b><small>Ponto de ar-condicionado em todos os quartos.</small></div></div>
-            <div class="dest"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8v13H3V8M1 3h22v5H1z"/><path d="M10 12h4"/></svg></span><div><b>Depósito privativo</b><small>E piso porcelanato em todo o apartamento.</small></div></div>
-          </div>
+        <section class="bloco" id="im-dest-box" aria-labelledby="t-dest">
+          <h2 id="t-dest">Destaques do imóvel</h2>
+          <div class="destaques" id="im-dest"></div>
         </section>
 
-        <section class="bloco" aria-labelledby="t-lazer">
+        <section class="bloco" id="im-lazer-box" aria-labelledby="t-lazer">
           <h2 id="t-lazer">Lazer do condomínio</h2>
-          <div class="tags">
-            <span class="tag">Piscina adulto</span><span class="tag">Piscina infantil</span><span class="tag">Academia</span>
-            <span class="tag">Salão de festas</span><span class="tag">Espaço pet</span><span class="tag">Quadra de areia</span>
-          </div>
+          <div class="tags" id="im-lazer"></div>
         </section>
 
-        <section class="bloco" aria-labelledby="t-local">
+        <section class="bloco" id="im-localizacao-box" aria-labelledby="t-local">
           <h2 id="t-local">Localização</h2>
-          <ul class="lista-local">
-            <li><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22V12M7 12a5 5 0 1 1 10 0z"/></svg></span> A 2 quadras do Parque Flamboyant</li>
-            <li><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14h18V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg></span> Perto do Shopping Flamboyant</li>
-            <li><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19 10 5M20 19 14 5M12 7v2M12 13v2"/></svg></span> Acesso rápido à Av. Jamel Cecílio</li>
-          </ul>
+          <ul class="lista-local" id="im-localizacao"></ul>
         </section>
 
-        <section class="bloco faq" aria-labelledby="t-faq">
+        <section class="bloco faq" id="im-faq-box" aria-labelledby="t-faq">
           <h2 id="t-faq">Perguntas frequentes</h2>
-          <details><summary>Aceita financiamento?</summary><p>Sim, o imóvel aceita financiamento bancário. No atendimento, o especialista explica o passo a passo com o banco de sua preferência.</p></details>
-          <details><summary>Posso visitar hoje?</summary><p>Sim. O apartamento está desocupado e a chave fica na imobiliária, então dá para visitar no mesmo dia, com horário combinado pelo WhatsApp.</p></details>
-          <details><summary>A documentação está em ordem?</summary><p>Sim: matrícula individualizada, habite-se, IPTU e condomínio em dia, sem pendências.</p></details>
-          <details><summary>Quanto custam condomínio e IPTU?</summary><p>Condomínio aproximado de R$ 780 por mês e IPTU aproximado de R$ 2.600 por ano.</p></details>
+          <div id="im-faq"></div>
         </section>
 
         <section class="mais" id="mais" aria-labelledby="t-mais" hidden>
           <span class="eyebrow">MAIS OPÇÕES</span>
           <h2 id="t-mais">Não é exatamente o que você procura?</h2>
-          <p>Temos <em id="n-outros">outros apartamentos</em> no Jardim Goiás<span id="faixa-wrap">, de <em id="faixa-outros"></em></span>. Veja e marque os que te interessam.</p>
+          <p>Temos <em id="n-outros">outros apartamentos</em><span data-no-bairro></span><span id="faixa-wrap">, de <em id="faixa-outros"></em></span>. Veja e marque os que te interessam.</p>
           <button type="button" class="btn-claro" id="ver-opcoes" aria-expanded="false" aria-controls="opcoes">Quero ver as opções</button>
         </section>
 
         <section class="bloco opcoes-box" id="opcoes" aria-labelledby="t-opcoes" hidden tabindex="-1">
-          <h2 id="t-opcoes">Outras opções no Jardim Goiás</h2>
+          <h2 id="t-opcoes">Outras opções<span data-no-bairro></span></h2>
           <p class="opcoes-hint">Toque em <b>“Tenho interesse”</b> em quantas quiser. Depois, revise e escolha qual visitar primeiro.</p>
           <div class="opcoes" id="lista-opcoes"></div>
           <div class="revisar" id="revisar-box" hidden>
@@ -393,6 +389,7 @@
         <p class="rodape">Valores e condições sujeitos a confirmação no atendimento. Imagens ilustrativas.
           Seus dados são usados só para o seu atendimento pela Lídder Imobiliária. <a href="/cadastro/">Procura outro tipo de imóvel?</a></p>
       </article>
+      </div>
     </main>
 
     <!-- Formulário: folha inferior no celular / cartão fixo no desktop -->
@@ -404,20 +401,29 @@
       </button>
       <div id="card">
         <div class="folha-mini">
-          <img src="/assets/imoveis/EXE-01.svg" alt="">
-          <div><b>Apto 3 quartos · 98 m²</b><small>Jardim Goiás · R$ 949.000</small></div>
+          <img id="mini-foto" alt="">
+          <div><b id="mini-titulo"></b><small id="mini-sub"></small></div>
         </div>
         <div class="progress" aria-hidden="true">
           <div class="progress-bar"><span id="barra"></span></div>
-          <div class="progress-label" id="passo-label">Passo 1 de 5</div>
+          <div class="progress-label" id="passo-label">Passo 1 de 7</div>
         </div>
 
         <form id="form" novalidate>
           <section class="step active" data-step="1" aria-labelledby="t1">
             <h3 id="t1">Agende sua visita</h3>
-            <p class="hint">Leva menos de 1 minuto. Para começar: você busca o imóvel para…</p>
+            <p class="hint">Escolha o dia e o horário. Leva menos de 1 minuto, e o corretor confirma com você pelo WhatsApp antes da visita.</p>
+            <div class="field" id="visita-box">
+              <div id="agenda"></div>
+              <div class="error">Escolha um dia e um horário (ou combine pelo WhatsApp).</div>
+            </div>
+          </section>
+
+          <section class="step" data-step="2" aria-labelledby="t2o">
+            <h3 id="t2o">Você busca o imóvel para…</h3>
+            <p class="hint">Assim o corretor já chega sabendo o que importa para você.</p>
             <div class="field" id="objetivo-box">
-              <div class="choices" role="radiogroup" aria-labelledby="t1">
+              <div class="choices" role="radiogroup" aria-labelledby="t2o">
                 <div class="choice">
                   <input type="radio" name="objetivo" id="obj-moradia" value="moradia">
                   <label for="obj-moradia">
@@ -437,7 +443,7 @@
             </div>
           </section>
 
-          <section class="step" data-step="2" aria-labelledby="t2">
+          <section class="step" data-step="3" aria-labelledby="t2">
             <h3 id="t2">Quantos quartos você precisa?</h3>
             <p class="hint">Assim já sabemos se este apartamento serve, ou quais outros mostrar.</p>
             <div class="field" id="quartos-box">
@@ -452,7 +458,20 @@
             </div>
           </section>
 
-          <section class="step" data-step="3" aria-labelledby="t3">
+          <section class="step" data-step="4" aria-labelledby="t-opc">
+            <h3 id="t-opc">Orçamento e prazo <span class="tag-opc">opcional</span></h3>
+            <p class="hint">Se quiser, conte para o corretor separar as opções certas. Pode pular.</p>
+            <div class="grupo-op">
+              <span class="lbl" id="l-faixa">Quanto pretende investir?</span>
+              <div class="chips-op" id="faixas" role="radiogroup" aria-labelledby="l-faixa"></div>
+            </div>
+            <div class="grupo-op">
+              <span class="lbl" id="l-prazo">Quando pretende comprar?</span>
+              <div class="chips-op" id="prazos" role="radiogroup" aria-labelledby="l-prazo"></div>
+            </div>
+          </section>
+
+          <section class="step" data-step="5" aria-labelledby="t3">
             <h3 id="t3">O que é mais importante encontrar?</h3>
             <p class="hint">Toque quantas quiser, <b>na ordem de importância</b>. Mostramos na hora o que este apartamento atende.</p>
             <div class="field" id="prios-box">
@@ -462,7 +481,7 @@
             </div>
           </section>
 
-          <section class="step" data-step="4" aria-labelledby="t4">
+          <section class="step" data-step="6" aria-labelledby="t4">
             <h3 id="t4">O que te motivou a procurar um imóvel agora?</h3>
             <p class="hint">Conte um pouco sobre o que você está buscando. Quanto mais você contar, mais certeira fica a seleção de imóveis.</p>
             <div class="chips" id="chips" aria-label="Sugestões para começar"></div>
@@ -474,7 +493,7 @@
             </div>
           </section>
 
-          <section class="step" data-step="5" aria-labelledby="t5">
+          <section class="step" data-step="7" aria-labelledby="t5">
             <h3 id="t5">Para onde enviamos as opções?</h3>
             <p class="hint">Um especialista chama você no WhatsApp para combinar a visita. Por e-mail, você recebe os detalhes.</p>
             <div class="field">
@@ -526,8 +545,8 @@
         <div class="success" role="status" aria-live="polite">
           <div class="check"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
           <h3 id="sucesso-titulo">Pedido recebido!</h3>
-          <p>O corretor vai considerar o imóvel que você escolheu e confirmará o agendamento com você antes, pelo WhatsApp informado.</p>
-          <p style="margin-top:10px;"><button type="button" class="btn-link" data-ver-opcoes-sucesso>Ver outras opções do Jardim Goiás</button></p>
+          <p id="sucesso-texto">O corretor vai considerar o imóvel que você escolheu e confirmará o agendamento com você antes, pelo WhatsApp informado.</p>
+          <p style="margin-top:10px;"><button type="button" class="btn-link" data-ver-opcoes-sucesso>Ver outras opções<span data-no-bairro></span></button></p>
           <div class="protocol" id="protocolo" hidden>Protocolo <b id="protocolo-id"></b></div>
         </div>
       </div>
@@ -535,24 +554,31 @@
   </div>
 
   <div class="barra">
-    <div class="pv"><small>Apto 3 quartos · 98 m²</small><b>R$ 949.000</b></div>
+    <div class="pv"><small id="barra-resumo"></small><b id="barra-preco"></b></div>
     <button type="button" class="btn btn-laranja" data-abrir-form id="barra-agendar">Agendar visita</button>
     <button type="button" class="btn btn-laranja" data-revisar id="barra-revisar" hidden>Revisar minhas opções <span class="cont" data-cont></span></button>
   </div>
 
   <script src="/config.js"></script>
   <script src="/assets/mix.js"></script>
+  <script src="/assets/agenda.js"></script>
   <script>
     const ENDPOINT = window.LIDDER_ENDPOINT || '';
-    // Código do imóvel no mix (aba PORTFOLIO): o dossiê sabe de qual anúncio o cliente veio.
-    const IMOVEL_ORIGEM = 'EXE-01';
-    const TOTAL_PASSOS = 5;
+    // O imóvel desta página vem da planilha (LIDDER_MIX.imovel / .anuncio = código no ADM).
+    const TOTAL_PASSOS = 7;
+    const PASSO_OPCIONAL = 4;
+    // Perguntas opcionais (mesmo texto do Apps Script).
+    const FAIXAS = ['Até R$ 700 mil', 'R$ 700 a 850 mil', 'R$ 850 mil a R$ 1 milhão', 'Acima de R$ 1 milhão'];
+    const PRAZOS = ['O quanto antes', 'Em até 3 meses', 'De 3 a 6 meses', 'Mais de 6 meses'];
     const SUGESTOES = {
       moradia: ['Sair do aluguel', 'Mais espaço para a família', 'Morar perto do parque', 'Imóvel novo, sem reforma', 'Primeiro imóvel'],
       investimento: ['Renda com aluguel', 'Valorização da região', 'Imóvel novo, fácil de alugar', 'Diversificar investimentos', 'Proteger o patrimônio']
     };
 
     const $ = (id) => document.getElementById(id);
+    const MIX = window.LIDDER_MIX;
+    const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const noBairro = () => MIX.bairro() ? ' no ' + MIX.bairro() : '';
     const form = $('form'), fone = $('fone'), motivo = $('motivo'), botao = $('avancar'), erroEnvio = $('send-error');
     const folha = $('folha'), fundo = $('fundo');
     const desktop = window.matchMedia('(min-width: 980px)');
@@ -604,23 +630,15 @@
     });
     sincronizarFolha();
 
-    // ── Dados deste imóvel para o retorno imediato ──────
-    // Só o que está na descrição do EXE-01 no ADM. null = a descrição não
-    // fala disso: a página NÃO promete, só diz que o especialista verifica.
-    const QUARTOS_IMOVEL = 3;
-    const PRIORIDADES = [
-      ['Localização e proximidade de serviços', 'A 2 quadras do Parque Flamboyant e perto do Shopping Flamboyant.'],
-      ['Segurança e tranquilidade', null],
-      ['Conforto para minha família', '98 m², 3 quartos e lazer completo no condomínio.'],
-      ['Planta e distribuição dos ambientes', null],
-      ['Quantidade de quartos e suítes', '3 quartos, sendo 1 suíte.'],
-      ['Varanda e área de lazer', 'Varanda gourmet com churrasqueira; piscinas, academia e quadra.'],
-      ['Acabamento e qualidade construtiva', 'Novo, nunca habitado, com piso porcelanato.'],
-      ['Vagas de garagem', '2 vagas de garagem.'],
-      ['Preço e condições de pagamento', 'R$ 949.000 e aceita financiamento bancário.'],
-      ['Potencial de valorização do imóvel', null],
-      ['Facilidade para alugar', null]
-    ];
+    // ── Retorno imediato: fatos deste imóvel ────────────
+    // Vêm do ADM ("O que este imóvel atende", por prioridade). Prioridade sem
+    // fato preenchido: a página NÃO promete, só diz que o especialista verifica.
+    const PRIORIDADES = ['Localização e proximidade de serviços', 'Segurança e tranquilidade', 'Conforto para minha família',
+      'Planta e distribuição dos ambientes', 'Quantidade de quartos e suítes', 'Varanda e área de lazer',
+      'Acabamento e qualidade construtiva', 'Vagas de garagem', 'Preço e condições de pagamento',
+      'Potencial de valorização do imóvel', 'Facilidade para alugar'];
+    const quartosDoImovel = () => parseInt((MIX.imovel && MIX.imovel.quartos) || '', 10); // "3 quartos (1 suíte)" → 3
+    const fatoDe = (p) => (MIX.imovel && MIX.imovel.pagina && MIX.imovel.pagina.atende && MIX.imovel.pagina.atende[p]) || null;
     const VERIFICAR = {
       'Segurança e tranquilidade': 'o especialista mostra na visita.',
       'Planta e distribuição dos ambientes': 'a planta você confere na visita.',
@@ -631,7 +649,7 @@
 
     // ── Passos ──────────────────────────────────────────
     function focarPasso() {
-      const foco = { 4: motivo, 5: $('nome') }[passo];
+      const foco = { 6: motivo, 7: $('nome') }[passo];
       if (foco && desktop.matches) foco.focus({ preventScroll: true });
     }
     function irPara(n) {
@@ -640,42 +658,72 @@
       $('barra').style.width = (n / TOTAL_PASSOS * 100) + '%';
       $('passo-label').textContent = n === TOTAL_PASSOS ? 'Último passo' : 'Passo ' + n + ' de ' + TOTAL_PASSOS;
       $('voltar').hidden = n === 1;
-      $('avancar-texto').textContent = n === TOTAL_PASSOS ? 'Quero agendar a visita' : 'Continuar';
+      textoBotao();
       mostrarErro('');
-      if (n === 4) montarSugestoes();
+      if (n === 6) montarSugestoes();
       folha.scrollTop = 0;
       focarPasso();
     }
+    function textoBotao() {
+      $('avancar-texto').textContent = passo === TOTAL_PASSOS ? 'Quero agendar a visita'
+        : passo === PASSO_OPCIONAL && !faixaSel && !prazoSel ? 'Pular' : 'Continuar';
+    }
     $('voltar').addEventListener('click', () => irPara(passo - 1));
 
-    // Passo 1: finalidade (avança sozinho)
+    // Passo 1: dia e horário da visita (horários livres do ADM → Agenda)
+    let timerVisita = null;
+    const agenda = LidderAgenda($('agenda'), {
+      aoEscolher: (v) => { if (agenda && agenda.valido()) check($('agenda'), true); },
+      aoCompletar: () => { clearTimeout(timerVisita); timerVisita = setTimeout(() => { if (passo === 1) irPara(2); }, 700); }
+    });
+
+    // Passo 4 (opcional): faixa de investimento e prazo
+    let faixaSel = '', prazoSel = '', timerOpc = null;
+    function montarChips(boxId, lista, get, set) {
+      const box = $(boxId);
+      const desenhar = () => {
+        box.innerHTML = lista.map(t => '<button type="button" class="chip-op" role="radio" aria-checked="' + (get() === t) + '">' + esc(t) + '</button>').join('');
+        box.querySelectorAll('.chip-op').forEach((b, i) => b.addEventListener('click', () => {
+          set(get() === lista[i] ? '' : lista[i]); // tocar de novo desmarca
+          desenhar(); textoBotao();
+          clearTimeout(timerOpc);
+          if (faixaSel && prazoSel) timerOpc = setTimeout(() => { if (passo === PASSO_OPCIONAL) irPara(PASSO_OPCIONAL + 1); }, 600);
+        }));
+      };
+      desenhar();
+    }
+
+    // Passo 2: finalidade (avança sozinho)
     form.querySelectorAll('input[name=objetivo]').forEach(r => r.addEventListener('change', () => {
       check(r, true);
-      setTimeout(() => irPara(2), 180);
+      setTimeout(() => irPara(3), 180);
     }));
 
-    // Passo 2: quartos, com retorno e avanço automático
+    // Passo 3: quartos, com retorno e avanço automático
     const ICONE_OK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
     const ICONE_INFO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
     let timerQuartos = null;
     form.querySelectorAll('input[name=quartos]').forEach(r => r.addEventListener('change', () => {
       check(r, true);
       const q = r.value, ret = $('retorno-quartos');
+      const n = quartosDoImovel(), qn = q === '4+' ? 4 : Number(q);
+      const descr = (MIX.imovel && MIX.imovel.quartos) || n + ' quartos';
       let txt, ok = true;
-      if (q === String(QUARTOS_IMOVEL)) txt = 'Perfeito: este apartamento tem exatamente 3 quartos, sendo 1 suíte.';
-      else if (q === '4+') { ok = false; txt = 'Este tem 3 quartos. Vamos incluir na sua seleção opções com mais espaço.'; }
-      else txt = 'Este tem 3 quartos: um a mais para escritório ou visitas. E temos opções de ' + (q === '1' ? '2' : q) + ' quartos no Jardim Goiás.';
+      if (!n) { ok = false; txt = 'Anotado! O corretor considera isso na sua seleção de imóveis.'; }
+      else if (qn === n || (q === '4+' && n >= 4)) txt = 'Perfeito: este imóvel tem ' + descr + '.';
+      else if (qn > n) { ok = false; txt = 'Este tem ' + descr + '. Vamos incluir na sua seleção opções com mais espaço.'; }
+      else txt = 'Este tem ' + descr + ': espaço extra para escritório ou visitas. E temos outras opções' + noBairro() + '.';
       ret.className = 'retorno' + (ok ? '' : ' neutro');
       ret.innerHTML = (ok ? ICONE_OK : ICONE_INFO) + '<span>' + txt + '</span>';
       ret.hidden = false;
       clearTimeout(timerQuartos);
-      timerQuartos = setTimeout(() => { if (passo === 2) irPara(3); }, 1400);
+      timerQuartos = setTimeout(() => { if (passo === 3) irPara(4); }, 1400);
     }));
 
-    // Passo 3: prioridades, na ordem em que foram tocadas
+    // Passo 5: prioridades, na ordem em que foram tocadas
     function montarPrioridades() {
       const box = $('prios');
-      PRIORIDADES.forEach(([rotulo]) => {
+      PRIORIDADES.forEach((rotulo) => {
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'prio'; b.dataset.valor = rotulo;
         b.setAttribute('aria-pressed', 'false');
@@ -698,28 +746,29 @@
       if (selecionadas.length) check($('prios'), true);
       const m = $('match');
       if (!selecionadas.length) { m.hidden = true; return; }
-      const mapa = Object.fromEntries(PRIORIDADES);
+      const nq = quartosDoImovel(), pedido = form.quartos.value === '4+' ? 4 : Number(form.quartos.value || 0);
       const itens = selecionadas.map(p => {
-        let atende = mapa[p];
-        if (p === 'Quantidade de quartos e suítes' && form.quartos.value === '4+') atende = null;
+        let atende = fatoDe(p);
+        if (p === 'Quantidade de quartos e suítes' && nq && pedido > nq) atende = null;
         return { p, atende };
       });
+      const nOutros = MIX.imoveis.filter(i => i.codigo !== MIX.anuncio).length;
       const n = itens.filter(x => x.atende).length;
       const e = (s) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       m.innerHTML =
         '<div class="match-top"><b>' + n + '/' + itens.length + '</b><span>' +
-          (n ? 'das suas prioridades este apartamento já atende' : 'Vamos conferir com você — e temos outras 6 opções no mix') +
+          (n ? 'das suas prioridades este imóvel já atende' : 'Vamos conferir com você' + (nOutros ? ' — e temos outras ' + nOutros + ' opções no mix' : '')) +
         '</span></div><ul>' +
         itens.map(x => x.atende
           ? '<li class="sim"><span class="s">✓</span><span><b>' + e(x.p) + ':</b> ' + e(x.atende) + '</span></li>'
           : '<li class="ver"><span class="s">•</span><span><b>' + e(x.p) + ':</b> ' +
-              e(x.p === 'Quantidade de quartos e suítes' ? 'tem 3 quartos; incluímos opções maiores na sua seleção.' : (VERIFICAR[x.p] || 'o especialista confirma com você.')) + '</span></li>'
+              e(x.p === 'Quantidade de quartos e suítes' && nq && pedido > nq ? 'tem ' + nq + ' quartos; incluímos opções maiores na sua seleção.' : (VERIFICAR[x.p] || 'o especialista confirma com você.')) + '</span></li>'
         ).join('') + '</ul>';
       m.hidden = false;
     }
     montarPrioridades();
 
-    // Passo 4: motivação, com sugestões e medidor de resposta
+    // Passo 6: motivação, com sugestões e medidor de resposta
     function montarSugestoes() {
       const lista = SUGESTOES[form.objetivo.value] || [];
       const box = $('chips');
@@ -754,7 +803,7 @@
     }
     motivo.addEventListener('input', () => { atualizarMedidor(); if (motivo.value.trim()) check(motivo, true); });
 
-    // Passo 5: contato
+    // Passo 7: contato
     fone.addEventListener('input', () => {
       const d = fone.value.replace(/\D/g, '').slice(0, 11);
       let v = d;
@@ -801,10 +850,12 @@
 
     function check(el, ok) { el.closest('.field').classList.toggle('invalid', !ok); return ok; }
     function validarPasso(n) {
-      if (n === 1) return check($('obj-moradia'), form.objetivo.value !== '');
-      if (n === 2) return check($('q1'), form.quartos.value !== '');
-      if (n === 3) return check($('prios'), selecionadas.length > 0);
-      if (n === 4) return check(motivo, motivo.value.trim().length > 0);
+      if (n === 1) return check($('agenda'), agenda.valido());
+      if (n === 2) return check($('obj-moradia'), form.objetivo.value !== '');
+      if (n === 3) return check($('q1'), form.quartos.value !== '');
+      if (n === PASSO_OPCIONAL) return true; // opcional
+      if (n === 5) return check($('prios'), selecionadas.length > 0);
+      if (n === 6) return check(motivo, motivo.value.trim().length > 0);
       const ok = [
         check($('nome'), $('nome').value.trim().length >= 2),
         check(fone, fone.value.replace(/\D/g, '').length >= 10),
@@ -819,14 +870,84 @@
     function mostrarErro(msg) { erroEnvio.textContent = msg; erroEnvio.style.display = msg ? 'block' : 'none'; }
 
     // ── Outras opções do mix (“Tenho interesse”) ────────
-    const MIX = window.LIDDER_MIX;
     const CHAVE_INTERESSE = 'lidder_interesse';
     const lerInteresse = () => { try { return JSON.parse(sessionStorage.getItem(CHAVE_INTERESSE)) || []; } catch (e) { return []; } };
     let interesse = lerInteresse();
     let outros = [];
-    const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
     document.querySelectorAll('[data-aviso]').forEach(el => { el.textContent = MIX.aviso; });
+
+    // ── Página do imóvel (dados do ADM) ─────────────────
+    const ICONES_DEST = [
+      '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/>',
+      '<path d="M4 11h16M6 11l1 9h10l1-9M9 7a3 3 0 0 1 6 0"/>',
+      '<path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>',
+      '<path d="M3 7h18v10H3z"/><path d="M7 12h10"/>',
+      '<path d="M21 8v13H3V8M1 3h22v5H1z"/><path d="M10 12h4"/>'
+    ];
+    const svg = (d, t = 20) => '<svg width="' + t + '" height="' + t + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+    const ICO_CHECK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+    const mostrar = (id, cond) => { $(id).hidden = !cond; return cond; };
+    let ultimaPagina = '';
+
+    function renderImovel() {
+      const im = MIX.imovel;
+      if (!im) {
+        if (MIX.atualizado || MIX.falhou) { $('carregando').hidden = true; $('erro-carga').hidden = false; }
+        $('erro-carga').querySelector('b').textContent = MIX.atualizado ? 'Este imóvel não está mais disponível.' : 'Não conseguimos carregar o imóvel agora.';
+        return;
+      }
+      const chave = JSON.stringify(im);
+      $('carregando').hidden = true; $('erro-carga').hidden = true; $('imovel').hidden = false;
+      if (chave === ultimaPagina) return;
+      ultimaPagina = chave;
+      const pg = im.pagina || {};
+      const titulo = pg.manchete || im.titulo;
+      const q = (im.quartos || '').match(/^(.*?)\s*\((.*)\)\s*$/); // "3 quartos (1 suíte)"
+      const resumo = [q ? q[1] : im.quartos, im.area ? im.area + ' m²' : ''].filter(Boolean).join(' · ');
+
+      document.title = titulo + (MIX.bairro() ? ' · ' + MIX.bairro() : '') + ' · Lídder Imobiliária';
+      document.querySelector('meta[name=description]').content = [titulo, MIX.specs(im), MIX.preco(im.preco), im.ocupacao].filter(Boolean).join('. ') + '.';
+      $('demo').hidden = !/^EXE-/.test(im.codigo); // imóveis de exemplo
+      $('im-foto').alt = 'Foto: ' + titulo;
+      $('im-foto').onerror = new Function(MIX.fotoErro);
+      $('im-foto').src = MIX.foto(im.codigo);
+      $('mini-foto').onerror = $('im-foto').onerror;
+      $('mini-foto').src = MIX.foto(im.codigo);
+      $('im-selos').innerHTML = (pg.selos || []).map((t, i) => '<span class="selo' + (i === 0 ? ' lar' : '') + '">' + esc(t) + '</span>').join('');
+      mostrar('im-local-box', !!pg.local); $('im-local').textContent = pg.local || '';
+      $('im-manchete').textContent = titulo;
+      $('im-preco').textContent = MIX.preco(im.preco);
+      $('im-custos').textContent = pg.custos || '';
+
+      const specs = [];
+      if (im.area) specs.push(['<path d="M3 3h18v18H3z"/><path d="M3 9h6V3M15 21v-6h6"/>', im.area + ' m²', 'privativos']);
+      if (im.quartos) specs.push(['<path d="M3 18v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6"/><path d="M3 18h18M5 10V6h14v4"/>', q ? q[1] : im.quartos, q ? q[2] : 'dormitórios']);
+      if (im.vagas) specs.push(['<path d="M5 17h14M6 17l1.5-6h9L18 17"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/>', im.vagas + (im.vagas > 1 ? ' vagas' : ' vaga'), 'garagem']);
+      if (pg.andar) specs.push(['<path d="M6 21V3h12v18"/><path d="M10 7h4M10 11h4M10 15h4"/>', pg.andar, 'andar']);
+      $('im-specs').style.setProperty('--n', Math.max(specs.length, 1));
+      $('im-specs').innerHTML = specs.map(([ic, b, sm]) => '<div class="spec">' + svg(ic, 22) + '<b>' + esc(b) + '</b><small>' + esc(sm) + '</small></div>').join('');
+      mostrar('im-specs', specs.length > 0);
+
+      if (mostrar('im-pronto-box', (pg.pronto || []).length > 0)) $('im-pronto').innerHTML = pg.pronto.map(t => '<li>' + ICO_CHECK + ' ' + esc(t) + '</li>').join('');
+      if (mostrar('im-dest-box', (pg.destaques || []).length > 0)) $('im-dest').innerHTML = pg.destaques.map((d, i) =>
+        '<div class="dest"><span class="ico">' + svg(ICONES_DEST[i % ICONES_DEST.length]) + '</span><div><b>' + esc(d.titulo) + '</b>' + (d.texto ? '<small>' + esc(d.texto) + '</small>' : '') + '</div></div>').join('');
+      if (mostrar('im-lazer-box', (pg.lazer || []).length > 0)) $('im-lazer').innerHTML = pg.lazer.map(t => '<span class="tag">' + esc(t) + '</span>').join('');
+      if (mostrar('im-localizacao-box', (pg.localizacao || []).length > 0)) $('im-localizacao').innerHTML = pg.localizacao.map(t =>
+        '<li><span>' + svg('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', 16) + '</span> ' + esc(t) + '</li>').join('');
+      if (mostrar('im-faq-box', (pg.faq || []).length > 0)) $('im-faq').innerHTML = pg.faq.map(f => '<details><summary>' + esc(f.pergunta) + '</summary><p>' + esc(f.resposta) + '</p></details>').join('');
+
+      $('mini-titulo').textContent = resumo || titulo;
+      $('mini-sub').textContent = [MIX.bairro(), MIX.preco(im.preco)].filter(Boolean).join(' · ');
+      $('barra-resumo').textContent = resumo;
+      $('barra-preco').textContent = MIX.preco(im.preco);
+      document.querySelectorAll('[data-no-bairro]').forEach(el => { el.textContent = noBairro(); });
+      if (selecionadas.length) atualizarPrioridades();
+    }
+    $('tentar-de-novo').addEventListener('click', () => {
+      $('erro-carga').hidden = true; $('carregando').hidden = false;
+      MIX.carregar().then(aplicarTudo);
+    });
 
     // Monta (ou remonta) tudo o que depende do mix da planilha.
     function aplicarMix() {
@@ -920,8 +1041,15 @@
       sessionStorage.setItem(CHAVE_INTERESSE, JSON.stringify(interesse));
       location.href = '/agendar/?imoveis=' + encodeURIComponent(interesse.join(',')) + (location.search ? '&' + location.search.slice(1) : '');
     }));
-    aplicarMix();          // com a lista guardada no aparelho (se houver)
-    MIX.carregar().then(aplicarMix); // e de novo com a lista atual da planilha
+    function aplicarTudo() {
+      renderImovel();
+      aplicarMix();
+      agenda.atualizar(MIX.agenda);
+    }
+    montarChips('faixas', FAIXAS, () => faixaSel, v => { faixaSel = v; });
+    montarChips('prazos', PRAZOS, () => prazoSel, v => { prazoSel = v; });
+    aplicarTudo();                   // com o que estiver guardado no aparelho (se houver)
+    MIX.carregar().then(aplicarTudo); // e de novo com os dados atuais da planilha
     if (interesse.length) { $('opcoes').hidden = false; $('ver-opcoes').setAttribute('aria-expanded', 'true'); } // voltou do /agendar/
 
     // ── Envio (mesmo backend do cadastro) ───────────────
@@ -964,9 +1092,12 @@
         quartos: form.quartos.value,
         prioridades: selecionadas.slice(), // na ordem em que foram tocadas
         // Botão "Agendar visita": interesse declarado no imóvel do anúncio.
-        imoveisInteresse: [IMOVEL_ORIGEM],
-        visitarPrimeiro: IMOVEL_ORIGEM,
-        imovelOrigem: IMOVEL_ORIGEM,
+        imoveisInteresse: [MIX.anuncio],
+        visitarPrimeiro: MIX.anuncio,
+        imovelOrigem: MIX.anuncio,
+        ...agenda.valor(),          // visitaData, visitaHora, visitaCombinar
+        faixaInvestimento: faixaSel,
+        prazoCompra: prazoSel,
         pagina: location.href.slice(0, 300),
         userAgent: navigator.userAgent,
         chaveEnvio,
@@ -979,10 +1110,19 @@
         const r = await enviar(dados);
         if (r.ok) {
           $('sucesso-titulo').textContent = 'Pedido recebido, ' + dados.nome.split(/\s+/)[0] + '!';
+          $('sucesso-texto').textContent = dados.visitaCombinar
+            ? 'O corretor vai chamar você no WhatsApp informado para combinar o dia e o horário da visita.'
+            : 'Visita solicitada para ' + agenda.texto() + '. O corretor confirmará o agendamento com você antes, pelo WhatsApp informado.';
           if (r.idCadastro) { $('protocolo-id').textContent = r.idCadastro; $('protocolo').hidden = false; }
           $('card').classList.add('done');
           document.querySelectorAll('[data-abrir-form]').forEach(b => { if (b.closest('.barra, .topo')) b.textContent = 'Pedido enviado ✓'; });
           chaveEnvio = novaChave();
+          return;
+        }
+        if (r.erro === 'horario_indisponivel') {
+          MIX.definirAgenda(r.agenda);
+          agenda.atualizar(MIX.agenda, true); // avisa que o horário foi pego e pede outro
+          irPara(1);
           return;
         }
         if (r.erro === 'telefone_invalido') { check(fone, false); mostrarErro('Confira o WhatsApp com DDD e tente de novo.'); }
@@ -992,7 +1132,7 @@
         mostrarErro('Sem conexão com o servidor. Verifique sua internet e tente de novo — suas respostas continuam aqui.');
       } finally {
         botao.disabled = false; botao.classList.remove('sending');
-        if (!$('card').classList.contains('done')) $('avancar-texto').textContent = 'Quero agendar a visita';
+        if (!$('card').classList.contains('done')) textoBotao();
       }
     });
   </script>

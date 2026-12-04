@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>ADM — Mix da campanha · Lídder Imobiliária</title>
+  <title>ADM — Campanha · Lídder Imobiliária</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <style>
     /* Identidade visual Lidder: grafite #404040, laranja #EF6236, faixa #565658, branco. */
@@ -16,7 +16,7 @@
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
     body { margin: 0; min-height: 100vh; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
-    button, input, textarea { font: inherit; color: inherit; }
+    button, input, textarea, select { font: inherit; color: inherit; }
 
     /* Topo */
     .top { background: var(--charcoal); color: #fff; border-bottom: 3px solid var(--orange); }
@@ -118,6 +118,54 @@
 
     .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: .9rem; box-shadow: 0 10px 30px rgba(0,0,0,.2); z-index: 10; }
     .carregando { text-align: center; color: var(--muted); padding: 40px; }
+
+    /* Abas do painel */
+    .abas { display: flex; gap: 4px; margin: 0 0 20px; border-bottom: 2px solid var(--line); }
+    .aba { background: none; border: 0; padding: 10px 14px; font-weight: 700; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+    .aba[aria-selected="true"] { color: var(--ink); border-color: var(--orange); }
+    .aba .bolha { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; border-radius: 99px; background: var(--orange); color: #fff; font-size: .72rem; }
+
+    /* Página do anúncio (só imóvel Isca) */
+    .pg-box { margin-top: 12px; border: 1px dashed #f0b9a5; border-radius: 12px; padding: 0 14px; background: #fffaf8; }
+    .pg-box summary { cursor: pointer; padding: 12px 0; font-weight: 700; font-size: .9rem; }
+    .pg-box summary small { font-weight: 400; color: var(--muted); }
+    .pg-grid { display: grid; gap: 10px; grid-template-columns: 1fr; padding-bottom: 12px; }
+    @media (min-width: 640px) { .pg-grid { grid-template-columns: 1fr 1fr; } .pg-grid .larga { grid-column: 1 / -1; } }
+    .pg-grid label > span, .atende label > span { display: block; font-size: .78rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    .pg-grid .input, .atende .input { padding: 9px 11px; font-size: .92rem; }
+    .pg-grid textarea.input { min-height: 84px; }
+    .atende-box { border-top: 1px solid #f3d8cd; padding: 12px 0; font-size: .86rem; }
+    .atende-box small { color: var(--muted); }
+    .atende { display: grid; gap: 8px; grid-template-columns: 1fr; margin-top: 10px; }
+    @media (min-width: 640px) { .atende { grid-template-columns: 1fr 1fr; } }
+    .ver-pagina { display: inline-block; margin: 0 0 14px; font-size: .86rem; color: var(--orange-ink); font-weight: 700; }
+
+    /* Agenda */
+    .ag-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin-bottom: 18px; }
+    .ag-card h2 { margin: 0 0 4px; font-size: 1.12rem; }
+    .ag-card .sub { color: var(--muted); font-size: .88rem; margin: 0 0 14px; line-height: 1.5; }
+    .dia-row { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid #f0f0f0; }
+    @media (max-width: 640px) { .dia-row { grid-template-columns: 1fr; } }
+    .dia-row .faixas { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+    .faixa { display: inline-flex; align-items: center; gap: 6px; font-size: .86rem; color: var(--muted); }
+    .faixa input { padding: 7px 8px; border: 1.5px solid var(--line); border-radius: 8px; background: #fff; }
+    .dia-row .qtd { font-size: .78rem; color: var(--ok); font-weight: 600; }
+    .dia-row .qtd.ruim { color: var(--danger); }
+    .dia-row.off .faixas { opacity: .35; pointer-events: none; }
+    .cfg-grid { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; margin-top: 16px; }
+    .cfg-grid .larga { grid-column: 1 / -1; }
+    @media (max-width: 640px) { .cfg-grid { grid-template-columns: 1fr; } }
+    .previa { font-size: .85rem; color: var(--muted); margin-top: 12px; line-height: 1.6; background: #f7f7f7; border-radius: 10px; padding: 10px 12px; }
+    .agd { display: grid; grid-template-columns: 120px 1fr auto; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
+    @media (max-width: 640px) { .agd { grid-template-columns: 1fr; gap: 6px; } }
+    .agd .quando b { display: block; font-size: 1rem; }
+    .agd .quando small, .agd .quem small { color: var(--muted); font-size: .8rem; }
+    .agd .quem b { margin-right: 8px; }
+    .agd .quem a { color: #1a7f4b; font-weight: 600; font-size: .9rem; }
+    .agd.cancelado { opacity: .55; }
+    .agd .st { font-size: .75rem; font-weight: 700; color: var(--muted); }
+    .agd.passado .quando b { color: var(--muted); }
+    .linha-op { display: flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--muted); margin-bottom: 6px; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -144,6 +192,36 @@
 
   <!-- PAINEL -->
   <main class="wrap" id="tela-painel" hidden>
+    <div class="abas" role="tablist">
+      <button type="button" class="aba" role="tab" data-aba="imoveis" aria-selected="true">Imóveis</button>
+      <button type="button" class="aba" role="tab" data-aba="agenda" aria-selected="false">Agenda de visitas<span class="bolha" id="n-agd" hidden></span></button>
+    </div>
+
+    <section id="painel-agenda" hidden>
+      <div class="ag-card">
+        <h2>Agendamentos solicitados</h2>
+        <p class="sub">Pedidos feitos pelo site. Confirme cada um com o cliente pelo WhatsApp. Se o cliente desistir, exclua: o horário volta a aparecer no site na hora.</p>
+        <label class="linha-op"><input type="checkbox" id="mostrar-todos"> Mostrar também os excluídos e os já passados (últimos 30 dias)</label>
+        <div id="lista-agd"><div class="carregando">Carregando…</div></div>
+      </div>
+
+      <div class="ag-card">
+        <h2>Horários disponíveis para visita</h2>
+        <p class="sub">Ligue os dias e defina as faixas de horário. O site oferece uma visita a cada <b>45 minutos</b> dentro de cada faixa
+          (ex.: 09:00–12:00 → 09:00, 09:45, 10:30 e 11:15). Horário já pedido por um cliente não aparece mais no site.</p>
+        <div id="semana"></div>
+        <div class="cfg-grid">
+          <label><span class="label">Antecedência mínima (horas)</span><input class="input" type="number" id="cfg-antecedencia" min="0" max="72"></label>
+          <label><span class="label">Quantos dias à frente o site mostra</span><input class="input" type="number" id="cfg-dias" min="1" max="60"></label>
+          <label class="larga"><span class="label">Datas bloqueadas (feriados, folgas) — uma por linha, no formato dd/mm/aaaa</span>
+            <textarea class="input" id="cfg-bloqueadas" rows="3" placeholder="25/12/2026"></textarea></label>
+        </div>
+        <div class="imovel-foot"><span class="estado" id="ag-estado"></span><span class="sp"></span><button type="button" class="btn btn-primary" id="salvar-agenda">Salvar horários</button></div>
+        <div class="previa" id="previa"></div>
+      </div>
+    </section>
+
+    <section id="painel-imoveis">
     <div class="head">
       <div>
         <h1>Mix da campanha</h1>
@@ -170,6 +248,7 @@
     </div>
 
     <div class="lista" id="lista"><div class="carregando">Carregando…</div></div>
+    </section>
   </main>
 
   <div class="toast" id="toast" role="status" hidden></div>
@@ -201,6 +280,27 @@
           <label class="larga"><span>Destaque (1 frase)</span><input class="input" data-campo="destaque" maxlength="120" placeholder="Vista definitiva para o parque e varanda gourmet"></label>
         </div>
       </fieldset>
+      <details class="pg-box" hidden>
+        <summary>Página do anúncio <small>— o que aparece em lidderimoveis.com/?id=<span class="pg-cod">…</span></small></summary>
+        <div class="pg-grid">
+          <label class="larga"><span>Manchete (título grande da página)</span><input class="input" data-pg="manchete" maxlength="140" placeholder="Apartamento de 3 quartos com vista definitiva para o Parque Flamboyant"></label>
+          <label><span>Localização curta (bairro · cidade)</span><input class="input" data-pg="local" maxlength="80" placeholder="Jardim Goiás · Goiânia-GO"></label>
+          <label><span>Andar</span><input class="input" data-pg="andar" maxlength="20" placeholder="24º"></label>
+          <label><span>Selos na foto (até 3, separados por vírgula)</span><input class="input" data-pg="selos" placeholder="Novo · nunca habitado, Vista para o parque"></label>
+          <label><span>Custos mensais/anuais</span><input class="input" data-pg="custos" maxlength="160" placeholder="Condomínio aprox. R$ 780/mês · IPTU aprox. R$ 2.600/ano"></label>
+          <label class="larga"><span>“Pronto para visitar” — um item por linha</span><textarea class="input" data-pg="pronto" placeholder="Desocupado, com a chave na imobiliária: visita no mesmo dia.&#10;Aceita financiamento bancário."></textarea></label>
+          <label class="larga"><span>Destaques — um por linha, no formato: Título | texto</span><textarea class="input" data-pg="destaques" placeholder="Vista definitiva | Para o Parque Flamboyant, com sol da manhã.&#10;Varanda gourmet | Com churrasqueira, integrada à sala."></textarea></label>
+          <label><span>Lazer do condomínio — um por linha</span><textarea class="input" data-pg="lazer" placeholder="Piscina adulto&#10;Academia"></textarea></label>
+          <label><span>Localização — um ponto por linha</span><textarea class="input" data-pg="localizacao" placeholder="A 2 quadras do Parque Flamboyant&#10;Perto do Shopping Flamboyant"></textarea></label>
+          <label class="larga"><span>Perguntas frequentes — uma por linha, no formato: Pergunta | Resposta</span><textarea class="input" data-pg="faq" placeholder="Aceita financiamento? | Sim, aceita financiamento bancário."></textarea></label>
+        </div>
+        <div class="atende-box">
+          <b>O que este imóvel atende</b> <small>— aparece para o cliente quando ele marca cada prioridade no formulário. Escreva só o que é verdade;
+          deixe vazio o que o corretor deve verificar na visita.</small>
+          <div class="atende"></div>
+        </div>
+        <a class="ver-pagina" target="_blank" rel="noopener" hidden>Ver a página no site ↗</a>
+      </details>
       <div class="imovel-foot">
         <label class="switch"><input type="checkbox" class="ativo" checked><span class="trk" aria-hidden="true"></span> Ativo no site e na IA</label>
         <span class="estado"></span>
@@ -217,6 +317,11 @@
     // URL do App da Web vem de /config.js (a mesma do formulário do site).
     const ENDPOINT = window.LIDDER_ENDPOINT || '';
     const META_MIN = 7, META_MAX = 10;
+    const PRIORIDADES = ['Localização e proximidade de serviços', 'Segurança e tranquilidade', 'Conforto para minha família',
+      'Planta e distribuição dos ambientes', 'Quantidade de quartos e suítes', 'Varanda e área de lazer',
+      'Acabamento e qualidade construtiva', 'Vagas de garagem', 'Preço e condições de pagamento',
+      'Potencial de valorização do imóvel', 'Facilidade para alugar'];
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const $ = (id) => document.getElementById(id);
     let token = sessionStorage.getItem('lidder_adm_token') || '';
 
@@ -269,6 +374,7 @@
     // ── Painel ──────────────────────────────────────────
     async function abrirPainel() {
       $('tela-login').hidden = true; $('tela-painel').hidden = false; $('sair').hidden = false;
+      carregarAgenda(); // já mostra na aba quantos agendamentos estão pendentes
       $('lista').innerHTML = '<div class="carregando">Carregando…</div>';
       try {
         const r = await api('adm_listar');
@@ -286,6 +392,7 @@
       const card = $('tpl-imovel').content.firstElementChild.cloneNode(true);
       const q = (s) => card.querySelector(s);
       card.dados = im || null;
+      q('.atende').innerHTML = PRIORIDADES.map(p => '<label><span>' + esc(p) + '</span><input class="input" data-atende="' + esc(p) + '" maxlength="160" placeholder="vazio = o corretor verifica"></label>').join('');
       if (im) {
         q('.codigo').textContent = im.idImovel;
         mostrarFoto(card, im.idImovel, im.titulo);
@@ -297,6 +404,10 @@
           el.value = v === null || v === undefined ? '' : (el.dataset.campo === 'preco' && v !== '' ? Number(v).toLocaleString('pt-BR') : v);
         });
         definirPapel(card, im.papel);
+        paginaParaCampos(card, im.pagina);
+        q('.pg-cod').textContent = im.idImovel;
+        q('.ver-pagina').href = '/?id=' + encodeURIComponent(im.idImovel);
+        q('.ver-pagina').hidden = false;
         estado(card, 'Salvo · ' + (im.atualizadoEm || ''));
       } else {
         card.classList.add('sujo');
@@ -308,6 +419,7 @@
       const sujar = () => { card.classList.add('sujo'); estado(card, 'Alterações não salvas', 'sujo'); };
       q('.titulo').addEventListener('input', sujar);
       card.querySelectorAll('[data-campo]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', sujar));
+      card.querySelectorAll('[data-pg], [data-atende]').forEach(el => el.addEventListener('input', sujar));
       q('.descricao').addEventListener('input', () => { q('.n').textContent = q('.descricao').value.length; sujar(); });
       q('.ativo').addEventListener('change', () => { card.classList.toggle('inativo', !q('.ativo').checked); sujar(); atualizarResumo(); });
       card.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { definirPapel(card, b.dataset.papel); sujar(); atualizarResumo(); }));
@@ -329,6 +441,38 @@
 
     function definirPapel(card, papel) {
       card.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.papel === papel)));
+      card.querySelector('.pg-box').hidden = papel !== 'ISCA'; // página própria só para imóvel anunciado
+    }
+
+    // ── Página do anúncio: objeto da planilha ⇄ campos do card ──
+    const linhas = (t) => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
+    const pares = (t, a, b) => linhas(t).map(l => { const i = l.indexOf('|'); return i < 0 ? { [a]: l, [b]: '' } : { [a]: l.slice(0, i).trim(), [b]: l.slice(i + 1).trim() }; });
+    function paginaParaCampos(card, pg) {
+      pg = pg || {};
+      const set = (k, v) => { card.querySelector('[data-pg="' + k + '"]').value = v || ''; };
+      ['manchete', 'local', 'andar', 'custos'].forEach(k => set(k, pg[k]));
+      set('selos', (pg.selos || []).join(', '));
+      set('pronto', (pg.pronto || []).join('\n'));
+      set('lazer', (pg.lazer || []).join('\n'));
+      set('localizacao', (pg.localizacao || []).join('\n'));
+      set('destaques', (pg.destaques || []).map(d => d.titulo + (d.texto ? ' | ' + d.texto : '')).join('\n'));
+      set('faq', (pg.faq || []).map(f => f.pergunta + ' | ' + f.resposta).join('\n'));
+      card.querySelectorAll('[data-atende]').forEach(el => { el.value = (pg.atende || {})[el.dataset.atende] || ''; });
+    }
+    function camposParaPagina(card) {
+      const v = (k) => card.querySelector('[data-pg="' + k + '"]').value.trim();
+      const atende = {};
+      card.querySelectorAll('[data-atende]').forEach(el => { if (el.value.trim()) atende[el.dataset.atende] = el.value.trim(); });
+      return {
+        manchete: v('manchete'), local: v('local'), andar: v('andar'), custos: v('custos'),
+        selos: v('selos').split(',').map(x => x.trim()).filter(Boolean),
+        pronto: linhas(v('pronto')),
+        lazer: linhas(v('lazer')),
+        localizacao: linhas(v('localizacao')),
+        destaques: pares(v('destaques'), 'titulo', 'texto'),
+        faq: pares(v('faq'), 'pergunta', 'resposta').filter(f => f.resposta),
+        atende
+      };
     }
     const papelDe = (card) => card.querySelector('.seg button[aria-pressed="true"]').dataset.papel;
 
@@ -371,6 +515,7 @@
         ativo: q('.ativo').checked
       };
       card.querySelectorAll('[data-campo]').forEach(el => { imovel[el.dataset.campo] = el.value.trim(); });
+      imovel.pagina = camposParaPagina(card);
       if (!imovel.titulo) { estado(card, 'Dê um nome ao imóvel antes de salvar.', 'erro'); q('.titulo').focus(); return; }
       if (!imovel.descricao) { estado(card, 'Escreva a descrição do imóvel.', 'erro'); q('.descricao').focus(); return; }
       q('.salvar').disabled = true; q('.salvar').textContent = 'Salvando…';
@@ -379,6 +524,9 @@
         if (!r.ok) throw new Error(r.erro === 'servidor_ocupado' ? 'Servidor ocupado, tente de novo.' : 'Não foi possível salvar (' + r.erro + ').');
         card.dados = r.imovel;
         q('.codigo').textContent = r.imovel.idImovel;
+        q('.pg-cod').textContent = r.imovel.idImovel;
+        q('.ver-pagina').href = '/?id=' + encodeURIComponent(r.imovel.idImovel);
+        q('.ver-pagina').hidden = false;
         if (!card.classList.contains('com-foto')) mostrarFoto(card, r.imovel.idImovel, r.imovel.titulo);
         card.classList.remove('sujo');
         estado(card, 'Salvo · ' + r.imovel.atualizadoEm);
@@ -404,8 +552,161 @@
       }
     }
 
+    // ── Abas ────────────────────────────────────────────
+    document.querySelectorAll('.aba').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('.aba').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+      $('painel-imoveis').hidden = b.dataset.aba !== 'imoveis';
+      $('painel-agenda').hidden = b.dataset.aba !== 'agenda';
+      if (b.dataset.aba === 'agenda') carregarAgenda();
+    }));
+
+    // ── Agenda de visitas ───────────────────────────────
+    const NOMES_DIAS = ['', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+    const SEMANA_CURTA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+    let agendaDados = null, agendaSuja = false;
+    const minutos = (h) => { const p = String(h || '').split(':'); return p.length === 2 ? Number(p[0]) * 60 + Number(p[1]) : NaN; };
+    const brData = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+    const semanaDe = (iso) => SEMANA_CURTA[new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))).getDay()];
+
+    function estadoAg(texto, tipo) { const e = $('ag-estado'); e.textContent = texto || ''; e.className = 'estado' + (tipo ? ' ' + tipo : ''); }
+
+    async function carregarAgenda() {
+      if (!agendaDados) $('lista-agd').innerHTML = '<div class="carregando">Carregando…</div>';
+      try {
+        const r = await api('adm_agenda');
+        if (!r.ok) throw new Error('Não foi possível carregar a agenda.');
+        agendaDados = r;
+        if (!agendaSuja) desenharSemana(r.config);
+        desenharAgendamentos();
+        desenharPrevia();
+        if (!r.configurada && !agendaSuja) estadoAg('Usando horários padrão — ajuste e clique em Salvar horários.', 'sujo');
+      } catch (err) {
+        $('lista-agd').innerHTML = '<div class="vazio">' + esc(err.message) + '</div>';
+      }
+    }
+
+    function desenharSemana(cfg) {
+      $('semana').innerHTML = [1, 2, 3, 4, 5, 6, 7].map(d => {
+        const f = (cfg.semana && cfg.semana[d]) || [];
+        const f1 = f[0] || ['09:00', '12:00'], f2 = f[1] || ['', ''];
+        return '<div class="dia-row' + (f.length ? '' : ' off') + '" data-dia="' + d + '">' +
+          '<label class="switch"><input type="checkbox" class="dia-ativo"' + (f.length ? ' checked' : '') + '><span class="trk" aria-hidden="true"></span> ' + NOMES_DIAS[d] + '</label>' +
+          '<div class="faixas">' +
+            '<span class="faixa">das <input type="time" step="900" class="h1" value="' + f1[0] + '" aria-label="' + NOMES_DIAS[d] + ': início da 1ª faixa"> às <input type="time" step="900" class="h2" value="' + f1[1] + '" aria-label="' + NOMES_DIAS[d] + ': fim da 1ª faixa"></span>' +
+            '<span class="faixa">e das <input type="time" step="900" class="h3" value="' + f2[0] + '" aria-label="' + NOMES_DIAS[d] + ': início da 2ª faixa (opcional)"> às <input type="time" step="900" class="h4" value="' + f2[1] + '" aria-label="' + NOMES_DIAS[d] + ': fim da 2ª faixa (opcional)"></span>' +
+            '<span class="qtd"></span>' +
+          '</div></div>';
+      }).join('');
+      $('semana').querySelectorAll('.dia-row').forEach(row => {
+        row.querySelectorAll('input').forEach(el => el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+          row.classList.toggle('off', !row.querySelector('.dia-ativo').checked);
+          contarDia(row); sujarAgenda();
+        }));
+        contarDia(row);
+      });
+      $('cfg-antecedencia').value = cfg.antecedenciaHoras;
+      $('cfg-dias').value = cfg.diasExibidos;
+      $('cfg-bloqueadas').value = (cfg.bloqueadas || []).map(d => d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4)).join('\n');
+    }
+    // Faixas do dia (a 2ª é opcional: só conta se tiver início ou fim).
+    function faixasDo(row) {
+      const v = (c) => row.querySelector(c).value;
+      const lista = [[v('.h1'), v('.h2')]];
+      if (v('.h3') || v('.h4')) lista.push([v('.h3'), v('.h4')]);
+      return lista;
+    }
+    function contarDia(row) {
+      const el = row.querySelector('.qtd');
+      if (!row.querySelector('.dia-ativo').checked) { el.textContent = 'sem visitas'; el.className = 'qtd'; return; }
+      let n = 0, ruim = false;
+      faixasDo(row).forEach(([a, b]) => {
+        const m = minutos(b) - minutos(a);
+        if (!(m >= 45)) ruim = true; else n += Math.floor(m / 45);
+      });
+      el.textContent = ruim ? 'confira os horários (cada faixa precisa de pelo menos 45 min)' : n + (n === 1 ? ' visita por dia' : ' visitas por dia');
+      el.className = 'qtd' + (ruim ? ' ruim' : '');
+    }
+    function sujarAgenda() { agendaSuja = true; estadoAg('Alterações não salvas', 'sujo'); }
+    ['cfg-antecedencia', 'cfg-dias', 'cfg-bloqueadas'].forEach(id => $(id).addEventListener('input', sujarAgenda));
+
+    $('salvar-agenda').addEventListener('click', async () => {
+      const semana = {};
+      let problema = '';
+      $('semana').querySelectorAll('.dia-row').forEach(row => {
+        const d = row.dataset.dia;
+        if (!row.querySelector('.dia-ativo').checked) { semana[d] = []; return; }
+        const fx = faixasDo(row);
+        if (fx.some(([a, b]) => !(minutos(b) - minutos(a) >= 45))) problema = problema || NOMES_DIAS[d] + ': cada faixa precisa de início e fim, com pelo menos 45 min.';
+        semana[d] = fx;
+      });
+      const bloqueadas = [];
+      linhas($('cfg-bloqueadas').value).forEach(l => {
+        const m = l.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (!m) { problema = problema || 'Data bloqueada inválida: "' + l + '" (use dd/mm/aaaa).'; return; }
+        bloqueadas.push(m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2));
+      });
+      if (problema) { estadoAg(problema, 'erro'); return; }
+      const b = $('salvar-agenda'); b.disabled = true; b.textContent = 'Salvando…';
+      try {
+        const r = await api('adm_agenda_salvar', { config: { semana, antecedenciaHoras: $('cfg-antecedencia').value, diasExibidos: $('cfg-dias').value, bloqueadas } });
+        if (!r.ok) throw new Error('Não foi possível salvar (' + (r.erro || 'erro') + ').');
+        agendaDados = r; agendaSuja = false;
+        desenharSemana(r.config); desenharAgendamentos(); desenharPrevia();
+        estadoAg('Salvo · os horários já valem no site');
+        toast('Horários salvos');
+      } catch (err) {
+        estadoAg(err.message, 'erro');
+      } finally {
+        b.disabled = false; b.textContent = 'Salvar horários';
+      }
+    });
+
+    function desenharPrevia() {
+      const livres = (agendaDados && agendaDados.livres) || [];
+      $('previa').innerHTML = livres.length
+        ? '<b>Próximos horários livres no site:</b> ' + livres.slice(0, 7).map(d => esc(d.semana + ' ' + d.dia) + ' (' + d.horarios.length + ')').join(' · ') +
+          (livres.length > 7 ? ' · …' : '')
+        : '<b>Nenhum horário livre no site.</b> O cliente só verá a opção "combinar pelo WhatsApp".';
+    }
+
+    function desenharAgendamentos() {
+      const todos = $('mostrar-todos').checked;
+      const hoje = agendaDados.hoje;
+      const lista = agendaDados.agendamentos.filter(a => todos || (a.status === 'SOLICITADO' && a.data >= hoje));
+      const pendentes = agendaDados.agendamentos.filter(a => a.status === 'SOLICITADO' && a.data >= hoje).length;
+      $('n-agd').textContent = pendentes; $('n-agd').hidden = !pendentes;
+      if (!lista.length) { $('lista-agd').innerHTML = '<div class="vazio"><b>Nenhum agendamento solicitado</b>Os pedidos feitos no site aparecem aqui.</div>'; return; }
+      $('lista-agd').innerHTML = lista.map(a => {
+        const tel = String(a.telefone || '').replace(/\D/g, '');
+        const wa = 'https://wa.me/' + (tel.length <= 11 ? '55' : '') + tel;
+        const passado = a.data < hoje;
+        return '<div class="agd' + (a.status !== 'SOLICITADO' ? ' cancelado' : '') + (passado ? ' passado' : '') + '">' +
+          '<div class="quando"><b>' + esc(semanaDe(a.data) + ' ' + brData(a.data)) + '</b><small>' + esc(a.hora) + ' · 45 min</small></div>' +
+          '<div class="quem"><b>' + esc(a.nome) + '</b><a href="' + wa + '" target="_blank" rel="noopener">' + esc(a.telefone) + '</a><br>' +
+            '<small>Imóvel ' + esc(a.imovel || '—') + ' · ' + esc(a.idCadastro) + ' · pedido em ' + esc(a.criadoEm) + '</small></div>' +
+          '<div>' + (a.status === 'SOLICITADO'
+            ? '<button type="button" class="btn btn-ghost" data-excluir="' + esc(a.idAgendamento) + '">Excluir (desistência)</button>'
+            : '<span class="st">Excluído' + (a.canceladoEm ? ' em ' + esc(a.canceladoEm) : '') + '</span>') + '</div>' +
+        '</div>';
+      }).join('');
+      $('lista-agd').querySelectorAll('[data-excluir]').forEach(b => b.addEventListener('click', async () => {
+        const a = agendaDados.agendamentos.find(x => x.idAgendamento === b.dataset.excluir);
+        if (!confirm('Excluir o agendamento de ' + a.nome + ' (' + semanaDe(a.data) + ' ' + brData(a.data) + ' às ' + a.hora + ')?\n\nO horário volta a ficar disponível no site. O registro continua na planilha como CANCELADO.')) return;
+        b.disabled = true; b.textContent = 'Excluindo…';
+        try {
+          const r = await api('adm_agendamento_excluir', { idAgendamento: a.idAgendamento });
+          if (!r.ok) throw new Error('Não foi possível excluir (' + r.erro + ').');
+          toast('Agendamento excluído · horário liberado');
+          carregarAgenda();
+        } catch (err) {
+          b.disabled = false; b.textContent = 'Excluir (desistência)'; toast(err.message);
+        }
+      }));
+    }
+    $('mostrar-todos').addEventListener('change', () => { if (agendaDados) desenharAgendamentos(); });
+
     window.addEventListener('beforeunload', (e) => {
-      if (document.querySelector('.imovel.sujo')) { e.preventDefault(); e.returnValue = ''; }
+      if (document.querySelector('.imovel.sujo') || agendaSuja) { e.preventDefault(); e.returnValue = ''; }
     });
 
     if (token) abrirPainel();

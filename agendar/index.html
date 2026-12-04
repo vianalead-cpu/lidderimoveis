@@ -91,6 +91,10 @@
     .prio[aria-pressed="true"] { border-color: var(--orange); background: var(--orange-soft); }
     .prio[aria-pressed="true"] .ord { background: var(--orange); border-color: var(--orange); color: #fff; }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+    .chips-op { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip-op { padding: 9px 12px; border: 1.5px solid var(--line); border-radius: 99px; background: #fff; cursor: pointer; font: inherit; font-size: .86rem; color: inherit; }
+    .chip-op:hover { border-color: #bdbdbd; }
+    .chip-op[aria-checked="true"] { border-color: var(--orange); background: var(--orange-soft); color: var(--orange-ink); font-weight: 700; }
     .chip { font-size: .82rem; padding: 6px 11px; border-radius: 99px; cursor: pointer; border: 1px solid var(--line); background: #fff; color: #3a3a3a; }
     .chip[aria-pressed="true"] { background: var(--orange-soft); border-color: var(--orange); color: var(--orange-ink); }
     .input { width: 100%; padding: 12px 13px; font-size: 1rem; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; }
@@ -165,8 +169,8 @@
     <div class="wrap" id="tela-form">
       <main>
         <h1>Revise suas opções</h1>
-        <p class="sub">Escolha qual apartamento quer visitar primeiro e conte um pouco sobre você. Leva cerca de 1 minuto.</p>
-        <div class="etapas" aria-hidden="true"><span><b>1</b> Opções</span><span><b>2</b> Sobre você</span><span><b>3</b> Contato</span></div>
+        <p class="sub">Escolha qual imóvel quer visitar primeiro, o dia e o horário, e conte um pouco sobre você. Leva cerca de 1 minuto.</p>
+        <div class="etapas" aria-hidden="true"><span><b>1</b> Opções</span><span><b>2</b> Visita</span><span><b>3</b> Sobre você</span><span><b>4</b> Contato</span></div>
 
         <section class="bloco" aria-labelledby="t-op">
           <h2 id="t-op"><span class="n">1</span> Qual você quer visitar primeiro?</h2>
@@ -182,8 +186,17 @@
           </div>
         </section>
 
+        <section class="bloco" aria-labelledby="t-vis" id="sec-visita">
+          <h2 id="t-vis"><span class="n">2</span> Quando você quer fazer a 1ª visita?</h2>
+          <p class="hint">Escolha o dia e o horário. O corretor confirma com você pelo WhatsApp antes e combina as visitas às outras opções.</p>
+          <div class="q" id="q-visita">
+            <div id="agenda"></div>
+            <div class="error">Escolha um dia e um horário (ou combine pelo WhatsApp).</div>
+          </div>
+        </section>
+
         <section class="bloco" aria-labelledby="t-voce">
-          <h2 id="t-voce"><span class="n">2</span> Sobre você</h2>
+          <h2 id="t-voce"><span class="n">3</span> Sobre você</h2>
           <p class="hint">Assim o corretor já chega à visita sabendo o que é importante para você.</p>
 
           <div class="q" id="q-objetivo">
@@ -206,6 +219,16 @@
             <div class="error">Escolha uma das opções.</div>
           </div>
 
+          <div class="q" id="q-faixa">
+            <span class="label" id="l-faixa">Quanto pretende investir? <small>(opcional)</small></span>
+            <div class="chips-op" id="faixas" role="radiogroup" aria-labelledby="l-faixa"></div>
+          </div>
+
+          <div class="q" id="q-prazo">
+            <span class="label" id="l-prazo">Quando pretende comprar? <small>(opcional)</small></span>
+            <div class="chips-op" id="prazos" role="radiogroup" aria-labelledby="l-prazo"></div>
+          </div>
+
           <div class="q" id="q-prios">
             <span class="label" id="l-p">O que é mais importante encontrar? <small>Toque quantas quiser, na ordem de importância.</small></span>
             <div class="prios" id="prios" role="group" aria-labelledby="l-p"></div>
@@ -222,7 +245,7 @@
         </section>
 
         <section class="bloco" aria-labelledby="t-ct">
-          <h2 id="t-ct"><span class="n">3</span> Seus contatos</h2>
+          <h2 id="t-ct"><span class="n">4</span> Seus contatos</h2>
           <p class="hint">Usamos só para confirmar a visita e enviar os detalhes das opções.</p>
           <div class="q campo"><label for="nome">Nome</label><input class="input" id="nome" autocomplete="name" placeholder="Seu nome"><div class="error">Informe seu nome.</div></div>
           <div class="grid2">
@@ -242,6 +265,7 @@
         <h2 id="t-resumo">Resumo do pedido</h2>
         <dl>
           <div><dt>Primeira visita</dt><dd id="r-primeiro">—</dd></div>
+          <div><dt>Dia e horário</dt><dd id="r-visita">Escolha na etapa 2</dd></div>
           <div id="r-outros-box"><dt>Também tenho interesse</dt><dd><ul id="r-outros"></ul></dd></div>
         </dl>
         <p class="aviso-wa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"/></svg><span data-aviso></span></p>
@@ -268,6 +292,7 @@
 
   <script src="/config.js"></script>
   <script src="/assets/mix.js"></script>
+  <script src="/assets/agenda.js"></script>
   <script>
     const ENDPOINT = window.LIDDER_ENDPOINT || '';
     const MIX = window.LIDDER_MIX;
@@ -344,7 +369,7 @@
       // Sugere incluir o imóvel do anúncio, se ainda não estiver na lista.
       const anuncio = MIX.porCodigo(MIX.anuncio);
       $('add-anuncio').innerHTML = anuncio && !escolhas.includes(MIX.anuncio)
-        ? '<div class="add"><img src="' + MIX.foto(anuncio.codigo) + '" onerror="' + MIX.fotoErro + '" alt=""><div><b>Incluir também o apartamento do anúncio?</b>' +
+        ? '<div class="add"><img src="' + MIX.foto(anuncio.codigo) + '" onerror="' + MIX.fotoErro + '" alt=""><div><b>Incluir também o imóvel do anúncio?</b>' +
             esc(anuncio.titulo) + ' · ' + MIX.preco(anuncio.preco) + '</div><button type="button" class="btn-mini" id="incluir-anuncio">+ Incluir</button></div>'
         : '';
       const inc = $('incluir-anuncio');
@@ -359,10 +384,30 @@
       salvar(); renderEscolhas();
     });
 
+    // Dia e horário da 1ª visita (horários livres do ADM → Agenda)
+    const agenda = LidderAgenda($('agenda'), {
+      aoEscolher: () => { if (agenda && agenda.valido()) marcar($('q-visita'), true); renderResumo(); }
+    });
+    // Perguntas opcionais (mesmo texto do Apps Script); tocar de novo desmarca.
+    const FAIXAS = ['Até R$ 700 mil', 'R$ 700 a 850 mil', 'R$ 850 mil a R$ 1 milhão', 'Acima de R$ 1 milhão'];
+    const PRAZOS = ['O quanto antes', 'Em até 3 meses', 'De 3 a 6 meses', 'Mais de 6 meses'];
+    let faixaSel = '', prazoSel = '';
+    function montarChips(boxId, lista, get, set) {
+      const box = $(boxId);
+      const desenhar = () => {
+        box.innerHTML = lista.map(t => '<button type="button" class="chip-op" role="radio" aria-checked="' + (get() === t) + '">' + esc(t) + '</button>').join('');
+        box.querySelectorAll('.chip-op').forEach((b, i) => b.addEventListener('click', () => { set(get() === lista[i] ? '' : lista[i]); desenhar(); }));
+      };
+      desenhar();
+    }
+    montarChips('faixas', FAIXAS, () => faixaSel, v => { faixaSel = v; });
+    montarChips('prazos', PRAZOS, () => prazoSel, v => { prazoSel = v; });
+
     function renderResumo() {
       const p = MIX.porCodigo(primeiro);
       $('r-primeiro').innerHTML = p ? '<b>' + esc(p.titulo) + '</b><br>' + MIX.preco(p.preco) : 'Escolha na lista';
       $('b-primeiro').textContent = p ? (p.area ? p.area + ' m² · ' : '') + MIX.preco(p.preco) : 'Escolha uma opção';
+      if (typeof agenda !== 'undefined' && agenda) $('r-visita').textContent = agenda.textoCurto() || 'Escolha na etapa 2';
       const outros = escolhas.filter(c => c !== primeiro).map(MIX.porCodigo).filter(Boolean);
       $('r-outros-box').hidden = !outros.length;
       $('r-outros').innerHTML = outros.map(i => '<li>' + esc(i.titulo) + ' · ' + MIX.preco(i.preco) + '</li>').join('');
@@ -465,6 +510,7 @@
     function validar() {
       const checks = [
         [$('q-opcoes'), escolhas.length > 0 && !!primeiro],
+        [$('q-visita'), agenda.valido()],
         [$('q-objetivo'), !!form.objetivo.value],
         [$('q-quartos'), !!form.quartos.value],
         [$('q-prios'), prioridades.length > 0],
@@ -531,6 +577,9 @@
         motivo: motivo.value.trim(),
         imoveisInteresse: ordem,
         visitarPrimeiro: primeiro,
+        ...agenda.valor(),          // visitaData, visitaHora, visitaCombinar
+        faixaInvestimento: faixaSel,
+        prazoCompra: prazoSel,
         consentimentoLGPD: $('consentimento').checked,
         textoConsentimento: $('texto-consentimento').textContent.trim(),
         website: $('website').value,
@@ -546,12 +595,22 @@
         if (r.ok) {
           $('s-titulo').textContent = 'Pedido enviado, ' + dados.nome.split(/\s+/)[0] + '!';
           $('s-lista').innerHTML = ordem.map((c, i) => { const im = MIX.porCodigo(c); return '<li>' + (i === 0 ? '<b>1ª visita:</b> ' : '') + (im ? esc(im.titulo) + ' · ' + MIX.preco(im.preco) : esc(c)) + '</li>'; }).join('');
-          $('s-aviso').textContent = 'O corretor vai considerar todas as opções que você marcou e confirmará o agendamento com você antes, pelo WhatsApp ' + dados.telefone + '.';
+          $('s-aviso').textContent = (dados.visitaCombinar
+              ? 'O corretor vai chamar você no WhatsApp ' + dados.telefone + ' para combinar o dia e o horário. '
+              : '1ª visita solicitada para ' + agenda.texto() + '. ') +
+            'O corretor vai considerar todas as opções que você marcou e confirmará o agendamento com você antes, pelo WhatsApp ' + dados.telefone + '.';
           if (r.idCadastro) { $('s-protocolo-id').textContent = r.idCadastro; $('s-protocolo').hidden = false; }
           form.hidden = true; $('tela-sucesso').hidden = false;
           sessionStorage.removeItem(CHAVE_INTERESSE);
           window.scrollTo(0, 0);
           chaveEnvio = novaChave();
+          return;
+        }
+        if (r.erro === 'horario_indisponivel') {
+          MIX.definirAgenda(r.agenda);
+          agenda.atualizar(MIX.agenda, true); // avisa que o horário foi pego e pede outro
+          marcar($('q-visita'), false);
+          $('sec-visita').scrollIntoView({ behavior: 'smooth', block: 'start' });
           return;
         }
         if (r.erro === 'telefone_invalido') { marcar(fone.closest('.q'), false); mostrarErro('Confira o WhatsApp com DDD e tente de novo.'); }
@@ -565,7 +624,8 @@
     });
 
     renderEscolhas(); // com a lista guardada no aparelho (se houver)
-    MIX.carregar().then(() => { pronto = true; podar(); renderEscolhas(); });
+    agenda.atualizar(MIX.agenda);
+    MIX.carregar().then(() => { pronto = true; podar(); renderEscolhas(); agenda.atualizar(MIX.agenda); });
   </script>
 </body>
 </html>
