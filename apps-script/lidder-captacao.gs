@@ -23,6 +23,8 @@
 //   1. Na conta Google do gestor, crie uma planilha nova
 //      ("LIDDER — Controle Comercial").
 //   2. Extensões → Apps Script. Apague o conteúdo e cole este arquivo inteiro.
+//      (Também funciona como script avulso em script.google.com: nesse caso
+//      configurar() cria a planilha e mostra o link no registro de execução.)
 //   3. Salve. No seletor de funções escolha "configurar" e clique Executar.
 //      Autorize os acessos pedidos (planilha, Gmail, gatilhos).
 //   4. Escolha "testarCadastro" e Executar: deve aparecer uma linha na aba
@@ -39,6 +41,7 @@ var CONFIG = {
   REMETENTE_NOME: 'Lidder Imóveis — Captação',
   TZ: 'America/Sao_Paulo',
   ABA_CADASTROS: 'CADASTROS',
+  NOME_PLANILHA: 'LIDDER — Controle Comercial',
   MAX_TENTATIVAS_EMAIL: 5,
   // Cadastro que ficou em RECEBIDO por mais que isso (ex.: o script caiu entre
   // gravar e enviar) é tratado como e-mail pendente pela rotina de pendências.
@@ -94,7 +97,13 @@ function doPost(e) {
   var dados = validar_(d);
   if (!dados.ok) return json_(dados);
 
-  var reg = registrarCadastro_(dados.valores);
+  var reg;
+  try {
+    reg = registrarCadastro_(dados.valores);
+  } catch (err) {
+    console.error('Falha ao gravar cadastro: ' + (err && err.message || err));
+    return json_({ ok: false, erro: 'erro_interno' });
+  }
   if (!reg.ok) return json_(reg);
   if (!reg.duplicado) enviarEmailCadastro_(reg.idCadastro);
   return json_({ ok: true, idCadastro: reg.idCadastro });
@@ -200,8 +209,25 @@ function celulaSegura_(v) {
   return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
 }
 
-function abaCadastros_() {
+// Funciona com o script criado dentro da planilha (Extensões → Apps Script)
+// ou avulso (script.google.com). O ID fica salvo em PLANILHA_ID; se o script
+// for avulso e não houver planilha ainda, configurar() cria uma.
+function planilha_(criarSeFaltar) {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('PLANILHA_ID');
+  if (id) return SpreadsheetApp.openById(id);
+
   var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    if (!criarSeFaltar) throw new Error('Planilha não configurada: execute a função configurar() no editor.');
+    ss = SpreadsheetApp.create(CONFIG.NOME_PLANILHA);
+  }
+  props.setProperty('PLANILHA_ID', ss.getId());
+  return ss;
+}
+
+function abaCadastros_(criarSeFaltar) {
+  var ss = planilha_(criarSeFaltar);
   var aba = ss.getSheetByName(CONFIG.ABA_CADASTROS);
   if (!aba) {
     aba = ss.insertSheet(CONFIG.ABA_CADASTROS);
@@ -400,16 +426,22 @@ function processarPendencias() {
 // ═══════════════════════════════════════════════════════════════
 
 function configurar() {
-  var aba = abaCadastros_();
+  var aba = abaCadastros_(true);
   prepararCabecalho_(aba);
+  // Planilha criada agora costuma vir com uma "Página1" vazia: remove.
+  var ss = aba.getParent();
+  ss.getSheets().forEach(function (s) {
+    if (s.getName() !== CONFIG.ABA_CADASTROS && s.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(s);
+  });
 
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'processarPendencias') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('processarPendencias').timeBased().everyMinutes(5).create();
 
-  Logger.log('Pronto: aba ' + CONFIG.ABA_CADASTROS + ' preparada, gatilho de pendências a cada 5 min. ' +
-    'E-mails irão para: ' + emailGestao_());
+  Logger.log('Pronto: aba ' + CONFIG.ABA_CADASTROS + ' preparada, gatilho de pendências a cada 5 min.');
+  Logger.log('Planilha: ' + ss.getUrl());
+  Logger.log('E-mails irão para: ' + emailGestao_());
 }
 
 function testarCadastro() {
