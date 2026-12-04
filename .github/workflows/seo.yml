@@ -1,0 +1,56 @@
+# SEO automático: lê os imóveis ativos da planilha (Apps Script) e atualiza
+# as páginas /imovel/<código>/, o cabeçalho da home, o sitemap.xml e o robots.txt.
+# Roda a cada 30 min, a cada mudança no site e pelo botão "Run workflow".
+name: SEO automático
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - config.js
+      - assets/fotos.js
+      - scripts/seo/**
+      - .github/workflows/seo.yml
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: seo
+  cancel-in-progress: false
+
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Gerar páginas e sitemap a partir da planilha
+        run: node scripts/seo/gerar.mjs
+      - name: Publicar se algo mudou
+        id: publicar
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then echo "Nada mudou."; exit 0; fi
+          git config user.name "lidder-seo[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A index.html imovel sitemap.xml robots.txt
+          git commit -m "SEO: páginas dos imóveis atualizadas pela planilha"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "mudou=1" >> "$GITHUB_OUTPUT"
+      # Push feito pelo próprio Actions pode não disparar a publicação do
+      # GitHub Pages: pede a publicação explicitamente (sem efeito se já rodou).
+      - name: Pedir publicação do GitHub Pages
+        if: steps.publicar.outputs.mudou == '1'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || true

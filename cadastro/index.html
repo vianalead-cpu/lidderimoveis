@@ -7,6 +7,8 @@
   <meta name="description" content="Conte o que você procura e receba opções de imóveis compatíveis com o seu momento.">
   <meta name="theme-color" content="#404040">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <script src="/config.js"></script>
+  <script src="/assets/rastreio.js"></script>
   <style>
     /* Identidade visual Lidder: grafite #404040, laranja #EF6236, faixa #565658, branco. */
     :root {
@@ -320,7 +322,6 @@
     <p>CNPJ 26.161.864/0001-89 · CRECI CJ 27357</p>
   </footer>
 
-  <script src="/config.js"></script>
   <script>
     // URL do App da Web vem de /config.js. Vazio = envio desativado.
     const ENDPOINT = window.LIDDER_ENDPOINT || '';
@@ -529,6 +530,7 @@
           const primeiroNome = dados.nome.split(/\s+/)[0];
           $('sucesso-titulo').textContent = 'Recebemos seu cadastro, ' + primeiroNome + '!';
           if (r.idCadastro) { $('protocolo-id').textContent = r.idCadastro; $('protocolo').hidden = false; }
+          try { window.LIDDER_EVENTO('lead', { protocolo: r.idCadastro, formulario: 'cadastro' }); window.LIDDER_EVENTO('cadastro', { protocolo: r.idCadastro }); } catch (e) {}
           $('card').classList.add('done');
           chaveEnvio = novaChave();
           return;

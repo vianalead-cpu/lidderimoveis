@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Página não encontrada · Lídder Imobiliária</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <script>
+    // /imovel/<código>/ que ainda não foi gerada (imóvel novo, até 30 min) ou
+    // que saiu do ar: abre a página do imóvel pelo código (/?id=), que mostra
+    // o imóvel ou, se ele não estiver mais ativo, a isca principal.
+    (function () {
+      var m = location.pathname.match(/^\/imovel\/([^\/]+)\/?$/i);
+      if (m) {
+        var extra = location.search ? '&' + location.search.slice(1) : '';
+        location.replace('/?id=' + encodeURIComponent(decodeURIComponent(m[1]).toUpperCase()) + extra + location.hash);
+      }
+    })();
+  </script>
+  <style>body{font-family:system-ui,Arial,sans-serif;background:#f3f3f3;color:#262626;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center}a{color:#C2431B;font-weight:700}</style>
+</head>
+<body>
+  <main><h1>Página não encontrada</h1><p><a href="/">Ver imóveis da Lídder Imobiliária</a></p></main>
+</body>
+</html>

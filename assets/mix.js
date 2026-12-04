@@ -12,12 +12,15 @@
   var ler = function (k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   var gravar = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
-  var pedido = (new URLSearchParams(location.search).get('id') || '').trim().toUpperCase();
+  // Código do imóvel: ?id= na URL ou, nas páginas geradas para SEO
+  // (/imovel/<código>/), o código gravado na própria página.
+  var pre = window.LIDDER_PRE || null; // dados do imóvel gravados na página (SEO)
+  var pedido = (new URLSearchParams(location.search).get('id') || window.LIDDER_ID_PAGINA || '').trim().toUpperCase();
   var mixGuardado = ler(CHAVE_MIX);
   var pgs = ler(CHAVE_PG) || {};
   pgs.porId = pgs.porId || {};
-  var idInicial = pedido || pgs.padrao || '';
-  var pgInicial = pgs.porId[idInicial] || null;
+  var idInicial = pedido || pgs.padrao || (pre && pre.codigo) || '';
+  var pgInicial = pgs.porId[idInicial] || (pre && pre.codigo === idInicial ? pre : null);
   var hoje = new Date().toISOString().slice(0, 10);
   var agendaGuardada = pgs.agenda && Date.now() - (pgs.agenda.em || 0) < AGENDA_VALIDADE_MS
     ? pgs.agenda.dias.filter(function (d) { return d.data >= hoje; }) : null;

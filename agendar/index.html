@@ -7,6 +7,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#404040">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <script src="/config.js"></script>
+  <script src="/assets/rastreio.js"></script>
   <style>
     /* Identidade visual Lidder: grafite #404040, laranja #EF6236, faixa #565658, branco. */
     :root {
@@ -303,7 +305,6 @@
     <p>CNPJ 26.161.864/0001-89 · CRECI CJ 27357</p>
   </footer>
 
-  <script src="/config.js"></script>
   <script src="/assets/fotos.js"></script>
   <script src="/assets/mix.js"></script>
   <script src="/assets/agenda.js"></script>
@@ -614,6 +615,11 @@
               : '1ª visita solicitada para ' + agenda.texto() + '. ') +
             'O corretor vai considerar todas as opções que você marcou e confirmará o agendamento com você antes, pelo WhatsApp ' + dados.telefone + '.';
           if (r.idCadastro) { $('s-protocolo-id').textContent = r.idCadastro; $('s-protocolo').hidden = false; }
+          try {
+            const p1 = MIX.porCodigo(primeiro);
+            const ev = { codigo: primeiro, codigos: ordem, preco: p1 && p1.preco, protocolo: r.idCadastro, formulario: 'agendar_opcoes', aCombinar: !!dados.visitaCombinar };
+            window.LIDDER_EVENTO('lead', ev); window.LIDDER_EVENTO('agendamento', ev);
+          } catch (e) {}
           form.hidden = true; $('tela-sucesso').hidden = false;
           sessionStorage.removeItem(CHAVE_INTERESSE);
           window.scrollTo(0, 0);

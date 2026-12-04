@@ -3,13 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <!-- SEO:INICIO · gerado automaticamente a partir da planilha (scripts/seo/gerar.mjs,
+       GitHub Actions a cada 30 min). Não edite à mão: o que estiver aqui é substituído. -->
   <title>Lídder Imobiliária · Agende sua visita</title>
   <meta name="description" content="Imóvel à venda pela Lídder Imobiliária. Veja fotos, detalhes e agende sua visita.">
-  <!-- Página gerada pela planilha (ADM): cada imóvel isca em /?id=<código>.
-       Fora dos buscadores enquanto houver imóveis de demonstração. -->
   <meta name="robots" content="noindex, nofollow">
+  <!-- SEO:FIM -->
   <meta name="theme-color" content="#404040">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <script src="/config.js"></script>
+  <script src="/assets/rastreio.js"></script>
   <style>
     /* Identidade visual Lidder: grafite #404040, laranja #EF6236, faixa #565658, branco. */
     :root {
@@ -336,6 +339,7 @@
 
   <div class="pagina">
     <main>
+      <!-- SEO:CORPO --><!-- /SEO:CORPO -->
       <!-- Enquanto os dados do imóvel não chegam (1ª visita, sem cópia no aparelho) -->
       <div class="estado-carga" id="carregando">
         <div class="esq foto-esq"></div>
@@ -598,7 +602,6 @@
     <p>CNPJ 26.161.864/0001-89 · CRECI CJ 27357</p>
   </footer>
 
-  <script src="/config.js"></script>
   <script src="/assets/fotos.js"></script>
   <script src="/assets/mix.js"></script>
   <script src="/assets/agenda.js"></script>
@@ -617,6 +620,7 @@
 
     const $ = (id) => document.getElementById(id);
     const MIX = window.LIDDER_MIX;
+    const evento = (n, d) => { try { window.LIDDER_EVENTO && window.LIDDER_EVENTO(n, d); } catch (e) {} };
     const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const noBairro = () => MIX.bairro() ? ' no ' + MIX.bairro() : '';
     const form = $('form'), fone = $('fone'), motivo = $('motivo'), botao = $('avancar'), erroEnvio = $('send-error');
@@ -648,6 +652,7 @@
       }
     }
     function abrirForm() {
+      if (MIX.imovel) evento('abrir_formulario', { unico: 1, codigo: MIX.imovel.codigo, formulario: 'agendar' });
       if (desktop.matches) { folha.scrollIntoView({ behavior: 'smooth', block: 'start' }); focarPasso(); return; }
       ultimoFoco = document.activeElement;
       folha.classList.add('aberta'); fundo.classList.add('aberto'); document.body.classList.add('travado');
@@ -949,6 +954,7 @@
       document.title = titulo + (MIX.bairro() ? ' · ' + MIX.bairro() : '') + ' · Lídder Imobiliária';
       document.querySelector('meta[name=description]').content = [titulo, MIX.specs(im), MIX.precoTexto(im), im.ocupacao].filter(Boolean).join('. ') + '.';
       $('demo').hidden = !/^EXE-/.test(im.codigo); // imóveis de exemplo
+      evento('ver_imovel', { unico: im.codigo, codigo: im.codigo, titulo, preco: im.preco });
       montarGaleria(MIX.fotos(im.codigo), titulo);
       $('mini-foto').onerror = new Function(MIX.fotoErro);
       $('mini-foto').src = MIX.foto(im.codigo);
@@ -1072,7 +1078,8 @@
       document.querySelectorAll('.op .interesse').forEach(b => b.addEventListener('click', () => {
         const cod = b.closest('.op').dataset.codigo;
         const i = interesse.indexOf(cod);
-        if (i >= 0) interesse.splice(i, 1); else interesse.push(cod);
+        if (i >= 0) interesse.splice(i, 1);
+        else { interesse.push(cod); const op = MIX.porCodigo(cod); evento('marcar_opcao', { codigo: cod, titulo: op && op.titulo, preco: op && op.preco }); }
         sessionStorage.setItem(CHAVE_INTERESSE, JSON.stringify(interesse));
         atualizarInteresse();
       }));
@@ -1117,7 +1124,9 @@
     document.querySelectorAll('[data-revisar]').forEach(b => b.addEventListener('click', () => {
       if (!interesse.length) return;
       sessionStorage.setItem(CHAVE_INTERESSE, JSON.stringify(interesse));
-      location.href = '/agendar/?imoveis=' + encodeURIComponent(interesse.join(',')) + (location.search ? '&' + location.search.slice(1) : '');
+      // Nas páginas /imovel/<código>/ o código não está na URL: vai junto para o /agendar/.
+      const extra = (MIX.anuncio && !params.get('id') ? '&id=' + encodeURIComponent(MIX.anuncio) : '') + (location.search ? '&' + location.search.slice(1) : '');
+      location.href = '/agendar/?imoveis=' + encodeURIComponent(interesse.join(',')) + extra;
     }));
     function aplicarTudo() {
       renderImovel();
@@ -1192,6 +1201,8 @@
             ? 'O corretor vai chamar você no WhatsApp informado para combinar o dia e o horário da visita.'
             : 'Visita solicitada para ' + agenda.texto() + '. O corretor confirmará o agendamento com você antes, pelo WhatsApp informado.';
           if (r.idCadastro) { $('protocolo-id').textContent = r.idCadastro; $('protocolo').hidden = false; }
+          const ev = { codigo: MIX.anuncio, preco: MIX.imovel && MIX.imovel.preco, protocolo: r.idCadastro, formulario: 'agendar', aCombinar: !!dados.visitaCombinar };
+          evento('lead', ev); evento('agendamento', ev);
           $('card').classList.add('done');
           document.querySelectorAll('[data-abrir-form]').forEach(b => { if (b.closest('.barra, .topo')) b.textContent = 'Pedido enviado ✓'; });
           chaveEnvio = novaChave();
