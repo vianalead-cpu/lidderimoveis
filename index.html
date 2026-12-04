@@ -90,7 +90,6 @@
     .seta { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255,255,255,.9); color: #262626; font-size: 1.5rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.18); display: grid; place-items: center; }
     .seta.ant { left: 12px; } .seta.prox { right: 12px; }
     .seta[disabled] { opacity: 0; pointer-events: none; }
-    @media (hover: none) { .seta { display: none; } }
     .pontos { position: absolute; left: 0; right: 0; bottom: 34px; display: flex; justify-content: center; gap: 6px; pointer-events: none; }
     .pontos i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.55); box-shadow: 0 0 3px rgba(0,0,0,.35); transition: background .2s, transform .2s; }
     .pontos i.on { background: #fff; transform: scale(1.25); }
@@ -159,6 +158,16 @@
     .op { border: 1.5px solid var(--line); border-radius: 16px; overflow: hidden; background: #fff; display: flex; flex-direction: column; transition: border-color .15s, box-shadow .15s; }
     .op.marcado { border-color: var(--orange); box-shadow: 0 6px 18px rgba(239, 98, 54, .15); }
     .op img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #ddd; }
+    /* Carrossel das outras opções (até 3 fotos por imóvel) */
+    .op-fotos { position: relative; background: #ddd; }
+    .op-trilho { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .op-trilho::-webkit-scrollbar { display: none; }
+    .op-trilho img { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+    .op-fotos .seta { width: 32px; height: 32px; font-size: 1.2rem; }
+    .op-fotos .seta.ant { left: 8px; } .op-fotos .seta.prox { right: 8px; }
+    .op-fotos .pontos { bottom: 9px; }
+    .op-fotos .contador { right: 8px; bottom: 7px; }
+    @media (prefers-reduced-motion: reduce) { .op-trilho { scroll-behavior: auto; } }
     .op-corpo { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
     .op-tags { display: flex; flex-wrap: wrap; gap: 5px; }
     .op-tag { font-size: .7rem; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: var(--bg); color: #505050; }
@@ -1079,6 +1088,39 @@
     $('im-trilho').addEventListener('scroll', () => { cancelAnimationFrame(rolagemFoto); rolagemFoto = requestAnimationFrame(atualizarGaleria); }, { passive: true });
     window.addEventListener('resize', atualizarGaleria);
 
+    // Fotos de um cartão das outras opções: carrossel quando há 2 ou 3.
+    function htmlFotosOp(i) {
+      const fotos = MIX.fotos(i.codigo), n = fotos.length;
+      const imgs = fotos.map((src, k) => '<img src="' + esc(src) + '"' + (n === 1 ? ' onerror="' + MIX.fotoErro + '"' : '') +
+        ' alt="' + esc('Foto ' + (n > 1 ? (k + 1) + ' de ' + n + ': ' : '') + i.titulo) + '" loading="lazy" width="1200" height="800">').join('');
+      if (n < 2) return imgs;
+      return '<div class="op-fotos"><div class="op-trilho" tabindex="0" role="region" aria-roledescription="carrossel" aria-label="' + esc('Fotos: ' + i.titulo) + '">' + imgs + '</div>' +
+        '<button type="button" class="seta ant" aria-label="Foto anterior">‹</button><button type="button" class="seta prox" aria-label="Próxima foto">›</button>' +
+        '<div class="pontos" aria-hidden="true"></div><span class="contador"></span></div>';
+    }
+    function ligarCarrosselOp(box) {
+      const trilho = box.querySelector('.op-trilho'), ant = box.querySelector('.ant'), prox = box.querySelector('.prox');
+      const atualizar = () => {
+        const n = trilho.children.length, i = n ? Math.round(trilho.scrollLeft / Math.max(1, trilho.clientWidth)) : 0;
+        box.querySelector('.pontos').innerHTML = n > 1 ? Array.from({ length: n }, (_, k) => '<i' + (k === i ? ' class="on"' : '') + '></i>').join('') : '';
+        const c = box.querySelector('.contador'); c.hidden = n < 2; c.textContent = (i + 1) + '/' + n;
+        ant.hidden = prox.hidden = n < 2; ant.disabled = i <= 0; prox.disabled = i >= n - 1;
+      };
+      const ir = (d) => trilho.scrollBy({ left: d * trilho.clientWidth });
+      trilho.querySelectorAll('img').forEach(img => { img.onerror = () => { if (trilho.children.length > 1) { img.remove(); atualizar(); } else img.style.visibility = 'hidden'; }; });
+      ant.addEventListener('click', () => ir(-1));
+      prox.addEventListener('click', () => ir(1));
+      trilho.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); ir(-1); }
+        if (e.key === 'ArrowRight') { e.preventDefault(); ir(1); }
+      });
+      let raf;
+      trilho.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(atualizar); }, { passive: true });
+      box.atualizar = atualizar;
+      atualizar();
+    }
+    window.addEventListener('resize', () => document.querySelectorAll('.op-fotos').forEach(b => b.atualizar && b.atualizar()));
+
     function montarOpcoes() {
       if (!outros.length) {
         $('lista-opcoes').innerHTML = '<p class="opcoes-hint">' + (MIX.atualizado ? 'Nenhuma outra opção disponível agora.' : 'Carregando as opções…') + '</p>';
@@ -1088,7 +1130,7 @@
       $('lista-opcoes').innerHTML = outros.map(i => {
         const tags = [i.situacao, i.ocupacao].filter(Boolean).map((t, k) => '<span class="op-tag' + (k === 0 && t === 'Novo' ? ' novo' : '') + '">' + esc(t) + '</span>').join('');
         return '<article class="op" data-codigo="' + esc(i.codigo) + '">' +
-          '<img src="' + MIX.foto(i.codigo) + '" onerror="' + MIX.fotoErro + '" alt="Foto: ' + esc(i.titulo) + '" loading="lazy" width="1200" height="800">' +
+          htmlFotosOp(i) +
           '<div class="op-corpo">' +
             (tags ? '<div class="op-tags">' + tags + '</div>' : '') +
             '<h3>' + esc(i.titulo) + '</h3>' +
@@ -1100,6 +1142,7 @@
           '</div>' +
         '</article>';
       }).join('');
+      document.querySelectorAll('.op-fotos').forEach(ligarCarrosselOp);
       document.querySelectorAll('.op .interesse').forEach(b => b.addEventListener('click', () => {
         const cod = b.closest('.op').dataset.codigo;
         const i = interesse.indexOf(cod);
