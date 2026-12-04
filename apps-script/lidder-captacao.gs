@@ -400,6 +400,8 @@ function abaCadastros_(criarSeFaltar) {
 }
 
 function prepararCabecalho_(aba) {
+  // A aba pode ter menos colunas que o cabeçalho novo: cria as que faltam.
+  if (aba.getMaxColumns() < CAB_CADASTROS.length) aba.insertColumnsAfter(aba.getMaxColumns(), CAB_CADASTROS.length - aba.getMaxColumns());
   aba.getRange(1, 1, 1, CAB_CADASTROS.length)
     .setValues([CAB_CADASTROS])
     .setFontWeight('bold').setBackground('#1d4ed8').setFontColor('#ffffff');
