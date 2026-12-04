@@ -53,8 +53,11 @@
     var l = MIX.imovel && MIX.imovel.pagina && MIX.imovel.pagina.local;
     return l ? l.split(/\s*[·,]\s*/)[0] : '';
   };
-  // Foto por convenção: /assets/imoveis/<código>.jpg, senão .svg.
-  MIX.foto = function (cod) { return '/assets/imoveis/' + encodeURIComponent(cod) + '.jpg'; };
+  // Foto: URL de /assets/fotos.js (window.FOTOS) se houver; senão /assets/imoveis/<código>.jpg, depois .svg.
+  MIX.foto = function (cod) {
+    var f = window.FOTOS && window.FOTOS[cod];
+    return f || '/assets/imoveis/' + encodeURIComponent(cod) + '.jpg';
+  };
   MIX.fotoErro = "if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace(/\\.jpg$/,'.svg')}else if(this.closest('.op')){this.style.display='none'}else{this.style.visibility='hidden'}";
 
   MIX.definirAgenda = function (dias) {

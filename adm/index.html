@@ -313,6 +313,7 @@
   </template>
 
   <script src="/config.js"></script>
+  <script src="/assets/fotos.js"></script>
   <script>
     // URL do App da Web vem de /config.js (a mesma do formulário do site).
     const ENDPOINT = window.LIDDER_ENDPOINT || '';
@@ -428,15 +429,17 @@
       return card;
     }
 
-    // Tenta /assets/imoveis/<código>.jpg e depois .svg; sem arquivo, o card fica sem foto.
+    // Usa a URL de /assets/fotos.js se houver; senão tenta /assets/imoveis/<código>.jpg e .svg.
     function mostrarFoto(card, id, titulo) {
       if (!/^[A-Z]{3}-\d{2,6}$/.test(id || '')) return;
       const img = card.querySelector('.foto');
-      const tentativas = ['.jpg', '.svg'];
+      const base = '/assets/imoveis/' + id;
+      const tentativas = [base + '.jpg', base + '.svg'];
+      if (window.FOTOS && window.FOTOS[id]) tentativas.unshift(window.FOTOS[id]);
       img.alt = 'Foto do imóvel ' + (titulo || id);
       img.onload = () => { img.hidden = false; card.classList.add('com-foto'); };
-      img.onerror = () => { if (tentativas.length) img.src = '/assets/imoveis/' + id + tentativas.shift(); };
-      img.src = '/assets/imoveis/' + id + tentativas.shift();
+      img.onerror = () => { if (tentativas.length) img.src = tentativas.shift(); };
+      img.src = tentativas.shift();
     }
 
     function definirPapel(card, papel) {
