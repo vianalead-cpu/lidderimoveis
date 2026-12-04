@@ -12,6 +12,9 @@
 //   4. Envia o e-mail imediato para a gestão comercial.
 //   5. Registra a data/hora do e-mail e o ID da mensagem no Gmail
 //      (prova da DATA OFICIAL DE CAPTAÇÃO) → status PENDENTE_IA.
+//   6. Se o cliente informou e-mail, manda para ele o e-mail "SOLICITAÇÃO DE
+//      AGENDAMENTO ENVIADA - AGUARDE CONFIRMAÇÃO !" com o resumo do pedido
+//      (coluna emailClienteEnviadoEm guarda quando foi, ou o erro).
 //   Se o e-mail falhar: status ERRO_EMAIL e nova tentativa automática a cada
 //   5 min (função processarPendencias, gatilho criado por configurar()).
 //
@@ -73,13 +76,14 @@
 //
 //   Funções para rodar no editor:
 //     testarAgora          → roda o teste diário agora e mostra no registro
+//     testarEmailCliente   → manda para a gestão a prévia do e-mail ao cliente
 //     preverEntradaIA      → mostra no registro EXATAMENTE o que seria enviado à IA
 //     testarIA             → gera agora o dossiê dos cadastros em PENDENTE_IA
 //     refazerUltimoDossie  → refaz o dossiê do último cadastro (ex.: após mudar o mix)
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-04.6';
+var VERSAO_CODIGO = '2026-12-04.7';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -115,7 +119,8 @@ var CAB_CADASTROS = [
   'dossiePdfUrl',
   'email', 'quartos', 'prioridades',
   'imoveisInteresse', 'visitarPrimeiro',
-  'faixaInvestimento', 'prazoCompra', 'visitaSolicitada', 'idAgendamento'
+  'faixaInvestimento', 'prazoCompra', 'visitaSolicitada', 'idAgendamento',
+  'emailClienteEnviadoEm'
 ];
 
 var OBJETIVOS = { moradia: 'Moradia', investimento: 'Investimento' };
@@ -185,7 +190,10 @@ function doPost(e) {
     return json_({ ok: false, erro: 'erro_interno' });
   }
   if (!reg.ok) return json_(reg); // inclui horario_indisponivel (+ agenda atualizada)
-  if (!reg.duplicado) enviarEmailCadastro_(reg.idCadastro);
+  if (!reg.duplicado) {
+    enviarEmailCadastro_(reg.idCadastro);
+    enviarEmailCliente_(reg.idCadastro);
+  }
   return json_({ ok: true, idCadastro: reg.idCadastro });
 }
 
@@ -551,6 +559,111 @@ function linkWhatsApp_(c) {
   var msg = 'Olá ' + String(c.nome || '').split(/\s+/)[0] + '! Aqui é da Lídder Imobiliária. Recebemos o seu cadastro' +
     (doAnuncio ? ' sobre o apartamento do anúncio' : '') + '. Podemos conversar?';
   return 'https://wa.me/' + tel + '?text=' + encodeURIComponent(msg);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// E-MAIL PARA O CLIENTE (confirmação de que o pedido de visita chegou)
+// ═══════════════════════════════════════════════════════════════
+// Enviado uma vez, logo após o cadastro, só se o cliente informou e-mail.
+// Não há nova tentativa automática (para nunca mandar em dobro nem disparar
+// para cadastros antigos): se falhar, o erro fica em emailClienteEnviadoEm.
+
+var ASSUNTO_EMAIL_CLIENTE = 'SOLICITAÇÃO DE AGENDAMENTO ENVIADA - AGUARDE CONFIRMAÇÃO !';
+
+function enviarEmailCliente_(idCadastro) {
+  var aba, linha;
+  try {
+    aba = abaCadastros_();
+    linha = acharLinha_(aba, 'idCadastro', idCadastro);
+    if (!linha) return;
+    var c = lerLinha_(aba, linha);
+    if (!c.email || c.emailClienteEnviadoEm) return;
+    GmailApp.sendEmail(String(c.email), ASSUNTO_EMAIL_CLIENTE, emailClienteTexto_(c), {
+      htmlBody: emailClienteHtml_(c),
+      name: 'Lidder Imóveis'
+    });
+    atualizarCampos_(aba, linha, { emailClienteEnviadoEm: dataHora_(new Date()) });
+  } catch (err) {
+    console.error('Falha no e-mail ao cliente ' + idCadastro + ': ' + (err && err.message || err));
+    try {
+      if (aba && linha) atualizarCampos_(aba, linha, {
+        emailClienteEnviadoEm: 'ERRO ' + dataHora_(new Date()) + ' · ' + String(err && err.message || err).slice(0, 200)
+      });
+    } catch (e2) { /* nada a fazer */ }
+  }
+}
+
+// Para o cliente: só o título do imóvel, nunca o código interno.
+function titulosParaCliente_(codigos) {
+  if (!codigos.length) return [];
+  var titulos = {};
+  try { listarPortfolio_().forEach(function (im) { titulos[String(im.idImovel)] = im.titulo; }); } catch (e) { /* sem títulos */ }
+  return codigos.map(function (cod) { return titulos[cod] || ''; }).filter(String);
+}
+
+function resumoCliente_(c) {
+  var primeiro = c.visitarPrimeiro ? titulosParaCliente_([c.visitarPrimeiro])[0] || '' : '';
+  var outros = titulosParaCliente_(codigosInteresse_(c).filter(function (cod) { return cod !== c.visitarPrimeiro; }));
+  var linhas = [
+    ['Protocolo', c.idCadastro],
+    ['Data e horário pedidos', c.visitaSolicitada || 'A combinar pelo WhatsApp'],
+    ['Imóvel da 1ª visita', primeiro],
+    ['Também tem interesse', outros.join(' · ')],
+    ['Nome', c.nome],
+    ['WhatsApp / telefone', c.telefone],
+    ['E-mail', c.email],
+    ['Objetivo', c.objetivo],
+    ['Quartos', c.quartos],
+    ['Enviado em', c.recebidoEm instanceof Date ? dataHora_(c.recebidoEm) : c.recebidoEm]
+  ];
+  return linhas.filter(function (l) { return l[1]; });
+}
+
+function emailClienteTexto_(c) {
+  var nome = String(c.nome || '').split(/\s+/)[0];
+  return [
+    'Olá, ' + nome + '!',
+    '',
+    'Recebemos a sua solicitação de agendamento de visita. Confira o resumo:',
+    ''
+  ].concat(resumoCliente_(c).map(function (l) { return l[0] + ': ' + l[1]; })).concat([
+    '',
+    '>>> IMPORTANTE: AGUARDE A CONFIRMAÇÃO DO AGENDAMENTO <<<',
+    'A sua visita ainda NÃO está confirmada. O corretor responsável pelo agendamento',
+    'vai entrar em contato pelo WhatsApp (' + c.telefone + ') para confirmar o dia e o horário.',
+    '',
+    'Lidder Imóveis',
+    CONFIG.SITE
+  ]).join('\n');
+}
+
+function emailClienteHtml_(c) {
+  var e = escaparHtml_;
+  var nome = String(c.nome || '').split(/\s+/)[0];
+  var tabela = resumoCliente_(c).map(function (l) {
+    return '<tr><td style="padding:7px 12px 7px 0;color:#64748b;vertical-align:top;width:160px;">' + e(l[0]) +
+      '</td><td style="padding:7px 0;font-weight:bold;">' + e(l[1]) + '</td></tr>';
+  }).join('');
+  return '' +
+    '<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#1f2933;">' +
+      '<div style="background:#1d4ed8;color:#fff;padding:18px 22px;border-radius:8px 8px 0 0;">' +
+        '<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.85;">Lidder Imóveis</div>' +
+        '<div style="font-size:18px;font-weight:bold;margin-top:4px;">Solicitação de agendamento enviada</div>' +
+      '</div>' +
+      '<div style="border:1px solid #e2e8f0;border-top:none;padding:22px;border-radius:0 0 8px 8px;">' +
+        '<p style="font-size:15px;margin:0 0 16px;">Olá, ' + e(nome) + '! Recebemos a sua solicitação de agendamento de visita.</p>' +
+        '<div style="background:#fff7e6;border:2px solid #f59e0b;border-radius:8px;padding:16px 18px;margin-bottom:20px;">' +
+          '<div style="font-size:16px;font-weight:bold;color:#b45309;text-transform:uppercase;">Aguarde a confirmação do agendamento</div>' +
+          '<div style="font-size:15px;margin-top:8px;line-height:1.45;">A sua visita <b>ainda não está confirmada</b>. ' +
+            'O corretor responsável pelo agendamento vai falar com você <b>pelo WhatsApp</b> ' +
+            '(' + e(c.telefone) + ') para confirmar o dia e o horário.</div>' +
+        '</div>' +
+        '<div style="font-size:12px;color:#64748b;letter-spacing:.05em;text-transform:uppercase;margin-bottom:6px;">Resumo da sua solicitação</div>' +
+        '<table style="width:100%;border-collapse:collapse;font-size:14px;">' + tabela + '</table>' +
+        '<p style="font-size:12px;color:#94a3b8;margin:20px 0 0;">Você recebeu este e-mail porque pediu uma visita em ' +
+          '<a href="' + CONFIG.SITE + '" style="color:#94a3b8;">lidderimoveis.com</a>.</p>' +
+      '</div>' +
+    '</div>';
 }
 
 function escaparHtml_(s) {
@@ -1976,6 +2089,19 @@ function testarCadastro() {
     chaveEnvio: Utilities.getUuid()
   }) } });
   Logger.log(resp.getContent());
+}
+
+// Manda para a GESTÃO (não para o cliente) uma prévia do e-mail que o
+// cliente do último cadastro recebe.
+function testarEmailCliente() {
+  var aba = abaCadastros_();
+  var ultima = aba.getLastRow();
+  if (ultima < 2) { Logger.log('Nenhum cadastro na planilha.'); return; }
+  var c = lerLinha_(aba, ultima);
+  GmailApp.sendEmail(emailGestao_(), '[PRÉVIA] ' + ASSUNTO_EMAIL_CLIENTE, emailClienteTexto_(c), {
+    htmlBody: emailClienteHtml_(c), name: 'Lidder Imóveis'
+  });
+  Logger.log('Prévia do e-mail ao cliente (cadastro ' + c.idCadastro + ') enviada para ' + emailGestao_());
 }
 
 // Mostra no registro EXATAMENTE o que seria enviado à IA (não chama a OpenAI).
