@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Revise suas opções e agende a visita · Lídder Imobiliária</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#404040">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <style>
+    /* Identidade visual Lidder: grafite #404040, laranja #EF6236, faixa #565658, branco. */
+    :root {
+      --charcoal: #404040; --band: #565658; --ink: #262626; --muted: #666666; --line: #e6e6e6; --bg: #f3f3f3;
+      --orange: #EF6236; --orange-ink: #C2431B; --orange-soft: #fff1ec; --ok: #1f9d63; --ok-soft: #e7f6ee; --danger: #c0392b;
+      --safe-b: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    html, body { margin: 0; }
+    body { font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+    button, input, textarea { font: inherit; color: inherit; }
+
+    .demo { background: var(--band); color: #fff; font-size: .72rem; text-align: center; padding: 5px 12px; }
+    .topo { position: sticky; top: 0; z-index: 20; background: var(--charcoal); border-bottom: 3px solid var(--orange); }
+    .topo-in { max-width: 1120px; margin: 0 auto; padding: 6px 16px; display: flex; align-items: center; gap: 12px; }
+    .brand { display: block; width: 104px; aspect-ratio: 1600 / 655; overflow: hidden; flex-shrink: 0; }
+    .brand img { display: block; width: 125%; height: auto; margin: -5.3125% 0 0 -12.5%; }
+    .topo .sp { flex: 1; }
+    .voltar { color: #e4e4e4; font-size: .86rem; text-decoration: none; padding: 7px 10px; border-radius: 8px; }
+    .voltar:hover { background: rgba(255,255,255,.08); }
+
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 18px 14px 130px; }
+    @media (min-width: 980px) { .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; align-items: start; padding: 28px 24px 60px; } }
+    h1 { margin: 0 0 4px; font-size: clamp(1.4rem, 4vw, 1.9rem); letter-spacing: -.01em; }
+    .sub { margin: 0 0 16px; color: var(--muted); line-height: 1.5; }
+    .etapas { display: flex; gap: 6px; margin: 0 0 18px; flex-wrap: wrap; }
+    .etapas span { font-size: .76rem; font-weight: 700; padding: 5px 10px; border-radius: 99px; background: #fff; border: 1px solid var(--line); color: var(--muted); }
+    .etapas span b { color: var(--orange-ink); }
+
+    .bloco { background: #fff; border-radius: 18px; padding: 18px 16px; margin-bottom: 14px; }
+    @media (min-width: 980px) { .bloco { padding: 22px 24px; } }
+    .bloco > h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font-size: 1.1rem; }
+    .bloco > h2 .n { width: 26px; height: 26px; border-radius: 50%; background: var(--charcoal); color: #fff; display: grid; place-items: center; font-size: .82rem; flex-shrink: 0; }
+    .bloco > .hint { margin: 0 0 14px; color: var(--muted); font-size: .9rem; line-height: 1.45; }
+
+    /* Opções escolhidas */
+    .escolhas { display: grid; gap: 10px; }
+    .esc { position: relative; display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 10px; border: 1.5px solid var(--line); border-radius: 14px; cursor: pointer; transition: border-color .15s, background .15s; }
+    .esc input { position: absolute; opacity: 0; pointer-events: none; }
+    .esc img { width: 96px; height: 72px; object-fit: cover; border-radius: 10px; background: #ddd; }
+    .esc .t { font-weight: 700; font-size: .92rem; line-height: 1.3; }
+    .esc .p { font-weight: 800; margin-top: 2px; }
+    .esc .s { color: var(--muted); font-size: .8rem; margin-top: 2px; }
+    .esc .linha { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+    .selo-1 { display: none; font-size: .72rem; font-weight: 800; color: #fff; background: var(--orange); padding: 3px 9px; border-radius: 99px; }
+    .radio-fake { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; font-weight: 600; color: var(--muted); }
+    .radio-fake i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #c4c4c4; display: inline-block; }
+    .esc.primeiro { border-color: var(--orange); background: var(--orange-soft); }
+    .esc.primeiro .selo-1 { display: inline-block; }
+    .esc.primeiro .radio-fake { display: none; }
+    .esc input:focus-visible ~ .corpo .radio-fake i { outline: 3px solid rgba(239,98,54,.45); outline-offset: 2px; }
+    .remover { background: none; border: 0; padding: 0; margin-left: auto; color: #8a8a8a; font-size: .8rem; text-decoration: underline; cursor: pointer; }
+    .remover:hover { color: var(--danger); }
+    .add { display: flex; align-items: center; gap: 12px; padding: 10px; border: 1.5px dashed #cfcfcf; border-radius: 14px; margin-top: 10px; }
+    .add img { width: 64px; height: 48px; object-fit: cover; border-radius: 8px; }
+    .add div { flex: 1; font-size: .86rem; line-height: 1.35; }
+    .add div b { display: block; }
+    .btn-mini { border: 1.5px solid var(--orange); background: #fff; color: var(--orange-ink); font-weight: 700; border-radius: 10px; padding: 8px 12px; cursor: pointer; white-space: nowrap; }
+    .btn-mini:hover { background: var(--orange-soft); }
+    .mais-link { display: inline-block; margin-top: 12px; color: var(--orange-ink); font-weight: 700; font-size: .88rem; }
+    .vazio { text-align: center; padding: 22px 10px; color: var(--muted); }
+
+    /* Perguntas */
+    .q { margin: 0 0 18px; }
+    .q:last-child { margin-bottom: 0; }
+    .q > .label { display: block; font-weight: 700; font-size: .93rem; margin: 0 0 8px; }
+    .q > .label small { font-weight: 400; color: var(--muted); }
+    .seg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .seg4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .opt input { position: absolute; opacity: 0; pointer-events: none; }
+    .opt label { display: block; text-align: center; padding: 12px 6px; border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer; font-weight: 600; background: #fff; }
+    .opt label small { display: block; font-weight: 400; color: var(--muted); font-size: .74rem; }
+    .opt input:checked + label { border-color: var(--orange); background: var(--orange-soft); color: var(--orange-ink); }
+    .opt input:focus-visible + label { outline: 3px solid rgba(239,98,54,.45); outline-offset: 2px; }
+    .prios { display: flex; flex-wrap: wrap; gap: 8px; }
+    .prio { display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px 8px 8px; border: 1.5px solid var(--line); border-radius: 99px; background: #fff; cursor: pointer; font-size: .84rem; }
+    .prio .ord { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #cfcfcf; display: grid; place-items: center; font-size: .7rem; font-weight: 700; color: transparent; }
+    .prio[aria-pressed="true"] { border-color: var(--orange); background: var(--orange-soft); }
+    .prio[aria-pressed="true"] .ord { background: var(--orange); border-color: var(--orange); color: #fff; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+    .chip { font-size: .82rem; padding: 6px 11px; border-radius: 99px; cursor: pointer; border: 1px solid var(--line); background: #fff; color: #3a3a3a; }
+    .chip[aria-pressed="true"] { background: var(--orange-soft); border-color: var(--orange); color: var(--orange-ink); }
+    .input { width: 100%; padding: 12px 13px; font-size: 1rem; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; }
+    .input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 4px rgba(239, 98, 54, .12); }
+    textarea.input { min-height: 100px; resize: vertical; line-height: 1.5; }
+    .medidor { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: .78rem; color: var(--muted); }
+    .medidor .trilho { flex: 1; height: 5px; border-radius: 99px; background: #eee; overflow: hidden; }
+    .medidor .trilho i { display: block; height: 100%; width: 0; background: #bdbdbd; transition: width .2s, background .2s; }
+    .medidor.boa .trilho i { background: #f5a623; } .medidor.otima .trilho i { background: var(--ok); }
+    .medidor.otima span { color: #17603d; font-weight: 600; }
+    .grid2 { display: grid; gap: 12px; }
+    @media (min-width: 640px) { .grid2 { grid-template-columns: 1fr 1fr; } }
+    .campo > label { display: block; font-weight: 600; font-size: .88rem; margin-bottom: 6px; }
+    .consent { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: .84rem; color: #505050; line-height: 1.45; padding: 11px 13px; border-radius: 12px; background: #f7f7f7; border: 1.5px solid transparent; }
+    .consent input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--orange); flex-shrink: 0; }
+    .error { display: none; color: var(--danger); font-size: .8rem; margin-top: 6px; }
+    .invalid .error { display: block; }
+    .invalid .input, .invalid .opt label, .invalid .prio, .invalid .consent { border-color: var(--danger); }
+    .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+    .aviso-wa { display: flex; gap: 9px; align-items: flex-start; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #eef7f1; color: #17603d; font-size: .84rem; line-height: 1.45; }
+    .aviso-wa svg { flex-shrink: 0; margin-top: 1px; }
+
+    /* Resumo (checkout) */
+    .resumo { background: #fff; border-radius: 18px; padding: 18px; border-top: 4px solid var(--orange); }
+    @media (min-width: 980px) { .resumo { position: sticky; top: 84px; box-shadow: 0 20px 50px rgba(40,40,40,.10); } }
+    .resumo h2 { margin: 0 0 12px; font-size: 1.05rem; }
+    .resumo dl { margin: 0 0 12px; display: grid; gap: 10px; }
+    .resumo dt { font-size: .74rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .resumo dd { margin: 2px 0 0; font-size: .9rem; line-height: 1.4; }
+    .resumo dd b { font-weight: 700; }
+    .resumo ul { margin: 2px 0 0; padding-left: 18px; font-size: .88rem; line-height: 1.45; }
+    .btn { font-weight: 700; font-size: 1rem; border-radius: 14px; padding: 14px 18px; cursor: pointer; border: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn-laranja { width: 100%; background: var(--orange); color: #fff; box-shadow: 0 8px 20px rgba(239, 98, 54, .32); }
+    .btn-laranja:hover { background: var(--orange-ink); }
+    .btn-laranja:disabled { opacity: .75; cursor: wait; }
+    .spinner { width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: gira .8s linear infinite; display: none; }
+    .sending .spinner { display: inline-block; }
+    @keyframes gira { to { transform: rotate(360deg); } }
+    .send-error { display: none; margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #fdecea; color: var(--danger); font-size: .86rem; line-height: 1.45; }
+    .secure { margin-top: 10px; font-size: .75rem; color: #8a8a8a; text-align: center; }
+
+    .barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #fff; border-top: 1px solid var(--line);
+      padding: 10px 14px calc(10px + var(--safe-b)); display: flex; align-items: center; gap: 12px; box-shadow: 0 -8px 24px rgba(0,0,0,.08); }
+    .barra small { display: block; color: var(--muted); font-size: .72rem; }
+    .barra b { font-size: .95rem; }
+    .barra .btn { flex: 1; width: auto; }
+    @media (min-width: 980px) { .barra { display: none; } }
+
+    .sucesso { max-width: 560px; margin: 30px auto; background: #fff; border-radius: 20px; padding: 28px 22px; text-align: center; }
+    .sucesso .check { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 14px; display: grid; place-items: center; background: var(--ok-soft); color: var(--ok); }
+    .sucesso h1 { font-size: 1.45rem; }
+    .sucesso ol { text-align: left; margin: 14px auto; padding-left: 20px; max-width: 420px; line-height: 1.5; }
+    .sucesso .aviso-wa { text-align: left; }
+    .protocol { display: inline-block; margin-top: 6px; padding: 8px 14px; border-radius: 10px; background: var(--bg); font-size: .85rem; color: var(--muted); }
+    .protocol b { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <div class="demo">Página de demonstração · imóveis e fotos ilustrativos</div>
+  <header class="topo">
+    <div class="topo-in">
+      <a class="brand" href="/" aria-label="Lídder Imobiliária — início"><img src="/assets/logo-lidder.webp" alt="Lídder Imobiliária" width="2000" height="848"></a>
+      <span class="sp"></span>
+      <a class="voltar" id="link-voltar" href="/#opcoes">← Voltar às opções</a>
+    </div>
+  </header>
+
+  <form id="form" novalidate>
+    <div class="wrap" id="tela-form">
+      <main>
+        <h1>Revise suas opções</h1>
+        <p class="sub">Escolha qual apartamento quer visitar primeiro e conte um pouco sobre você. Leva cerca de 1 minuto.</p>
+        <div class="etapas" aria-hidden="true"><span><b>1</b> Opções</span><span><b>2</b> Sobre você</span><span><b>3</b> Contato</span></div>
+
+        <section class="bloco" aria-labelledby="t-op">
+          <h2 id="t-op"><span class="n">1</span> Qual você quer visitar primeiro?</h2>
+          <p class="hint">Toque no apartamento da primeira visita. As outras opções continuam no seu pedido.</p>
+          <div class="q" id="q-opcoes">
+            <div class="escolhas" id="escolhas" role="radiogroup" aria-labelledby="t-op"></div>
+            <div class="error">Escolha ao menos uma opção.</div>
+          </div>
+          <div id="add-anuncio"></div>
+          <a class="mais-link" id="link-mais" href="/#opcoes">+ Ver e marcar mais opções</a>
+        </section>
+
+        <section class="bloco" aria-labelledby="t-voce">
+          <h2 id="t-voce"><span class="n">2</span> Sobre você</h2>
+          <p class="hint">Assim o corretor já chega à visita sabendo o que é importante para você.</p>
+
+          <div class="q" id="q-objetivo">
+            <span class="label" id="l-obj">O imóvel é para…</span>
+            <div class="seg2" role="radiogroup" aria-labelledby="l-obj">
+              <div class="opt"><input type="radio" name="objetivo" id="o-mor" value="moradia"><label for="o-mor">Morar<small>eu ou minha família</small></label></div>
+              <div class="opt"><input type="radio" name="objetivo" id="o-inv" value="investimento"><label for="o-inv">Investir<small>aluguel ou valorização</small></label></div>
+            </div>
+            <div class="error">Escolha uma das opções.</div>
+          </div>
+
+          <div class="q" id="q-quartos">
+            <span class="label" id="l-q">Quantos quartos você precisa?</span>
+            <div class="seg4" role="radiogroup" aria-labelledby="l-q">
+              <div class="opt"><input type="radio" name="quartos" id="k1" value="1"><label for="k1">1</label></div>
+              <div class="opt"><input type="radio" name="quartos" id="k2" value="2"><label for="k2">2</label></div>
+              <div class="opt"><input type="radio" name="quartos" id="k3" value="3"><label for="k3">3</label></div>
+              <div class="opt"><input type="radio" name="quartos" id="k4" value="4+"><label for="k4">4+</label></div>
+            </div>
+            <div class="error">Escolha uma das opções.</div>
+          </div>
+
+          <div class="q" id="q-prios">
+            <span class="label" id="l-p">O que é mais importante encontrar? <small>Toque quantas quiser, na ordem de importância.</small></span>
+            <div class="prios" id="prios" role="group" aria-labelledby="l-p"></div>
+            <div class="error">Escolha pelo menos uma prioridade.</div>
+          </div>
+
+          <div class="q" id="q-motivo">
+            <label class="label" for="motivo">O que te motivou a procurar um imóvel agora? <small>Conte um pouco sobre o que está buscando.</small></label>
+            <div class="chips" id="chips"></div>
+            <textarea class="input" id="motivo" maxlength="2000" placeholder="Ex.: Meu filho vai nascer e o apartamento atual ficou pequeno. Queremos mais espaço e lazer perto de casa."></textarea>
+            <div class="medidor" id="medidor" aria-live="polite"><div class="trilho"><i></i></div><span>Conte com suas palavras</span></div>
+            <div class="error">Conte, mesmo que brevemente, o que você procura.</div>
+          </div>
+        </section>
+
+        <section class="bloco" aria-labelledby="t-ct">
+          <h2 id="t-ct"><span class="n">3</span> Seus contatos</h2>
+          <p class="hint">Usamos só para confirmar a visita e enviar os detalhes das opções.</p>
+          <div class="grid2">
+            <div class="q campo"><label for="nome">Nome</label><input class="input" id="nome" autocomplete="name" placeholder="Seu nome"><div class="error">Informe seu nome.</div></div>
+            <div class="q campo"><label for="fone">WhatsApp <small>(com DDD)</small></label><input class="input" id="fone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="15" placeholder="(62) 90000-0000"><div class="error">Informe um número com DDD.</div></div>
+          </div>
+          <div class="q campo"><label for="email">E-mail</label><input class="input" id="email" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="voce@email.com"><div class="error">Informe um e-mail válido.</div></div>
+          <div class="q">
+            <label class="consent"><input type="checkbox" id="consentimento"><span id="texto-consentimento">Autorizo a Lídder Imobiliária a usar estes dados para entrar em contato comigo e apresentar imóveis compatíveis com o que procuro.</span></label>
+            <div class="error">É preciso autorizar o contato para enviar.</div>
+          </div>
+          <div class="hp" aria-hidden="true"><label for="website">Não preencha</label><input type="text" id="website" tabindex="-1" autocomplete="off"></div>
+        </section>
+      </main>
+
+      <aside class="resumo" aria-labelledby="t-resumo">
+        <h2 id="t-resumo">Resumo do pedido</h2>
+        <dl>
+          <div><dt>Primeira visita</dt><dd id="r-primeiro">—</dd></div>
+          <div id="r-outros-box"><dt>Também tenho interesse</dt><dd><ul id="r-outros"></ul></dd></div>
+        </dl>
+        <p class="aviso-wa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"/></svg><span data-aviso></span></p>
+        <button type="submit" class="btn btn-laranja" id="enviar"><span class="spinner" aria-hidden="true"></span><span class="txt">Solicitar agendamento</span></button>
+        <p class="send-error" id="send-error" role="alert"></p>
+        <p class="secure">Sem compromisso. Seus dados não são compartilhados.</p>
+      </aside>
+    </div>
+
+    <div class="barra" id="barra">
+      <div><small>Primeira visita</small><b id="b-primeiro">—</b></div>
+      <button type="submit" class="btn btn-laranja"><span class="spinner" aria-hidden="true"></span><span class="txt">Solicitar agendamento</span></button>
+    </div>
+  </form>
+
+  <section class="sucesso" id="tela-sucesso" role="status" aria-live="polite" hidden>
+    <div class="check"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
+    <h1 id="s-titulo">Pedido enviado!</h1>
+    <p class="sub">Suas opções, na ordem de visita:</p>
+    <ol id="s-lista"></ol>
+    <p class="aviso-wa" id="s-aviso"></p>
+    <div class="protocol" id="s-protocolo" hidden>Protocolo <b id="s-protocolo-id"></b></div>
+  </section>
+
+  <script src="/config.js"></script>
+  <script src="/assets/mix.js"></script>
+  <script>
+    const ENDPOINT = window.LIDDER_ENDPOINT || '';
+    const MIX = window.LIDDER_MIX;
+    const CHAVE_INTERESSE = 'lidder_interesse';
+    const PRIORIDADES = ['Localização e proximidade de serviços', 'Segurança e tranquilidade', 'Conforto para minha família',
+      'Planta e distribuição dos ambientes', 'Quantidade de quartos e suítes', 'Varanda e área de lazer',
+      'Acabamento e qualidade construtiva', 'Vagas de garagem', 'Preço e condições de pagamento',
+      'Potencial de valorização do imóvel', 'Facilidade para alugar'];
+    const SUGESTOES = {
+      moradia: ['Sair do aluguel', 'Mais espaço para a família', 'Morar perto do parque', 'Imóvel novo, sem reforma', 'Primeiro imóvel'],
+      investimento: ['Renda com aluguel', 'Valorização da região', 'Imóvel fácil de alugar', 'Diversificar investimentos', 'Proteger o patrimônio']
+    };
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const form = $('form');
+
+    // Parâmetros de campanha vindos da landing (exceto a lista de imóveis).
+    const params = new URLSearchParams(location.search);
+    const rastreio = {};
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid'].forEach(k => { rastreio[k] = params.get(k) || ''; });
+    const sufixo = [...params].filter(([k]) => k !== 'imoveis').map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&');
+    if (sufixo) { $('link-voltar').href = '/?' + sufixo + '#opcoes'; $('link-mais').href = '/?' + sufixo + '#opcoes'; }
+
+    // Opções: da URL (?imoveis=...) ou do que ficou salvo na landing.
+    let lidos = (params.get('imoveis') || '').split(',').filter(Boolean);
+    if (!lidos.length) { try { lidos = JSON.parse(sessionStorage.getItem(CHAVE_INTERESSE)) || []; } catch (e) { lidos = []; } }
+    let escolhas = lidos.map(s => s.trim()).filter((c, i, a) => MIX.porCodigo(c) && a.indexOf(c) === i).slice(0, 10);
+    let primeiro = escolhas[0] || '';
+
+    document.querySelectorAll('[data-aviso]').forEach(el => { el.textContent = MIX.aviso; });
+
+    function salvar() { sessionStorage.setItem(CHAVE_INTERESSE, JSON.stringify(escolhas)); }
+
+    function renderEscolhas() {
+      const box = $('escolhas');
+      if (!escolhas.length) {
+        box.innerHTML = '<div class="vazio">Nenhuma opção marcada ainda.<br><a class="mais-link" href="' + esc($('link-mais').href) + '">Ver as opções</a></div>';
+      } else {
+        box.innerHTML = escolhas.map(cod => {
+          const i = MIX.porCodigo(cod);
+          return '<label class="esc' + (cod === primeiro ? ' primeiro' : '') + '" data-codigo="' + esc(cod) + '">' +
+            '<input type="radio" name="primeiro" value="' + esc(cod) + '"' + (cod === primeiro ? ' checked' : '') + '>' +
+            '<img src="/assets/imoveis/' + esc(cod) + '.svg" alt="">' +
+            '<span class="corpo"><span class="t">' + esc(i.titulo) + '</span>' +
+              '<span class="p" style="display:block">' + MIX.preco(i.preco) + '</span>' +
+              '<span class="s" style="display:block">' + i.area + ' m² · ' + esc(i.quartos) + ' · ' + i.vagas + (i.vagas > 1 ? ' vagas' : ' vaga') + '</span>' +
+              '<span class="linha"><span class="selo-1">1ª visita</span><span class="radio-fake"><i></i>Visitar primeiro</span>' +
+              '<button type="button" class="remover" data-remover="' + esc(cod) + '">Remover</button></span>' +
+            '</span></label>';
+        }).join('');
+        box.querySelectorAll('input[name=primeiro]').forEach(r => r.addEventListener('change', () => { primeiro = r.value; renderEscolhas(); }));
+        box.querySelectorAll('[data-remover]').forEach(b => b.addEventListener('click', (e) => {
+          e.preventDefault();
+          const cod = b.dataset.remover;
+          escolhas = escolhas.filter(c => c !== cod);
+          if (primeiro === cod) primeiro = escolhas[0] || '';
+          salvar(); renderEscolhas();
+        }));
+      }
+      // Sugere incluir o imóvel do anúncio, se ainda não estiver na lista.
+      const anuncio = MIX.porCodigo(MIX.anuncio);
+      $('add-anuncio').innerHTML = anuncio && !escolhas.includes(MIX.anuncio)
+        ? '<div class="add"><img src="/assets/imoveis/' + esc(anuncio.codigo) + '.svg" alt=""><div><b>Incluir também o apartamento do anúncio?</b>' +
+            esc(anuncio.titulo) + ' · ' + MIX.preco(anuncio.preco) + '</div><button type="button" class="btn-mini" id="incluir-anuncio">+ Incluir</button></div>'
+        : '';
+      const inc = $('incluir-anuncio');
+      if (inc) inc.addEventListener('click', () => { escolhas.push(MIX.anuncio); if (!primeiro) primeiro = MIX.anuncio; salvar(); renderEscolhas(); });
+      if (escolhas.length) marcar($('q-opcoes'), true);
+      renderResumo();
+    }
+
+    function renderResumo() {
+      const p = MIX.porCodigo(primeiro);
+      $('r-primeiro').innerHTML = p ? '<b>' + esc(p.titulo) + '</b><br>' + MIX.preco(p.preco) : 'Escolha na lista';
+      $('b-primeiro').textContent = p ? p.area + ' m² · ' + MIX.preco(p.preco) : 'Escolha uma opção';
+      const outros = escolhas.filter(c => c !== primeiro).map(MIX.porCodigo);
+      $('r-outros-box').hidden = !outros.length;
+      $('r-outros').innerHTML = outros.map(i => '<li>' + esc(i.titulo) + ' · ' + MIX.preco(i.preco) + '</li>').join('');
+    }
+
+    // Prioridades (ordem de toque)
+    let prioridades = [];
+    $('prios').innerHTML = PRIORIDADES.map(p => '<button type="button" class="prio" aria-pressed="false" data-valor="' + esc(p) + '"><span class="ord" aria-hidden="true"></span>' + esc(p) + '</button>').join('');
+    document.querySelectorAll('.prio').forEach(b => b.addEventListener('click', () => {
+      const v = b.dataset.valor, i = prioridades.indexOf(v);
+      if (i >= 0) prioridades.splice(i, 1); else prioridades.push(v);
+      document.querySelectorAll('.prio').forEach(x => {
+        const pos = prioridades.indexOf(x.dataset.valor);
+        x.setAttribute('aria-pressed', String(pos >= 0));
+        x.querySelector('.ord').textContent = pos >= 0 ? pos + 1 : '';
+      });
+      if (prioridades.length) marcar($('q-prios'), true);
+    }));
+
+    // Motivação: sugestões por finalidade + medidor
+    const motivo = $('motivo');
+    function montarSugestoes() {
+      const lista = SUGESTOES[form.objetivo.value] || [];
+      $('chips').innerHTML = '';
+      lista.forEach(txt => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'chip'; b.textContent = txt;
+        b.setAttribute('aria-pressed', String(motivo.value.includes(txt)));
+        b.addEventListener('click', () => {
+          if (motivo.value.includes(txt)) {
+            motivo.value = motivo.value.replace(new RegExp('(^|[,.] ?)' + txt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[,.]? ?'), '$1').replace(/^[,.] ?/, '').replace(/[,\s]+$/, '').trim();
+          } else {
+            const base = motivo.value.trim();
+            motivo.value = base ? base.replace(/[.,]?$/, ', ') + txt : txt;
+          }
+          b.setAttribute('aria-pressed', String(motivo.value.includes(txt)));
+          medir(); if (motivo.value.trim()) marcar($('q-motivo'), true);
+        });
+        $('chips').appendChild(b);
+      });
+    }
+    function medir() {
+      const n = motivo.value.trim().length, m = $('medidor');
+      m.querySelector('i').style.width = Math.min(100, n / 160 * 100) + '%';
+      m.classList.toggle('boa', n >= 30 && n < 120); m.classList.toggle('otima', n >= 120);
+      m.querySelector('span').textContent = n === 0 ? 'Conte com suas palavras' : n < 30 ? 'Pode contar um pouco mais?'
+        : n < 120 ? 'Boa! Mais um detalhe ajuda ainda mais' : 'Ótimo, isso ajuda muito na seleção';
+    }
+    motivo.addEventListener('input', () => { medir(); if (motivo.value.trim()) marcar($('q-motivo'), true); });
+    form.querySelectorAll('input[name=objetivo]').forEach(r => r.addEventListener('change', () => { marcar($('q-objetivo'), true); montarSugestoes(); }));
+    form.querySelectorAll('input[name=quartos]').forEach(r => r.addEventListener('change', () => marcar($('q-quartos'), true)));
+
+    const fone = $('fone');
+    fone.addEventListener('input', () => {
+      const d = fone.value.replace(/\D/g, '').slice(0, 11);
+      let v = d;
+      if (d.length > 2) v = `(${d.slice(0, 2)}) ${d.slice(2)}`;
+      if (d.length > 7) v = `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`;
+      fone.value = v;
+    });
+
+    function marcar(el, ok) { el.classList.toggle('invalid', !ok); return ok; }
+    const emailValido = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
+    function validar() {
+      const checks = [
+        [$('q-opcoes'), escolhas.length > 0 && !!primeiro],
+        [$('q-objetivo'), !!form.objetivo.value],
+        [$('q-quartos'), !!form.quartos.value],
+        [$('q-prios'), prioridades.length > 0],
+        [$('q-motivo'), motivo.value.trim().length > 0],
+        [$('nome').closest('.q'), $('nome').value.trim().length >= 2],
+        [fone.closest('.q'), fone.value.replace(/\D/g, '').length >= 10],
+        [$('email').closest('.q'), emailValido($('email').value.trim())],
+        [$('consentimento').closest('.q'), $('consentimento').checked]
+      ];
+      checks.forEach(([el, ok]) => marcar(el, ok));
+      const erro = checks.find(([, ok]) => !ok);
+      if (erro) {
+        erro[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const foco = erro[0].querySelector('input:not([type=radio]), textarea, button, input');
+        if (foco) setTimeout(() => foco.focus({ preventScroll: true }), 350);
+        return false;
+      }
+      return true;
+    }
+    function mostrarErro(msg) {
+      const el = $('send-error');
+      el.textContent = msg; el.style.display = msg ? 'block' : 'none';
+      if (msg) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); // no celular o resumo fica no fim da página
+    }
+
+    async function enviarDados(dados) {
+      for (let t = 1; t <= 2; t++) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 20000);
+        try {
+          const resp = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify(dados), signal: ctrl.signal });
+          const json = await resp.json();
+          if (json.ok || json.erro !== 'servidor_ocupado') return json;
+        } catch (err) { if (t === 2) throw err; }
+        finally { clearTimeout(timer); }
+        await new Promise(r => setTimeout(r, 1500));
+      }
+      return { ok: false, erro: 'servidor_ocupado' };
+    }
+
+    const novaChave = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12));
+    let chaveEnvio = novaChave();
+    const botoes = [...document.querySelectorAll('button[type=submit]')];
+    function enviando(sim) {
+      botoes.forEach(b => { b.disabled = sim; b.classList.toggle('sending', sim); b.querySelector('.txt').textContent = sim ? 'Enviando…' : 'Solicitar agendamento'; });
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      mostrarErro('');
+      if (!validar()) return;
+      if (!ENDPOINT) { mostrarErro('O envio ainda não está ativo. Tente novamente mais tarde.'); return; }
+      // Primeira visita sempre no topo da lista enviada.
+      const ordem = [primeiro].concat(escolhas.filter(c => c !== primeiro));
+      const dados = {
+        acao: 'cadastro',
+        nome: $('nome').value.trim(),
+        telefone: fone.value.trim(),
+        email: $('email').value.trim(),
+        objetivo: form.objetivo.value,
+        quartos: form.quartos.value,
+        prioridades: prioridades.slice(),
+        motivo: motivo.value.trim(),
+        imoveisInteresse: ordem,
+        visitarPrimeiro: primeiro,
+        consentimentoLGPD: $('consentimento').checked,
+        textoConsentimento: $('texto-consentimento').textContent.trim(),
+        website: $('website').value,
+        imovelOrigem: MIX.anuncio, // o cliente chegou pelo anúncio deste imóvel
+        pagina: location.href.slice(0, 300),
+        userAgent: navigator.userAgent,
+        chaveEnvio,
+        ...rastreio
+      };
+      enviando(true);
+      try {
+        const r = await enviarDados(dados);
+        if (r.ok) {
+          $('s-titulo').textContent = 'Pedido enviado, ' + dados.nome.split(/\s+/)[0] + '!';
+          $('s-lista').innerHTML = ordem.map((c, i) => { const im = MIX.porCodigo(c); return '<li>' + (i === 0 ? '<b>1ª visita:</b> ' : '') + esc(im.titulo) + ' · ' + MIX.preco(im.preco) + '</li>'; }).join('');
+          $('s-aviso').textContent = 'O corretor vai considerar todas as opções que você marcou e confirmará o agendamento com você antes, pelo WhatsApp ' + dados.telefone + '.';
+          if (r.idCadastro) { $('s-protocolo-id').textContent = r.idCadastro; $('s-protocolo').hidden = false; }
+          form.hidden = true; $('tela-sucesso').hidden = false;
+          sessionStorage.removeItem(CHAVE_INTERESSE);
+          window.scrollTo(0, 0);
+          chaveEnvio = novaChave();
+          return;
+        }
+        if (r.erro === 'telefone_invalido') { marcar(fone.closest('.q'), false); mostrarErro('Confira o WhatsApp com DDD e tente de novo.'); }
+        else if (r.erro === 'email_invalido') { marcar($('email').closest('.q'), false); mostrarErro('Confira o e-mail e tente de novo.'); }
+        else mostrarErro('Não foi possível enviar agora. Tente novamente em instantes.');
+      } catch (err) {
+        mostrarErro('Sem conexão com o servidor. Verifique sua internet e tente de novo — suas respostas continuam aqui.');
+      } finally {
+        enviando(false);
+      }
+    });
+
+    renderEscolhas();
+  </script>
+</body>
+</html>

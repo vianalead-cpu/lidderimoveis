@@ -94,7 +94,8 @@ var CAB_CADASTROS = [
   'tentativasIA', 'dossieEm', 'rankingImoveis', 'dossie',
   'chaveEnvio', 'recebidoTimestamp', 'userAgent',
   'dossiePdfUrl',
-  'email', 'quartos', 'prioridades'
+  'email', 'quartos', 'prioridades',
+  'imoveisInteresse', 'visitarPrimeiro'
 ];
 
 var OBJETIVOS = { moradia: 'Moradia', investimento: 'Investimento' };
@@ -175,6 +176,14 @@ function validar_(d) {
     .map(function (p) { return String(p); })
     .filter(function (p, i, arr) { return PRIORIDADES.indexOf(p) >= 0 && arr.indexOf(p) === i; });
 
+  // Imóveis em que o cliente marcou interesse (códigos do mix) e o da 1ª visita.
+  var interesse = (Array.isArray(d.imoveisInteresse) ? d.imoveisInteresse : [])
+    .map(function (s) { return String(s).trim().toUpperCase(); })
+    .filter(function (s, i, arr) { return /^[A-Z]{3}-\d{2,6}$/.test(s) && arr.indexOf(s) === i; })
+    .slice(0, 10);
+  var primeiro = String(d.visitarPrimeiro || '').trim().toUpperCase();
+  if (interesse.indexOf(primeiro) < 0) primeiro = interesse[0] || '';
+
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { ok: false, erro: 'email_invalido' };
   if (nome.length < 2) return { ok: false, erro: 'nome_invalido' };
   if (digitos.length < 10 || digitos.length > 13) return { ok: false, erro: 'telefone_invalido' };
@@ -204,7 +213,9 @@ function validar_(d) {
       userAgent: texto_(d.userAgent, 300),
       email: email,
       quartos: quartos,
-      prioridades: prioridades.join('; ')
+      prioridades: prioridades.join('; '),
+      imoveisInteresse: interesse.join(', '),
+      visitarPrimeiro: primeiro
     }
   };
 }
@@ -350,7 +361,8 @@ function enviarEmailCadastro_(idCadastro) {
   var tentativas = (parseInt(c.tentativasEmail, 10) || 0) + 1;
 
   try {
-    var assunto = '[' + c.idCadastro + '] Novo cadastro — ' + c.nome + ' · ' + c.objetivo;
+    var assunto = '[' + c.idCadastro + '] Novo cadastro — ' + c.nome + ' · ' + c.objetivo +
+      (c.visitarPrimeiro ? ' · visitar ' + c.visitarPrimeiro : '');
     GmailApp.sendEmail(emailGestao_(), assunto, emailTexto_(c), {
       htmlBody: emailHtml_(c),
       name: CONFIG.REMETENTE_NOME
@@ -388,8 +400,32 @@ function localizarEmailEnviado_(idCadastro) {
   return null;
 }
 
+function codigosInteresse_(c) {
+  return String(c.imoveisInteresse || '').split(',').map(function (s) { return s.trim(); }).filter(String);
+}
+
+// "EXE-03 — Apto 3Q 87 m²" usando o título do PORTFOLIO (se a aba falhar, só o código).
+function descreverImoveis_(codigos) {
+  if (!codigos.length) return [];
+  var titulos = {};
+  try { listarPortfolio_().forEach(function (im) { titulos[String(im.idImovel)] = im.titulo; }); } catch (e) { /* segue só com códigos */ }
+  return codigos.map(function (cod) { return titulos[cod] ? cod + ' — ' + titulos[cod] : cod; });
+}
+
+// Texto do interesse declarado para e-mail/PDF.
+function textoInteresse_(c) {
+  var lista = descreverImoveis_(codigosInteresse_(c));
+  return {
+    primeiro: c.visitarPrimeiro ? descreverImoveis_([c.visitarPrimeiro])[0] : '',
+    outros: lista.filter(function (s) { return s.indexOf(c.visitarPrimeiro + ' ') !== 0 && s !== c.visitarPrimeiro; })
+  };
+}
+
 function emailTexto_(c) {
+  var int = textoInteresse_(c);
   return [
+    'Quer visitar primeiro: ' + (int.primeiro || '-'),
+    'Também tem interesse: ' + (int.outros.join(' | ') || '-'),
     'Cadastro: ' + c.idCadastro,
     'Recebido em: ' + c.recebidoEm,
     'Nome: ' + c.nome,
@@ -412,6 +448,7 @@ function emailHtml_(c) {
       '</td><td style="padding:6px 0;">' + e(valor || '-') + '</td></tr>';
   };
   var origem = [c.utm_source, c.utm_medium].filter(String).join(' / ');
+  var interesse = textoInteresse_(c);
   return '' +
     '<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1f2933;">' +
       '<div style="background:#1d4ed8;color:#fff;padding:16px 20px;border-radius:8px 8px 0 0;">' +
@@ -428,6 +465,8 @@ function emailHtml_(c) {
           'font-weight:bold;text-decoration:none;padding:12px;border-radius:6px;margin-bottom:18px;">' +
           'Falar com ' + e(c.nome) + ' no WhatsApp</a>' +
         '<table style="width:100%;border-collapse:collapse;font-size:14px;">' +
+          linhaTabela('Visitar primeiro', interesse.primeiro) +
+          linhaTabela('Também tem interesse', interesse.outros.join(' | ')) +
           linhaTabela('E-mail', c.email) +
           linhaTabela('Objetivo', c.objetivo) +
           linhaTabela('Quartos', c.quartos) +
@@ -685,7 +724,11 @@ var PROMPT_SISTEMA_ = [
   '17. Baseie o roteiro no imóvel de "apresentacao.abrirCom". "mostrarPrimeiro": por onde começar a visita e por quê, ligado à prioridade nº 1 do comprador. "destacar": características DESCRITAS do imóvel que respondem a cada prioridade marcada (cite a prioridade). "perguntasNaVisita": perguntas para fazer dentro do imóvel que aprofundam o que ficou em aberto.',
   '18. "objecoesProvaveis": objeções que o comprador pode levantar, deduzidas do que ele declarou e do que o imóvel NÃO oferece segundo a descrição; "comoTratar" deve ser uma resposta verdadeira (inclusive oferecer uma alternativa do mix quando o imóvel realmente não atende).',
   '19. "sinaisDeInteresse": o que observar durante a visita para saber se o imóvel está fazendo sentido para ele.',
-  '20. Seja denso e direto: frases curtas, sem repetir a mesma ideia em seções diferentes; listas com no máximo 4 itens, salvo limite diferente indicado acima.'
+  '',
+  'ESCOLHAS FEITAS PELO COMPRADOR NA PÁGINA:',
+  '20. "imoveisComInteresseDeclarado" são imóveis em que ELE clicou "Tenho interesse" (ou "Agendar visita"), e "querVisitarPrimeiro" é o que escolheu para a 1ª visita. Isso é interesse declarado, o sinal mais forte que você tem: o corretor vai considerar todos eles e confirmar o agendamento pelo WhatsApp.',
+  '21. Use essas escolhas na leitura do perfil (o que os imóveis escolhidos têm em comum, o que o primeiro revela). "apresentacao.abrirCom" e "roteiroVisita.imovel" devem ser o "querVisitarPrimeiro", a menos que ele contradiga claramente o que foi declarado; nesse caso mantenha-o e explique o ponto a esclarecer na justificativa e em "aValidar". Se houver imóvel fora das escolhas com compatibilidade claramente maior, cite-o em "apresentacao.alternativas" como sugestão do corretor.',
+  '22. Seja denso e direto: frases curtas, sem repetir a mesma ideia em seções diferentes; listas com no máximo 4 itens, salvo limite diferente indicado acima.'
 ].join('\n');
 
 var SCHEMA_DOSSIE_ = {
@@ -904,6 +947,9 @@ function montarEntradaIA_(c, portfolio) {
     dataCaptacao: c.emailEnviadoEm || c.recebidoEm,
     objetivo: c.objetivo,
     quartosDesejados: c.quartos || 'não informado',
+    // Escolha explícita do comprador na página (botão "Tenho interesse" / "Agendar visita").
+    imoveisComInteresseDeclarado: codigosInteresse_(c),
+    querVisitarPrimeiro: c.visitarPrimeiro || '',
     // Na ordem em que o comprador marcou; lista completa vai junto para a IA
     // poder ler também o que NÃO foi escolhido.
     // (Formulário antigo não tinha a pergunta: sem prioridades, não manda as opções,
@@ -1126,6 +1172,7 @@ function gerarPdfDossie_(c, a) {
     return '<tr><td class="rot">' + rot + '</td><td>' + e(val || '—') + '</td></tr>';
   };
   var origem = [c.utm_source, c.utm_medium].filter(String).join(' / ');
+  var interessePdf = textoInteresse_(c);
   var esclarecer = (a.informacoesAEsclarecer || []).map(function (x) {
     return '<tr><td class="rot">' + e(x.tema) + '</td><td>' + e(x.porque) + '</td></tr>';
   }).join('');
@@ -1185,6 +1232,8 @@ function gerarPdfDossie_(c, a) {
       linhaTab('Campanha', c.utm_campaign) +
       linhaTab('Canal', origem) + '</table>') +
     secao(2, 'Perfil declarado', 'decl', '<table>' +
+        linhaTab('Quer visitar primeiro', interessePdf.primeiro || 'não escolheu') +
+        linhaTab('Também tem interesse', interessePdf.outros.join(' | ') || '—') +
         linhaTab('Finalidade', c.objetivo) +
         linhaTab('Quartos desejados', c.quartos || 'não informado') + '</table>' +
       (prioridadesDe_(c).length

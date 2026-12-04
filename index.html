@@ -95,6 +95,35 @@
     .btn-claro { background: #fff; color: var(--charcoal); border: 0; border-radius: 12px; padding: 11px 16px; font-weight: 700; cursor: pointer; }
     .btn-claro:hover { background: #f1f1f1; }
 
+    /* Outras opções do mix */
+    .opcoes-box { scroll-margin-top: 70px; }
+    .opcoes-hint { margin: -4px 0 14px; color: var(--muted); font-size: .9rem; line-height: 1.45; }
+    .opcoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+    .op { border: 1.5px solid var(--line); border-radius: 16px; overflow: hidden; background: #fff; display: flex; flex-direction: column; transition: border-color .15s, box-shadow .15s; }
+    .op.marcado { border-color: var(--orange); box-shadow: 0 6px 18px rgba(239, 98, 54, .15); }
+    .op img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #ddd; }
+    .op-corpo { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .op-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+    .op-tag { font-size: .7rem; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: var(--bg); color: #505050; }
+    .op-tag.novo { background: var(--orange-soft); color: var(--orange-ink); }
+    .op h3 { margin: 2px 0 0; font-size: .98rem; line-height: 1.3; }
+    .op-preco { font-size: 1.2rem; font-weight: 800; letter-spacing: -.01em; }
+    .op-specs { color: var(--muted); font-size: .83rem; }
+    .op-dest { font-size: .84rem; color: #3a3a3a; }
+    .op-ref { font-size: .7rem; color: #9a9a9a; }
+    .op .interesse { margin-top: auto; padding: 11px 12px; border-radius: 12px; border: 1.5px solid var(--orange); background: #fff; color: var(--orange-ink);
+      font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: background .15s, color .15s; }
+    .op .interesse:hover { background: var(--orange-soft); }
+    .op .interesse[aria-pressed="true"] { background: var(--orange); color: #fff; }
+    .revisar { margin-top: 16px; display: grid; gap: 10px; animation: entra .25s ease; }
+    .btn-revisar { width: 100%; }
+    .cont { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 99px; background: #fff; color: var(--orange-ink); font-size: .82rem; }
+    .aviso-wa { display: flex; gap: 9px; align-items: flex-start; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #eef7f1; color: #17603d; font-size: .84rem; line-height: 1.45; }
+    .aviso-wa::before { content: ""; flex-shrink: 0; width: 18px; height: 18px; margin-top: 1px; background: currentColor;
+      -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"/></svg>') center / contain no-repeat;
+              mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"/></svg>') center / contain no-repeat; }
+    .btn-link { background: none; border: 0; padding: 0; color: var(--orange-ink); font-weight: 700; text-decoration: underline; cursor: pointer; font-size: .92rem; }
+
     .faq details { border-bottom: 1px solid var(--line); padding: 12px 0; }
     .faq summary { cursor: pointer; font-weight: 600; font-size: .95rem; list-style: none; display: flex; justify-content: space-between; gap: 10px; }
     .faq summary::-webkit-details-marker { display: none; }
@@ -335,8 +364,18 @@
         <section class="mais" aria-labelledby="t-mais">
           <span class="eyebrow">MAIS OPÇÕES</span>
           <h2 id="t-mais">Não é exatamente o que você procura?</h2>
-          <p>Temos <em>outros 6 apartamentos</em> de 2 e 3 quartos no Jardim Goiás, de <em>R$ 705 mil a R$ 985 mil</em> — novos e de terceiros. Conte o que você precisa e enviamos os mais compatíveis.</p>
-          <button type="button" class="btn-claro" data-abrir-form>Quero receber as opções</button>
+          <p>Temos <em id="n-outros">outros 6 apartamentos</em> de 2 e 3 quartos no Jardim Goiás, de <em id="faixa-outros">R$ 705 mil a R$ 985 mil</em> — novos e de revenda. Veja e marque os que te interessam.</p>
+          <button type="button" class="btn-claro" id="ver-opcoes" aria-expanded="false" aria-controls="opcoes">Quero ver as opções</button>
+        </section>
+
+        <section class="bloco opcoes-box" id="opcoes" aria-labelledby="t-opcoes" hidden tabindex="-1">
+          <h2 id="t-opcoes">Outras opções no Jardim Goiás</h2>
+          <p class="opcoes-hint">Toque em <b>“Tenho interesse”</b> em quantas quiser. Depois, revise e escolha qual visitar primeiro.</p>
+          <div class="opcoes" id="lista-opcoes"></div>
+          <div class="revisar" id="revisar-box" hidden>
+            <p class="aviso-wa" data-aviso></p>
+            <button type="button" class="btn btn-laranja btn-revisar" data-revisar>Revisar minhas opções <span class="cont" data-cont></span></button>
+          </div>
         </section>
 
         <section class="bloco faq" aria-labelledby="t-faq">
@@ -449,6 +488,7 @@
               <input class="input" type="email" id="email" name="email" autocomplete="email" inputmode="email" placeholder="voce@email.com" maxlength="120">
               <div class="error">Informe um e-mail válido.</div>
             </div>
+            <p class="aviso-wa" data-aviso></p>
             <div class="field">
               <label class="consent">
                 <input type="checkbox" id="consentimento" name="consentimento">
@@ -476,7 +516,8 @@
         <div class="success" role="status" aria-live="polite">
           <div class="check"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
           <h3 id="sucesso-titulo">Pedido recebido!</h3>
-          <p>Um especialista vai chamar você no WhatsApp para combinar o melhor horário de visita.</p>
+          <p>O corretor vai considerar o imóvel que você escolheu e confirmará o agendamento com você antes, pelo WhatsApp informado.</p>
+          <p style="margin-top:10px;"><button type="button" class="btn-link" data-ver-opcoes-sucesso>Ver outras opções do Jardim Goiás</button></p>
           <div class="protocol" id="protocolo" hidden>Protocolo <b id="protocolo-id"></b></div>
         </div>
       </div>
@@ -485,10 +526,12 @@
 
   <div class="barra">
     <div class="pv"><small>Apto 3 quartos · 98 m²</small><b>R$ 949.000</b></div>
-    <button type="button" class="btn btn-laranja" data-abrir-form>Agendar visita</button>
+    <button type="button" class="btn btn-laranja" data-abrir-form id="barra-agendar">Agendar visita</button>
+    <button type="button" class="btn btn-laranja" data-revisar id="barra-revisar" hidden>Revisar minhas opções <span class="cont" data-cont></span></button>
   </div>
 
   <script src="/config.js"></script>
+  <script src="/assets/mix.js"></script>
   <script>
     const ENDPOINT = window.LIDDER_ENDPOINT || '';
     // Código do imóvel no mix (aba PORTFOLIO): o dossiê sabe de qual anúncio o cliente veio.
@@ -729,6 +772,73 @@
     }
     function mostrarErro(msg) { erroEnvio.textContent = msg; erroEnvio.style.display = msg ? 'block' : 'none'; }
 
+    // ── Outras opções do mix (“Tenho interesse”) ────────
+    const MIX = window.LIDDER_MIX;
+    const CHAVE_INTERESSE = 'lidder_interesse';
+    const lerInteresse = () => { try { return JSON.parse(sessionStorage.getItem(CHAVE_INTERESSE)) || []; } catch (e) { return []; } };
+    let interesse = lerInteresse().filter(c => MIX.porCodigo(c));
+    const outros = MIX.imoveis.filter(i => i.codigo !== MIX.anuncio);
+    const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    document.querySelectorAll('[data-aviso]').forEach(el => { el.textContent = MIX.aviso; });
+    $('n-outros').textContent = 'outros ' + outros.length + ' apartamentos';
+    const precos = outros.map(i => i.preco);
+    $('faixa-outros').textContent = 'R$ ' + Math.round(Math.min(...precos) / 1000) + ' mil a R$ ' + Math.round(Math.max(...precos) / 1000) + ' mil';
+
+    function montarOpcoes() {
+      $('lista-opcoes').innerHTML = outros.map(i =>
+        '<article class="op" data-codigo="' + esc(i.codigo) + '">' +
+          '<img src="/assets/imoveis/' + esc(i.codigo) + '.svg" alt="Foto ilustrativa: ' + esc(i.titulo) + '" loading="lazy" width="1200" height="800">' +
+          '<div class="op-corpo">' +
+            '<div class="op-tags"><span class="op-tag' + (i.situacao === 'Novo' ? ' novo' : '') + '">' + esc(i.situacao) + '</span><span class="op-tag">' + esc(i.ocupacao) + '</span></div>' +
+            '<h3>' + esc(i.titulo) + '</h3>' +
+            '<div class="op-preco">' + MIX.preco(i.preco) + '</div>' +
+            '<div class="op-specs">' + i.area + ' m² · ' + esc(i.quartos) + ' · ' + i.vagas + (i.vagas > 1 ? ' vagas' : ' vaga') + '</div>' +
+            '<div class="op-dest">' + esc(i.destaque) + '</div>' +
+            '<div class="op-ref">Ref. ' + esc(i.codigo) + ' · aceita financiamento</div>' +
+            '<button type="button" class="interesse" aria-pressed="false">Tenho interesse</button>' +
+          '</div>' +
+        '</article>').join('');
+      document.querySelectorAll('.op .interesse').forEach(b => b.addEventListener('click', () => {
+        const cod = b.closest('.op').dataset.codigo;
+        const i = interesse.indexOf(cod);
+        if (i >= 0) interesse.splice(i, 1); else interesse.push(cod);
+        sessionStorage.setItem(CHAVE_INTERESSE, JSON.stringify(interesse));
+        atualizarInteresse();
+      }));
+      atualizarInteresse();
+    }
+    function atualizarInteresse() {
+      document.querySelectorAll('.op').forEach(card => {
+        const marcado = interesse.includes(card.dataset.codigo);
+        card.classList.toggle('marcado', marcado);
+        const b = card.querySelector('.interesse');
+        b.setAttribute('aria-pressed', String(marcado));
+        b.textContent = marcado ? '✓ Interesse marcado' : 'Tenho interesse';
+      });
+      const n = interesse.length;
+      document.querySelectorAll('[data-cont]').forEach(el => { el.textContent = n; });
+      $('revisar-box').hidden = n === 0;
+      $('barra-revisar').hidden = n === 0;
+      $('barra-agendar').hidden = n > 0;
+    }
+    function mostrarOpcoes() {
+      const box = $('opcoes');
+      if (box.hidden) { box.hidden = false; $('ver-opcoes').setAttribute('aria-expanded', 'true'); }
+      fecharForm();
+      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      box.focus({ preventScroll: true });
+    }
+    $('ver-opcoes').addEventListener('click', mostrarOpcoes);
+    document.querySelector('[data-ver-opcoes-sucesso]').addEventListener('click', mostrarOpcoes);
+    document.querySelectorAll('[data-revisar]').forEach(b => b.addEventListener('click', () => {
+      if (!interesse.length) return;
+      sessionStorage.setItem(CHAVE_INTERESSE, JSON.stringify(interesse));
+      location.href = '/agendar/?imoveis=' + encodeURIComponent(interesse.join(',')) + (location.search ? '&' + location.search.slice(1) : '');
+    }));
+    montarOpcoes();
+    if (interesse.length) { $('opcoes').hidden = false; $('ver-opcoes').setAttribute('aria-expanded', 'true'); } // voltou do /agendar/
+
     // ── Envio (mesmo backend do cadastro) ───────────────
     async function enviar(dados) {
       for (let tentativa = 1; tentativa <= 2; tentativa++) {
@@ -768,6 +878,9 @@
         email: $('email').value.trim(),
         quartos: form.quartos.value,
         prioridades: selecionadas.slice(), // na ordem em que foram tocadas
+        // Botão "Agendar visita": interesse declarado no imóvel do anúncio.
+        imoveisInteresse: [IMOVEL_ORIGEM],
+        visitarPrimeiro: IMOVEL_ORIGEM,
         imovelOrigem: IMOVEL_ORIGEM,
         pagina: location.href.slice(0, 300),
         userAgent: navigator.userAgent,
