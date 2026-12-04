@@ -75,6 +75,11 @@
 
     .imovel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: 0 2px 6px rgba(40, 40, 40,.04); transition: border-color .15s, opacity .15s; }
     .imovel.sujo { border-color: #f1d9a8; }
+    /* Foto do imóvel: arquivo /assets/imoveis/<código>.svg|.jpg, se existir */
+    .imovel.com-foto { display: grid; gap: 16px; }
+    .foto { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 12px; background: #ebebeb; }
+    @media (min-width: 760px) { .imovel.com-foto { grid-template-columns: 240px 1fr; align-items: start; } }
+    .corpo { min-width: 0; }
     .imovel.inativo { opacity: .65; }
     .imovel-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
     .codigo { font-size: .75rem; font-weight: 700; color: var(--muted); background: #f1f1f1; padding: 4px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
@@ -162,6 +167,8 @@
 
   <template id="tpl-imovel">
     <article class="imovel">
+      <img class="foto" alt="" hidden>
+      <div class="corpo">
       <div class="imovel-top">
         <span class="codigo">NOVO</span>
         <input class="input titulo" maxlength="80" placeholder="Nome curto do imóvel (ex.: LAND 226 — Casa 3 suítes)" aria-label="Nome do imóvel">
@@ -179,6 +186,7 @@
         <span class="sp"></span>
         <button type="button" class="btn btn-ghost excluir">Excluir</button>
         <button type="button" class="btn btn-soft salvar">Salvar</button>
+      </div>
       </div>
     </article>
   </template>
@@ -259,6 +267,7 @@
       card.dados = im || null;
       if (im) {
         q('.codigo').textContent = im.idImovel;
+        mostrarFoto(card, im.idImovel, im.titulo);
         q('.titulo').value = im.titulo || '';
         q('.descricao').value = im.descricao || '';
         q('.ativo').checked = im.ativo !== false;
@@ -279,6 +288,17 @@
       q('.salvar').addEventListener('click', () => salvar(card));
       q('.excluir').addEventListener('click', () => excluir(card));
       return card;
+    }
+
+    // Tenta /assets/imoveis/<código>.jpg e depois .svg; sem arquivo, o card fica sem foto.
+    function mostrarFoto(card, id, titulo) {
+      if (!/^[A-Z]{3}-\d{2,6}$/.test(id || '')) return;
+      const img = card.querySelector('.foto');
+      const tentativas = ['.jpg', '.svg'];
+      img.alt = 'Foto do imóvel ' + (titulo || id);
+      img.onload = () => { img.hidden = false; card.classList.add('com-foto'); };
+      img.onerror = () => { if (tentativas.length) img.src = '/assets/imoveis/' + id + tentativas.shift(); };
+      img.src = '/assets/imoveis/' + id + tentativas.shift();
     }
 
     function definirPapel(card, papel) {
@@ -332,6 +352,7 @@
         if (!r.ok) throw new Error(r.erro === 'servidor_ocupado' ? 'Servidor ocupado, tente de novo.' : 'Não foi possível salvar (' + r.erro + ').');
         card.dados = r.imovel;
         q('.codigo').textContent = r.imovel.idImovel;
+        if (!card.classList.contains('com-foto')) mostrarFoto(card, r.imovel.idImovel, r.imovel.titulo);
         card.classList.remove('sujo');
         estado(card, 'Salvo · ' + r.imovel.atualizadoEm);
         toast(r.imovel.idImovel + ' salvo');
