@@ -1088,6 +1088,32 @@
     $('im-trilho').addEventListener('scroll', () => { cancelAnimationFrame(rolagemFoto); rolagemFoto = requestAnimationFrame(atualizarGaleria); }, { passive: true });
     window.addEventListener('resize', atualizarGaleria);
 
+    // Passa sozinho a cada 2 s (volta para a 1ª no fim). Para com o mouse em cima,
+    // enquanto o dedo está na foto, com a aba escondida e para quem pediu ao
+    // sistema menos movimento na tela.
+    const AUTO_MS = 2000;
+    const galeria = $('im-galeria');
+    let autoTimer = null, pausaMouse = false, pausaToque = false;
+    const semMovimento = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function autoPasso() {
+      const t = $('im-trilho'), n = t.children.length;
+      if (n < 2 || pausaMouse || pausaToque || document.hidden) return;
+      const i = Math.round(t.scrollLeft / Math.max(1, t.clientWidth));
+      t.scrollTo({ left: (i >= n - 1 ? 0 : i + 1) * t.clientWidth });
+      setTimeout(atualizarGaleria, 700);
+    }
+    function reiniciarAuto() {
+      clearInterval(autoTimer);
+      if (!semMovimento) autoTimer = setInterval(autoPasso, AUTO_MS);
+    }
+    galeria.addEventListener('mouseenter', () => { pausaMouse = true; });
+    galeria.addEventListener('mouseleave', () => { pausaMouse = false; reiniciarAuto(); });
+    galeria.addEventListener('touchstart', () => { pausaToque = true; }, { passive: true });
+    galeria.addEventListener('touchend', () => { pausaToque = false; reiniciarAuto(); }, { passive: true });
+    $('foto-ant').addEventListener('click', reiniciarAuto);
+    $('foto-prox').addEventListener('click', reiniciarAuto);
+    reiniciarAuto();
+
     // Fotos de um cartão das outras opções: carrossel quando há 2 ou 3.
     function htmlFotosOp(i) {
       const fotos = MIX.fotos(i.codigo), n = fotos.length;
