@@ -41,6 +41,12 @@
       color: #fff; background: #1d4ed8; border: 0; border-radius: 8px; cursor: pointer;
     }
     button:hover { background: #1e40af; }
+    button:disabled { opacity: .7; cursor: wait; }
+    .consent { display: flex; gap: 10px; align-items: flex-start; font-size: .85rem; color: #475569; line-height: 1.4; font-weight: 400; margin: 0; cursor: pointer; }
+    .consent input { margin-top: 3px; accent-color: #1d4ed8; flex-shrink: 0; }
+    .invalid .consent { color: #b91c1c; }
+    .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    .send-error { display: none; margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: #fef2f2; color: #b91c1c; font-size: .88rem; }
     .success { display: none; text-align: center; }
     .success h2 { margin: 0 0 8px; font-size: 1.3rem; }
     .success p { margin: 0; color: #64748b; }
@@ -83,7 +89,22 @@
         <div class="error">Escolha um objetivo.</div>
       </fieldset>
 
-      <button type="submit">ENVIAR</button>
+      <div class="field">
+        <label class="consent">
+          <input type="checkbox" id="consentimento" name="consentimento">
+          <span id="texto-consentimento">Autorizo a Lidder Imóveis a usar estes dados para entrar em contato comigo e apresentar imóveis compatíveis com o que procuro.</span>
+        </label>
+        <div class="error">É preciso autorizar o contato para enviar.</div>
+      </div>
+
+      <!-- Campo-isca: invisível para pessoas, robôs costumam preencher -->
+      <div class="hp" aria-hidden="true">
+        <label for="website">Não preencha</label>
+        <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+      </div>
+
+      <button type="submit" id="enviar">ENVIAR</button>
+      <p class="send-error" id="send-error" role="alert"></p>
     </form>
 
     <div class="success" role="status">
@@ -93,8 +114,27 @@
   </main>
 
   <script>
+    // URL do App da Web do Apps Script (termina em /exec). Vazio = envio desativado.
+    const ENDPOINT = '';
+    // Identifica a página/imóvel de origem do cadastro.
+    const IMOVEL_ORIGEM = 'home';
+
     const form = document.getElementById('form');
     const fone = document.getElementById('fone');
+    const botao = document.getElementById('enviar');
+    const erroEnvio = document.getElementById('send-error');
+
+    // Mesma chave em todas as tentativas deste preenchimento: o servidor
+    // reconhece reenvios e não duplica o cadastro.
+    const novaChave = () => (crypto.randomUUID ? crypto.randomUUID()
+      : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12));
+    let chaveEnvio = novaChave();
+
+    // Origem da campanha (parâmetros do link do anúncio).
+    const params = new URLSearchParams(location.search);
+    const rastreio = {};
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid']
+      .forEach(k => { rastreio[k] = params.get(k) || ''; });
 
     // Máscara de telefone: (00) 00000-0000
     fone.addEventListener('input', () => {
@@ -110,25 +150,80 @@
       return ok;
     }
 
-    form.addEventListener('submit', (e) => {
+    function mostrarErro(msg) {
+      erroEnvio.textContent = msg;
+      erroEnvio.style.display = msg ? 'block' : 'none';
+    }
+
+    async function enviar(dados) {
+      // text/plain evita a checagem prévia de CORS que o Apps Script não atende.
+      for (let tentativa = 1; tentativa <= 2; tentativa++) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 20000);
+        try {
+          const resp = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify(dados), signal: ctrl.signal });
+          const json = await resp.json();
+          if (json.ok) return json;
+          if (json.erro !== 'servidor_ocupado') return json; // erro de validação: não adianta repetir
+        } catch (err) {
+          if (tentativa === 2) throw err;
+        } finally {
+          clearTimeout(timer);
+        }
+        await new Promise(r => setTimeout(r, 1500));
+      }
+      return { ok: false, erro: 'servidor_ocupado' };
+    }
+
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      mostrarErro('');
       const dados = {
+        acao: 'cadastro',
         nome: form.nome.value.trim(),
-        fone: form.fone.value.trim(),
+        telefone: form.fone.value.trim(),
         motivo: form.motivo.value.trim(),
-        objetivo: form.objetivo.value
+        objetivo: form.objetivo.value,
+        consentimentoLGPD: form.consentimento.checked,
+        textoConsentimento: document.getElementById('texto-consentimento').textContent.trim(),
+        website: form.website.value,
+        imovelOrigem: IMOVEL_ORIGEM,
+        pagina: location.href.slice(0, 300),
+        userAgent: navigator.userAgent,
+        chaveEnvio,
+        ...rastreio
       };
       const ok = [
         check(form.nome, dados.nome.length >= 2),
-        check(fone, dados.fone.replace(/\D/g, '').length >= 10),
+        check(fone, dados.telefone.replace(/\D/g, '').length >= 10),
         check(form.motivo, dados.motivo.length > 0),
-        check(document.getElementById('objetivo-box').querySelector('input'), dados.objetivo !== '')
+        check(document.getElementById('objetivo-box').querySelector('input'), dados.objetivo !== ''),
+        check(form.consentimento, dados.consentimentoLGPD)
       ].every(Boolean);
       if (!ok) return;
 
-      // TODO: enviar "dados" para o destino (planilha, e-mail ou WhatsApp) quando definido.
-      console.log('Cadastro:', dados);
-      document.getElementById('card').classList.add('done');
+      if (!ENDPOINT) {
+        mostrarErro('O envio ainda não está ativo. Tente novamente mais tarde.');
+        return;
+      }
+
+      botao.disabled = true;
+      botao.textContent = 'ENVIANDO…';
+      try {
+        const r = await enviar(dados);
+        if (r.ok) {
+          document.getElementById('card').classList.add('done');
+          chaveEnvio = novaChave();
+          return;
+        }
+        mostrarErro(r.erro === 'telefone_invalido' ? 'Confira o telefone com DDD e tente de novo.'
+          : 'Não foi possível enviar agora. Tente novamente em instantes.');
+      } catch (err) {
+        mostrarErro('Sem conexão com o servidor. Verifique sua internet e tente de novo — seus dados continuam aqui.');
+      } finally {
+        botao.disabled = false;
+        botao.textContent = 'ENVIAR';
+      }
     });
   </script>
 </body>
