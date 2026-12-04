@@ -361,10 +361,10 @@
           </ul>
         </section>
 
-        <section class="mais" aria-labelledby="t-mais">
+        <section class="mais" id="mais" aria-labelledby="t-mais" hidden>
           <span class="eyebrow">MAIS OPÇÕES</span>
           <h2 id="t-mais">Não é exatamente o que você procura?</h2>
-          <p>Temos <em id="n-outros">outros 6 apartamentos</em> de 2 e 3 quartos no Jardim Goiás, de <em id="faixa-outros">R$ 705 mil a R$ 985 mil</em> — novos e de revenda. Veja e marque os que te interessam.</p>
+          <p>Temos <em id="n-outros">outros apartamentos</em> no Jardim Goiás<span id="faixa-wrap">, de <em id="faixa-outros"></em></span>. Veja e marque os que te interessam.</p>
           <button type="button" class="btn-claro" id="ver-opcoes" aria-expanded="false" aria-controls="opcoes">Quero ver as opções</button>
         </section>
 
@@ -776,29 +776,54 @@
     const MIX = window.LIDDER_MIX;
     const CHAVE_INTERESSE = 'lidder_interesse';
     const lerInteresse = () => { try { return JSON.parse(sessionStorage.getItem(CHAVE_INTERESSE)) || []; } catch (e) { return []; } };
-    let interesse = lerInteresse().filter(c => MIX.porCodigo(c));
-    const outros = MIX.imoveis.filter(i => i.codigo !== MIX.anuncio);
+    let interesse = lerInteresse();
+    let outros = [];
     const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
     document.querySelectorAll('[data-aviso]').forEach(el => { el.textContent = MIX.aviso; });
-    $('n-outros').textContent = 'outros ' + outros.length + ' apartamentos';
-    const precos = outros.map(i => i.preco);
-    $('faixa-outros').textContent = 'R$ ' + Math.round(Math.min(...precos) / 1000) + ' mil a R$ ' + Math.round(Math.max(...precos) / 1000) + ' mil';
+
+    // Monta (ou remonta) tudo o que depende do mix da planilha.
+    function aplicarMix() {
+      outros = MIX.imoveis.filter(i => i.codigo !== MIX.anuncio);
+      if (MIX.atualizado) { // tira marcações de imóveis que saíram do mix
+        interesse = interesse.filter(c => MIX.porCodigo(c));
+        sessionStorage.setItem(CHAVE_INTERESSE, JSON.stringify(interesse));
+      }
+      $('mais').hidden = !outros.length;
+      $('n-outros').textContent = outros.length === 1 ? 'mais 1 apartamento' : 'outros ' + outros.length + ' apartamentos';
+      const precos = outros.map(i => i.preco).filter(Boolean);
+      $('faixa-wrap').hidden = !precos.length;
+      if (precos.length) {
+        const mil = v => 'R$ ' + Math.round(v / 1000).toLocaleString('pt-BR') + ' mil';
+        const min = Math.min(...precos), max = Math.max(...precos);
+        $('faixa-outros').textContent = min === max ? mil(min) : mil(min) + ' a ' + mil(max);
+      }
+      const chave = JSON.stringify(outros) + MIX.atualizado;
+      if (chave !== ultimaMontagem) { ultimaMontagem = chave; montarOpcoes(); } else atualizarInteresse();
+    }
+    let ultimaMontagem = '';
 
     function montarOpcoes() {
-      $('lista-opcoes').innerHTML = outros.map(i =>
-        '<article class="op" data-codigo="' + esc(i.codigo) + '">' +
-          '<img src="/assets/imoveis/' + esc(i.codigo) + '.svg" alt="Foto ilustrativa: ' + esc(i.titulo) + '" loading="lazy" width="1200" height="800">' +
+      if (!outros.length) {
+        $('lista-opcoes').innerHTML = '<p class="opcoes-hint">' + (MIX.atualizado ? 'Nenhuma outra opção disponível agora.' : 'Carregando as opções…') + '</p>';
+        atualizarInteresse();
+        return;
+      }
+      $('lista-opcoes').innerHTML = outros.map(i => {
+        const tags = [i.situacao, i.ocupacao].filter(Boolean).map((t, k) => '<span class="op-tag' + (k === 0 && t === 'Novo' ? ' novo' : '') + '">' + esc(t) + '</span>').join('');
+        return '<article class="op" data-codigo="' + esc(i.codigo) + '">' +
+          '<img src="' + MIX.foto(i.codigo) + '" onerror="' + MIX.fotoErro + '" alt="Foto: ' + esc(i.titulo) + '" loading="lazy" width="1200" height="800">' +
           '<div class="op-corpo">' +
-            '<div class="op-tags"><span class="op-tag' + (i.situacao === 'Novo' ? ' novo' : '') + '">' + esc(i.situacao) + '</span><span class="op-tag">' + esc(i.ocupacao) + '</span></div>' +
+            (tags ? '<div class="op-tags">' + tags + '</div>' : '') +
             '<h3>' + esc(i.titulo) + '</h3>' +
             '<div class="op-preco">' + MIX.preco(i.preco) + '</div>' +
-            '<div class="op-specs">' + i.area + ' m² · ' + esc(i.quartos) + ' · ' + i.vagas + (i.vagas > 1 ? ' vagas' : ' vaga') + '</div>' +
-            '<div class="op-dest">' + esc(i.destaque) + '</div>' +
-            '<div class="op-ref">Ref. ' + esc(i.codigo) + ' · aceita financiamento</div>' +
+            (MIX.specs(i) ? '<div class="op-specs">' + esc(MIX.specs(i)) + '</div>' : '') +
+            (i.destaque ? '<div class="op-dest">' + esc(i.destaque) + '</div>' : '') +
+            '<div class="op-ref">Ref. ' + esc(i.codigo) + '</div>' +
             '<button type="button" class="interesse" aria-pressed="false">Tenho interesse</button>' +
           '</div>' +
-        '</article>').join('');
+        '</article>';
+      }).join('');
       document.querySelectorAll('.op .interesse').forEach(b => b.addEventListener('click', () => {
         const cod = b.closest('.op').dataset.codigo;
         const i = interesse.indexOf(cod);
@@ -836,7 +861,8 @@
       sessionStorage.setItem(CHAVE_INTERESSE, JSON.stringify(interesse));
       location.href = '/agendar/?imoveis=' + encodeURIComponent(interesse.join(',')) + (location.search ? '&' + location.search.slice(1) : '');
     }));
-    montarOpcoes();
+    aplicarMix();          // com a lista guardada no aparelho (se houver)
+    MIX.carregar().then(aplicarMix); // e de novo com a lista atual da planilha
     if (interesse.length) { $('opcoes').hidden = false; $('ver-opcoes').setAttribute('aria-expanded', 'true'); } // voltou do /agendar/
 
     // ── Envio (mesmo backend do cadastro) ───────────────

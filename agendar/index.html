@@ -286,8 +286,16 @@
     // Opções: da URL (?imoveis=...) ou do que ficou salvo na landing.
     let lidos = (params.get('imoveis') || '').split(',').filter(Boolean);
     if (!lidos.length) { try { lidos = JSON.parse(sessionStorage.getItem(CHAVE_INTERESSE)) || []; } catch (e) { lidos = []; } }
-    let escolhas = lidos.map(s => s.trim()).filter((c, i, a) => MIX.porCodigo(c) && a.indexOf(c) === i).slice(0, 10);
+    let escolhas = lidos.map(s => s.trim().toUpperCase()).filter((c, i, a) => /^[A-Z]{3}-\d{2,6}$/.test(c) && a.indexOf(c) === i).slice(0, 10);
     let primeiro = escolhas[0] || '';
+    let pronto = false; // true quando a lista da planilha já foi consultada
+
+    // Depois de consultar a planilha: tira opções que saíram do mix.
+    function podar() {
+      escolhas = escolhas.filter(c => MIX.porCodigo(c));
+      if (!escolhas.includes(primeiro)) primeiro = escolhas[0] || '';
+      salvar();
+    }
 
     document.querySelectorAll('[data-aviso]').forEach(el => { el.textContent = MIX.aviso; });
 
@@ -295,6 +303,12 @@
 
     function renderEscolhas() {
       const box = $('escolhas');
+      if (!pronto && escolhas.some(c => !MIX.porCodigo(c))) {
+        box.innerHTML = '<div class="vazio">Carregando suas opções…</div>';
+        $('add-anuncio').innerHTML = '';
+        renderResumo();
+        return;
+      }
       if (!escolhas.length) {
         box.innerHTML = '<div class="vazio">Nenhuma opção marcada ainda.<br><a class="mais-link" href="' + esc($('link-mais').href) + '">Ver as opções</a></div>';
       } else {
@@ -302,10 +316,10 @@
           const i = MIX.porCodigo(cod);
           return '<label class="esc' + (cod === primeiro ? ' primeiro' : '') + '" data-codigo="' + esc(cod) + '">' +
             '<input type="radio" name="primeiro" value="' + esc(cod) + '"' + (cod === primeiro ? ' checked' : '') + '>' +
-            '<img src="/assets/imoveis/' + esc(cod) + '.svg" alt="">' +
+            '<img src="' + MIX.foto(cod) + '" onerror="' + MIX.fotoErro + '" alt="">' +
             '<span class="corpo"><span class="t">' + esc(i.titulo) + '</span>' +
               '<span class="p" style="display:block">' + MIX.preco(i.preco) + '</span>' +
-              '<span class="s" style="display:block">' + i.area + ' m² · ' + esc(i.quartos) + ' · ' + i.vagas + (i.vagas > 1 ? ' vagas' : ' vaga') + '</span>' +
+              '<span class="s" style="display:block">' + esc(MIX.specs(i)) + '</span>' +
               '<span class="linha"><span class="selo-1">1ª visita</span><span class="radio-fake"><i></i>Visitar primeiro</span>' +
               '<button type="button" class="remover" data-remover="' + esc(cod) + '">Remover</button></span>' +
             '</span></label>';
@@ -322,7 +336,7 @@
       // Sugere incluir o imóvel do anúncio, se ainda não estiver na lista.
       const anuncio = MIX.porCodigo(MIX.anuncio);
       $('add-anuncio').innerHTML = anuncio && !escolhas.includes(MIX.anuncio)
-        ? '<div class="add"><img src="/assets/imoveis/' + esc(anuncio.codigo) + '.svg" alt=""><div><b>Incluir também o apartamento do anúncio?</b>' +
+        ? '<div class="add"><img src="' + MIX.foto(anuncio.codigo) + '" onerror="' + MIX.fotoErro + '" alt=""><div><b>Incluir também o apartamento do anúncio?</b>' +
             esc(anuncio.titulo) + ' · ' + MIX.preco(anuncio.preco) + '</div><button type="button" class="btn-mini" id="incluir-anuncio">+ Incluir</button></div>'
         : '';
       const inc = $('incluir-anuncio');
@@ -334,8 +348,8 @@
     function renderResumo() {
       const p = MIX.porCodigo(primeiro);
       $('r-primeiro').innerHTML = p ? '<b>' + esc(p.titulo) + '</b><br>' + MIX.preco(p.preco) : 'Escolha na lista';
-      $('b-primeiro').textContent = p ? p.area + ' m² · ' + MIX.preco(p.preco) : 'Escolha uma opção';
-      const outros = escolhas.filter(c => c !== primeiro).map(MIX.porCodigo);
+      $('b-primeiro').textContent = p ? (p.area ? p.area + ' m² · ' : '') + MIX.preco(p.preco) : 'Escolha uma opção';
+      const outros = escolhas.filter(c => c !== primeiro).map(MIX.porCodigo).filter(Boolean);
       $('r-outros-box').hidden = !outros.length;
       $('r-outros').innerHTML = outros.map(i => '<li>' + esc(i.titulo) + ' · ' + MIX.preco(i.preco) + '</li>').join('');
     }
@@ -480,7 +494,7 @@
         const r = await enviarDados(dados);
         if (r.ok) {
           $('s-titulo').textContent = 'Pedido enviado, ' + dados.nome.split(/\s+/)[0] + '!';
-          $('s-lista').innerHTML = ordem.map((c, i) => { const im = MIX.porCodigo(c); return '<li>' + (i === 0 ? '<b>1ª visita:</b> ' : '') + esc(im.titulo) + ' · ' + MIX.preco(im.preco) + '</li>'; }).join('');
+          $('s-lista').innerHTML = ordem.map((c, i) => { const im = MIX.porCodigo(c); return '<li>' + (i === 0 ? '<b>1ª visita:</b> ' : '') + (im ? esc(im.titulo) + ' · ' + MIX.preco(im.preco) : esc(c)) + '</li>'; }).join('');
           $('s-aviso').textContent = 'O corretor vai considerar todas as opções que você marcou e confirmará o agendamento com você antes, pelo WhatsApp ' + dados.telefone + '.';
           if (r.idCadastro) { $('s-protocolo-id').textContent = r.idCadastro; $('s-protocolo').hidden = false; }
           form.hidden = true; $('tela-sucesso').hidden = false;
@@ -499,7 +513,8 @@
       }
     });
 
-    renderEscolhas();
+    renderEscolhas(); // com a lista guardada no aparelho (se houver)
+    MIX.carregar().then(() => { pronto = true; podar(); renderEscolhas(); });
   </script>
 </body>
 </html>

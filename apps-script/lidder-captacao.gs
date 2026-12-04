@@ -118,7 +118,9 @@ function emailGestao_() {
 // ROTAS HTTP
 // ═══════════════════════════════════════════════════════════════
 
-function doGet() {
+function doGet(e) {
+  var acao = e && e.parameter && e.parameter.acao;
+  if (acao === 'mix') return json_({ ok: true, imoveis: mixPublico_() });
   return json_({ ok: true, servico: 'lidder-captacao' });
 }
 
@@ -541,7 +543,12 @@ function reenviarEmailsPendentes_() {
 // seguidas bloqueiam o login por 15 min.
 
 var ABA_PORTFOLIO = 'PORTFOLIO';
-var CAB_PORTFOLIO = ['idImovel', 'papel', 'titulo', 'descricao', 'ativo', 'criadoEm', 'atualizadoEm'];
+// As colunas depois de atualizadoEm são os dados PÚBLICOS que o site mostra
+// na lista de opções (a descricao é só interna/IA e nunca vai para o site).
+var CAB_PORTFOLIO = ['idImovel', 'papel', 'titulo', 'descricao', 'ativo', 'criadoEm', 'atualizadoEm',
+  'preco', 'area', 'quartos', 'vagas', 'situacao', 'ocupacao', 'destaque'];
+var SITUACOES = ['Novo', 'Revenda'];
+var CACHE_MIX = 'mix_publico_v1';
 var PAPEIS = { ISCA: 'ISCA', AFIM: 'AFIM' };
 var ADM = { SESSAO_SEG: 6 * 60 * 60, MAX_FALHAS: 5, BLOQUEIO_SEG: 15 * 60, MAX_DESCRICAO: 5000 };
 
@@ -593,8 +600,50 @@ function abaPortfolio_() {
     aba.getRange(1, 1, 1, CAB_PORTFOLIO.length).setValues([CAB_PORTFOLIO])
       .setFontWeight('bold').setBackground('#c8963e').setFontColor('#ffffff');
     aba.setFrozenRows(1);
+  } else if (aba.getRange(1, CAB_PORTFOLIO.length).getValue() !== CAB_PORTFOLIO[CAB_PORTFOLIO.length - 1]) {
+    // Aba antiga: acrescenta as colunas novas no fim, sem mexer nos dados.
+    aba.getRange(1, 1, 1, CAB_PORTFOLIO.length).setValues([CAB_PORTFOLIO])
+      .setFontWeight('bold').setBackground('#c8963e').setFontColor('#ffffff');
   }
   return aba;
+}
+
+// Lista PÚBLICA do mix (sem descricao interna), lida pelo site com GET ?acao=mix.
+// Fica 5 min em cache; salvar/excluir no ADM limpa o cache na hora.
+function mixPublico_() {
+  var cache = CacheService.getScriptCache();
+  var guardado = cache.get(CACHE_MIX);
+  if (guardado) return JSON.parse(guardado);
+  var lista = listarPortfolio_()
+    .filter(function (im) { return im.ativo; })
+    .map(function (im) {
+      return {
+        codigo: String(im.idImovel),
+        papel: im.papel === PAPEIS.ISCA ? PAPEIS.ISCA : PAPEIS.AFIM,
+        titulo: String(im.titulo || ''),
+        preco: numero_(im.preco),
+        area: numero_(im.area),
+        quartos: String(im.quartos || ''),
+        vagas: numero_(im.vagas),
+        situacao: SITUACOES.indexOf(String(im.situacao)) >= 0 ? String(im.situacao) : '',
+        ocupacao: String(im.ocupacao || ''),
+        destaque: String(im.destaque || '')
+      };
+    });
+  try { cache.put(CACHE_MIX, JSON.stringify(lista), 300); } catch (err) { /* lista grande demais p/ cache: segue sem */ }
+  return lista;
+}
+
+function limparCacheMix_() { CacheService.getScriptCache().remove(CACHE_MIX); }
+
+// "949.000", "R$ 949.000,00", 949000 → 949000. Vazio/ inválido → null.
+function numero_(v) {
+  if (typeof v === 'number') return isFinite(v) && v >= 0 ? v : null;
+  var t = String(v == null ? '' : v).replace(/[^\d,.]/g, '');
+  if (!t) return null;
+  t = t.replace(/[.,]\d{1,2}$/, ''); // descarta centavos/decimais (",00", ".5")
+  var n = Number(t.replace(/[.,]/g, ''));
+  return isFinite(n) ? n : null;
 }
 
 function listarPortfolio_() {
@@ -648,10 +697,18 @@ function salvarImovel_(im) {
     reg.descricao = descricao;
     reg.ativo = im.ativo === false ? 'NÃO' : 'SIM';
     reg.atualizadoEm = agora;
+    reg.preco = numero_(im.preco) || '';
+    reg.area = numero_(im.area) || '';
+    reg.quartos = texto_(im.quartos, 60);
+    reg.vagas = numero_(im.vagas) === null ? '' : numero_(im.vagas);
+    reg.situacao = SITUACOES.indexOf(String(im.situacao)) >= 0 ? String(im.situacao) : '';
+    reg.ocupacao = texto_(im.ocupacao, 80);
+    reg.destaque = texto_(im.destaque, 120);
 
     var valores = CAB_PORTFOLIO.map(function (col) { return celulaSegura_(reg[col] instanceof Date ? dataHora_(reg[col]) : reg[col]); });
     if (linha) aba.getRange(linha, 1, 1, CAB_PORTFOLIO.length).setValues([valores]);
     else aba.appendRow(valores);
+    limparCacheMix_();
 
     reg.ativo = reg.ativo === 'SIM';
     if (reg.criadoEm instanceof Date) reg.criadoEm = dataHora_(reg.criadoEm);
@@ -669,6 +726,7 @@ function excluirImovel_(idImovel) {
     var linha = linhaPortfolio_(aba, idImovel);
     if (!linha) return { ok: false, erro: 'imovel_nao_encontrado' };
     aba.deleteRow(linha);
+    limparCacheMix_();
     return { ok: true };
   } finally {
     lock.releaseLock();
@@ -930,7 +988,12 @@ function portfolioParaIA_() {
         codigo: String(im.idImovel),
         papel: im.papel === PAPEIS.ISCA ? PAPEIS.ISCA : PAPEIS.AFIM,
         titulo: mascararContatosImovel_(im.titulo),
-        descricao: mascararContatosImovel_(im.descricao)
+        descricao: mascararContatosImovel_(im.descricao),
+        ficha: {
+          preco: numero_(im.preco), areaM2: numero_(im.area), quartos: String(im.quartos || ''),
+          vagas: numero_(im.vagas), situacao: String(im.situacao || ''),
+          ocupacao: mascararContatosImovel_(String(im.ocupacao || '')), destaque: mascararContatosImovel_(String(im.destaque || ''))
+        }
       };
     });
 }

@@ -40,6 +40,15 @@
     .input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 4px rgba(239, 98, 54,.12); }
     textarea.input { resize: vertical; min-height: 170px; line-height: 1.5; font-size: .95rem; }
     .label { display: block; font-weight: 600; font-size: .85rem; margin-bottom: 6px; }
+    /* Ficha pública (vai para a lista de opções do site) */
+    .ficha { border: 1px dashed var(--line); border-radius: 12px; padding: 12px 14px 14px; margin: 12px 0 0; }
+    .ficha legend { padding: 0 6px; font-weight: 700; font-size: .86rem; }
+    .ficha legend small { font-weight: 400; color: var(--muted); }
+    .ficha-grid { display: grid; gap: 10px; grid-template-columns: repeat(2, 1fr); }
+    .ficha-grid .larga { grid-column: 1 / -1; }
+    @media (min-width: 640px) { .ficha-grid { grid-template-columns: repeat(4, 1fr); } .ficha-grid .meia { grid-column: span 2; } }
+    .ficha label span { display: block; font-size: .78rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    .ficha .input { padding: 9px 11px; font-size: .93rem; }
 
     .btn { border: 0; border-radius: 10px; padding: 11px 16px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; transition: background .15s, opacity .15s; }
     .btn:disabled { opacity: .6; cursor: wait; }
@@ -180,8 +189,20 @@
       <textarea class="input descricao" maxlength="5000" aria-label="Descrição do imóvel"
         placeholder="Ex.: Casa térrea em condomínio fechado no bairro X, 250 m² de construção, 3 suítes, 4 vagas, piscina e área gourmet. R$ 1.250.000, aceita financiamento e FGTS; proprietário aceita permuta por apto de menor valor. Ideal para família com filhos que quer segurança e lazer. Objeção comum: distância do centro (15 min). Visitas: seg a sáb com 24h de aviso. Documentação: matrícula ok, IPTU em dia."></textarea>
       <div class="contagem"><span class="n">0</span>/5000</div>
+      <fieldset class="ficha">
+        <legend>Ficha pública <small>— aparece no site, em “Quero ver as opções”</small></legend>
+        <div class="ficha-grid">
+          <label><span>Preço (R$)</span><input class="input" data-campo="preco" inputmode="numeric" placeholder="949.000"></label>
+          <label><span>Área (m²)</span><input class="input" data-campo="area" inputmode="numeric" placeholder="98"></label>
+          <label><span>Vagas</span><input class="input" data-campo="vagas" inputmode="numeric" placeholder="2"></label>
+          <label><span>Situação</span><select class="input" data-campo="situacao"><option value="">—</option><option>Novo</option><option>Revenda</option></select></label>
+          <label class="meia"><span>Quartos</span><input class="input" data-campo="quartos" maxlength="60" placeholder="3 quartos (1 suíte)"></label>
+          <label class="meia"><span>Ocupação / visita</span><input class="input" data-campo="ocupacao" maxlength="80" placeholder="Desocupado · visita no mesmo dia"></label>
+          <label class="larga"><span>Destaque (1 frase)</span><input class="input" data-campo="destaque" maxlength="120" placeholder="Vista definitiva para o parque e varanda gourmet"></label>
+        </div>
+      </fieldset>
       <div class="imovel-foot">
-        <label class="switch"><input type="checkbox" class="ativo" checked><span class="trk" aria-hidden="true"></span> Ativo na análise da IA</label>
+        <label class="switch"><input type="checkbox" class="ativo" checked><span class="trk" aria-hidden="true"></span> Ativo no site e na IA</label>
         <span class="estado"></span>
         <span class="sp"></span>
         <button type="button" class="btn btn-ghost excluir">Excluir</button>
@@ -271,6 +292,10 @@
         q('.titulo').value = im.titulo || '';
         q('.descricao').value = im.descricao || '';
         q('.ativo').checked = im.ativo !== false;
+        card.querySelectorAll('[data-campo]').forEach(el => {
+          const v = im[el.dataset.campo];
+          el.value = v === null || v === undefined ? '' : (el.dataset.campo === 'preco' && v !== '' ? Number(v).toLocaleString('pt-BR') : v);
+        });
         definirPapel(card, im.papel);
         estado(card, 'Salvo · ' + (im.atualizadoEm || ''));
       } else {
@@ -282,6 +307,7 @@
 
       const sujar = () => { card.classList.add('sujo'); estado(card, 'Alterações não salvas', 'sujo'); };
       q('.titulo').addEventListener('input', sujar);
+      card.querySelectorAll('[data-campo]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', sujar));
       q('.descricao').addEventListener('input', () => { q('.n').textContent = q('.descricao').value.length; sujar(); });
       q('.ativo').addEventListener('change', () => { card.classList.toggle('inativo', !q('.ativo').checked); sujar(); atualizarResumo(); });
       card.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { definirPapel(card, b.dataset.papel); sujar(); atualizarResumo(); }));
@@ -344,6 +370,7 @@
         papel: papelDe(card),
         ativo: q('.ativo').checked
       };
+      card.querySelectorAll('[data-campo]').forEach(el => { imovel[el.dataset.campo] = el.value.trim(); });
       if (!imovel.titulo) { estado(card, 'Dê um nome ao imóvel antes de salvar.', 'erro'); q('.titulo').focus(); return; }
       if (!imovel.descricao) { estado(card, 'Escreva a descrição do imóvel.', 'erro'); q('.descricao').focus(); return; }
       q('.salvar').disabled = true; q('.salvar').textContent = 'Salvando…';
@@ -367,7 +394,7 @@
     async function excluir(card) {
       const nome = card.querySelector('.titulo').value.trim() || 'este imóvel';
       if (!card.dados) { card.remove(); atualizarResumo(); return; }
-      if (!confirm('Excluir "' + nome + '" do mix? Essa ação não pode ser desfeita.\n\nPara só tirar da análise da IA, desligue "Ativo na análise".')) return;
+      if (!confirm('Excluir "' + nome + '" do mix? Essa ação não pode ser desfeita.\n\nPara só tirar da análise da IA, desligue "Ativo".')) return;
       try {
         const r = await api('adm_excluir', { idImovel: card.dados.idImovel });
         if (!r.ok) throw new Error('Não foi possível excluir.');
