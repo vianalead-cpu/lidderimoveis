@@ -284,9 +284,10 @@
     </main>
   </div>
 
+  <script src="/config.js"></script>
   <script>
-    // URL do App da Web do Apps Script (termina em /exec). Vazio = envio desativado.
-    const ENDPOINT = 'https://script.google.com/macros/s/AKfycbxH1Bpb_FAYs6lPsJXcLUfMMzdA_qfJpIwLQWF3Bg_NwLSRNHVscX2cVWNk9lZ9THJF7g/exec';
+    // URL do App da Web vem de /config.js. Vazio = envio desativado.
+    const ENDPOINT = window.LIDDER_ENDPOINT || '';
     // Identifica a página/imóvel de origem do cadastro.
     const IMOVEL_ORIGEM = 'home';
     const TOTAL_PASSOS = 3;

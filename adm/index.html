@@ -180,9 +180,10 @@
     </article>
   </template>
 
+  <script src="/config.js"></script>
   <script>
-    // Mesma URL do App da Web usada pelo formulário do site.
-    const ENDPOINT = 'https://script.google.com/macros/s/AKfycbxH1Bpb_FAYs6lPsJXcLUfMMzdA_qfJpIwLQWF3Bg_NwLSRNHVscX2cVWNk9lZ9THJF7g/exec';
+    // URL do App da Web vem de /config.js (a mesma do formulário do site).
+    const ENDPOINT = window.LIDDER_ENDPOINT || '';
     const META_MIN = 7, META_MAX = 10;
     const $ = (id) => document.getElementById(id);
     let token = sessionStorage.getItem('lidder_adm_token') || '';
