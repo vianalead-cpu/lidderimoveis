@@ -84,6 +84,9 @@
 
     .imovel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: 0 2px 6px rgba(40, 40, 40,.04); transition: border-color .15s, opacity .15s; }
     .imovel.sujo { border-color: #f1d9a8; }
+    /* Isca sempre no topo, com fundo amarelo claro; afins alternam branco e cinza claro. */
+    .imovel.e-isca { background: #fff6cc; border-color: #ecd27a; }
+    .imovel.afim-cinza { background: #ebebeb; border-color: #d9d9d9; }
     /* Capa do imóvel (1ª das fotos) ao lado do card */
     .imovel.com-foto { display: grid; gap: 16px; }
     .foto { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 12px; background: #ebebeb; }
@@ -486,7 +489,10 @@
       card.querySelectorAll('[data-pg], [data-atende]').forEach(el => el.addEventListener('input', sujar));
       q('.descricao').addEventListener('input', () => { q('.n').textContent = q('.descricao').value.length; sujar(); });
       q('.ativo').addEventListener('change', () => { card.classList.toggle('inativo', !q('.ativo').checked); sujar(); atualizarResumo(); });
-      card.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { definirPapel(card, b.dataset.papel); sujar(); atualizarResumo(); }));
+      card.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+        definirPapel(card, b.dataset.papel); sujar(); atualizarResumo();
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' }); // o card muda de lugar (isca vai para o topo)
+      }));
       q('.salvar').addEventListener('click', () => salvar(card));
       q('.excluir').addEventListener('click', () => excluir(card));
       return card;
@@ -573,6 +579,19 @@
     function definirPapel(card, papel) {
       card.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.papel === papel)));
       card.querySelector('.pg-box').hidden = papel !== 'ISCA'; // página própria só para imóvel anunciado
+      card.classList.toggle('e-isca', papel === 'ISCA');
+    }
+
+    // Isca(s) sempre no topo da lista; depois as afins, alternando branco e cinza claro.
+    function ordenarLista() {
+      const lista = $('lista');
+      const cards = [...lista.querySelectorAll(':scope > .imovel')];
+      const iscas = cards.filter(c => c.classList.contains('e-isca'));
+      const afins = cards.filter(c => !c.classList.contains('e-isca'));
+      const ordem = iscas.concat(afins);
+      if (ordem.some((c, i) => cards[i] !== c)) ordem.forEach(c => lista.appendChild(c));
+      iscas.forEach(c => c.classList.remove('afim-cinza'));
+      afins.forEach((c, i) => c.classList.toggle('afim-cinza', i % 2 === 1));
     }
 
     // ── Página do anúncio: objeto da planilha ⇄ campos do card ──
@@ -613,6 +632,7 @@
     }
 
     function atualizarResumo() {
+      ordenarLista();
       const cards = [...document.querySelectorAll('#lista .imovel')];
       const ativos = cards.filter(c => c.querySelector('.ativo').checked);
       const iscas = ativos.filter(c => papelDe(c) === 'ISCA').length;
