@@ -153,6 +153,7 @@ function jsonLd(im, t, fotos, url, mix) {
       inLanguage: 'pt-BR', isPartOf: { '@id': SITE + '/#site' }, image: fotos,
       primaryImageOfPage: { '@type': 'ImageObject', url: fotos[0] },
       provider: { '@id': SITE + '/#empresa' }, about: residencia, offers: oferta,
+      ...(im.codImobzi ? { identifier: { '@type': 'PropertyValue', propertyID: 'Imobzi', value: String(im.codImobzi) } } : {}),
       breadcrumb: { '@id': url + '#trilha' }
     },
     {
@@ -218,7 +219,7 @@ function cabecalho(im, mix, { url, indexar, ehHome }) {
 function corpo(im) {
   const t = textos(im);
   const pg = im.pagina || {};
-  const itens = [t.specs, pg.local, t.preco, im.ocupacao, pg.custos].filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join('');
+  const itens = [t.specs, pg.local, t.preco, im.ocupacao, pg.custos, im.codImobzi ? 'Cód. Imobzi: ' + im.codImobzi : ''].filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join('');
   const dest = (pg.destaques || []).map((d) => `<li><b>${esc(d.titulo)}</b>: ${esc(d.texto)}</li>`).join('');
   return '<!-- SEO:CORPO --><noscript><section class="seo-estatico" style="padding:16px">' +
     `<h1>${esc(t.titulo)}</h1><ul>${itens}</ul>` + (dest ? `<h2>Destaques</h2><ul>${dest}</ul>` : '') +

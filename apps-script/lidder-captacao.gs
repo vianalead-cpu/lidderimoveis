@@ -93,10 +93,17 @@
 // PREÇO PROMOCIONAL: coluna "precoOriginal" (Q) da aba PORTFOLIO, campo
 //   "Preço original" no ADM. Se estiver preenchida e MAIOR que "preco", o
 //   site mostra o original riscado e o "preco" em destaque, com o % de desconto.
+//
+// COD IMOBZI: coluna "codImobzi" (R) da aba PORTFOLIO, campo "COD IMOBZI" no
+//   ADM. É o código do imóvel no CRM da imobiliária (Imobzi), digitado à mão.
+//   O site mostra esse código ao cliente na página do imóvel e na lista de opções.
+//   Também vai para a planilha: CADASTROS → "codImobziInteresse" (códigos
+//   Imobzi dos imóveis que o cliente marcou, o da 1ª visita primeiro),
+//   AGENDAMENTOS → "codImobzi", e aparece nos e-mails da equipe e no dossiê.
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-04.10';
+var VERSAO_CODIGO = '2026-12-04.11';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -134,7 +141,8 @@ var CAB_CADASTROS = [
   'imoveisInteresse', 'visitarPrimeiro',
   'faixaInvestimento', 'prazoCompra', 'visitaSolicitada', 'idAgendamento',
   'emailClienteEnviadoEm',
-  'emailDestinatarios'
+  'emailDestinatarios',
+  'codImobziInteresse'
 ];
 
 var OBJETIVOS = { moradia: 'Moradia', investimento: 'Investimento' };
@@ -333,6 +341,7 @@ function registrarCadastro_(v) {
     registro.recebidoTimestamp = agora.getTime();
     registro.tentativasEmail = 0;
     registro.tentativasIA = 0;
+    registro.codImobziInteresse = codImobziInteresse_(v);
     if (v.visitaData) registro.idAgendamento = reservarHorario_(v, registro.idCadastro);
 
     aba.appendRow(CAB_CADASTROS.map(function (col) {
@@ -487,6 +496,22 @@ function localizarEmailEnviado_(idCadastro) {
   return null;
 }
 
+// { 'IMV-001': '12345', ... } com o COD IMOBZI de cada imóvel do PORTFOLIO.
+function mapaImobzi_() {
+  var mapa = {};
+  try { listarPortfolio_().forEach(function (im) { var c = codImobzi_(im); if (c) mapa[String(im.idImovel)] = c; }); } catch (e) { /* sem mapa */ }
+  return mapa;
+}
+
+// "12345 (1ª visita), 67890": códigos Imobzi dos imóveis marcados pelo cliente.
+function codImobziInteresse_(c) {
+  var mapa = mapaImobzi_();
+  var cods = codigosInteresse_(c);
+  if (c.visitarPrimeiro) cods = [c.visitarPrimeiro].concat(cods.filter(function (x) { return x !== c.visitarPrimeiro; }));
+  return cods.filter(function (x) { return mapa[x]; })
+    .map(function (x) { return mapa[x] + (x === c.visitarPrimeiro ? ' (1ª visita)' : ''); }).join(', ');
+}
+
 function codigosInteresse_(c) {
   return String(c.imoveisInteresse || '').split(',').map(function (s) { return s.trim(); }).filter(String);
 }
@@ -494,9 +519,17 @@ function codigosInteresse_(c) {
 // "EXE-03 — Apto 3Q 87 m²" usando o título do PORTFOLIO (se a aba falhar, só o código).
 function descreverImoveis_(codigos) {
   if (!codigos.length) return [];
-  var titulos = {};
-  try { listarPortfolio_().forEach(function (im) { titulos[String(im.idImovel)] = im.titulo; }); } catch (e) { /* segue só com códigos */ }
-  return codigos.map(function (cod) { return titulos[cod] ? cod + ' — ' + titulos[cod] : cod; });
+  var titulos = {}, imobzi = {};
+  try {
+    listarPortfolio_().forEach(function (im) {
+      titulos[String(im.idImovel)] = im.titulo;
+      imobzi[String(im.idImovel)] = codImobzi_(im);
+    });
+  } catch (e) { /* segue só com códigos */ }
+  return codigos.map(function (cod) {
+    var nome = cod + (imobzi[cod] ? ' (Imobzi ' + imobzi[cod] + ')' : '');
+    return titulos[cod] ? nome + ' — ' + titulos[cod] : nome;
+  });
 }
 
 // Texto do interesse declarado para e-mail/PDF.
@@ -745,9 +778,9 @@ var ABA_PORTFOLIO = 'PORTFOLIO';
 // As colunas depois de atualizadoEm são os dados PÚBLICOS que o site mostra
 // na lista de opções (a descricao é só interna/IA e nunca vai para o site).
 var CAB_PORTFOLIO = ['idImovel', 'papel', 'titulo', 'descricao', 'ativo', 'criadoEm', 'atualizadoEm',
-  'preco', 'area', 'quartos', 'vagas', 'situacao', 'ocupacao', 'destaque', 'pagina', 'fotos', 'precoOriginal'];
+  'preco', 'area', 'quartos', 'vagas', 'situacao', 'ocupacao', 'destaque', 'pagina', 'fotos', 'precoOriginal', 'codImobzi'];
 var SITUACOES = ['Novo', 'Revenda'];
-var CACHE_MIX = 'mix_publico_v3';
+var CACHE_MIX = 'mix_publico_v4';
 var PAPEIS = { ISCA: 'ISCA', AFIM: 'AFIM' };
 var ADM = { SESSAO_SEG: 6 * 60 * 60, MAX_FALHAS: 5, BLOQUEIO_SEG: 15 * 60, MAX_DESCRICAO: 5000 };
 var FOTOS = { MAX: 3, MAX_BYTES: 4 * 1024 * 1024, PASTA: 'LIDDER — Fotos dos imóveis', PROP_PASTA: 'FOTOS_PASTA_ID' };
@@ -830,6 +863,7 @@ function mixPublico_() {
         titulo: String(im.titulo || ''),
         preco: numero_(im.preco),
         precoOriginal: precoOriginal_(im),
+        codImobzi: codImobzi_(im),
         area: numero_(im.area),
         quartos: String(im.quartos || ''),
         vagas: numero_(im.vagas),
@@ -849,6 +883,12 @@ function precoOriginal_(im) {
   var de = numero_(im.precoOriginal), por = numero_(im.preco);
   return de && por && de > por ? de : null;
 }
+
+// Código do imóvel no Imobzi (CRM da imobiliária): texto curto, digitado no ADM.
+function codImobzi_(im) { return texto_(im && im.codImobzi, 30); }
+
+// "0123" viraria o número 123 no Sheets: o apóstrofo guarda como texto.
+function celulaImobzi_(c) { return /^0\d/.test(c) ? "'" + c : c; }
 
 function limparCacheMix_() { CacheService.getScriptCache().remove(CACHE_MIX); }
 
@@ -917,6 +957,8 @@ function salvarImovel_(im) {
     reg.atualizadoEm = agora;
     reg.preco = numero_(im.preco) || '';
     reg.precoOriginal = precoOriginal_(im) || '';
+    reg.codImobzi = codImobzi_(im);
+    reg.codImobzi = celulaImobzi_(reg.codImobzi);
     reg.area = numero_(im.area) || '';
     reg.quartos = texto_(im.quartos, 60);
     reg.vagas = numero_(im.vagas) === null ? '' : numero_(im.vagas);
@@ -934,6 +976,7 @@ function salvarImovel_(im) {
     limparCacheMix_();
 
     reg.ativo = reg.ativo === 'SIM';
+    reg.codImobzi = codImobzi_(im);
     reg.pagina = limparPagina_(reg.pagina);
     reg.fotos = limparFotos_(reg.fotos);
     if (reg.criadoEm instanceof Date) reg.criadoEm = dataHora_(reg.criadoEm);
@@ -1048,7 +1091,7 @@ function paginaPublica_(id) {
   if (alvo) {
     imovel = {
       codigo: String(alvo.idImovel), titulo: String(alvo.titulo || ''),
-      preco: numero_(alvo.preco), precoOriginal: precoOriginal_(alvo), area: numero_(alvo.area), quartos: String(alvo.quartos || ''),
+      preco: numero_(alvo.preco), precoOriginal: precoOriginal_(alvo), codImobzi: codImobzi_(alvo), area: numero_(alvo.area), quartos: String(alvo.quartos || ''),
       vagas: numero_(alvo.vagas), situacao: SITUACOES.indexOf(String(alvo.situacao)) >= 0 ? String(alvo.situacao) : '',
       ocupacao: String(alvo.ocupacao || ''), destaque: String(alvo.destaque || ''),
       fotos: alvo.fotos,
@@ -1075,7 +1118,7 @@ function paginaPublica_(id) {
 // (desistência) marca CANCELADO e o horário volta a ficar livre.
 
 var ABA_AGENDAMENTOS = 'AGENDAMENTOS';
-var CAB_AGENDAMENTOS = ['idAgendamento', 'data', 'hora', 'status', 'idCadastro', 'nome', 'telefone', 'imovel', 'criadoEm', 'canceladoEm'];
+var CAB_AGENDAMENTOS = ['idAgendamento', 'data', 'hora', 'status', 'idCadastro', 'nome', 'telefone', 'imovel', 'criadoEm', 'canceladoEm', 'codImobzi'];
 var STATUS_AG = { SOLICITADO: 'SOLICITADO', CANCELADO: 'CANCELADO' };
 var DIAS_SEMANA = ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']; // índice = dia ISO (1 = segunda)
 var DIAS_SEMANA_LONGO = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
@@ -1137,6 +1180,10 @@ function abaAgendamentos_() {
     aba.getRange(1, 1, 1, CAB_AGENDAMENTOS.length).setValues([CAB_AGENDAMENTOS])
       .setFontWeight('bold').setBackground('#EF6236').setFontColor('#ffffff');
     aba.setFrozenRows(1);
+  } else if (aba.getRange(1, CAB_AGENDAMENTOS.length).getValue() !== CAB_AGENDAMENTOS[CAB_AGENDAMENTOS.length - 1]) {
+    // Aba antiga: acrescenta as colunas novas no fim, sem mexer nos dados.
+    aba.getRange(1, 1, 1, CAB_AGENDAMENTOS.length).setValues([CAB_AGENDAMENTOS])
+      .setFontWeight('bold').setBackground('#EF6236').setFontColor('#ffffff');
   }
   return aba;
 }
@@ -1211,7 +1258,8 @@ function reservarHorario_(v, idCadastro) {
   var aba = abaAgendamentos_();
   var id = 'AG-' + String(idCadastro).replace(/^LDR-/, '');
   aba.appendRow([id, "'" + v.visitaData, "'" + v.visitaHora, STATUS_AG.SOLICITADO, idCadastro,
-    celulaSegura_(v.nome), celulaSegura_(v.telefone), celulaSegura_(v.visitarPrimeiro || v.imovelOrigem), dataHora_(new Date()), '']);
+    celulaSegura_(v.nome), celulaSegura_(v.telefone), celulaSegura_(v.visitarPrimeiro || v.imovelOrigem), dataHora_(new Date()), '',
+    celulaImobzi_(celulaSegura_(mapaImobzi_()[v.visitarPrimeiro || v.imovelOrigem] || ''))]);
   return id;
 }
 
@@ -1714,6 +1762,7 @@ function portfolioParaIA_() {
     .map(function (im) {
       return {
         codigo: String(im.idImovel),
+        codImobzi: codImobzi_(im),
         papel: im.papel === PAPEIS.ISCA ? PAPEIS.ISCA : PAPEIS.AFIM,
         titulo: mascararContatosImovel_(im.titulo),
         descricao: mascararContatosImovel_(im.descricao),
