@@ -59,6 +59,20 @@
     .foto { position: relative; background: #ddd; }
     .foto img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
     @media (min-width: 980px) { .foto { border-radius: 20px; overflow: hidden; } .foto img { aspect-ratio: 16 / 10; } }
+    /* Carrossel lateral (até 3 fotos): arrasta com o dedo, setas no computador */
+    .trilho { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .trilho::-webkit-scrollbar { display: none; }
+    .trilho img { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+    .seta { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255,255,255,.9); color: #262626; font-size: 1.5rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.18); display: grid; place-items: center; }
+    .seta.ant { left: 12px; } .seta.prox { right: 12px; }
+    .seta[disabled] { opacity: 0; pointer-events: none; }
+    @media (hover: none) { .seta { display: none; } }
+    .pontos { position: absolute; left: 0; right: 0; bottom: 34px; display: flex; justify-content: center; gap: 6px; pointer-events: none; }
+    .pontos i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.55); box-shadow: 0 0 3px rgba(0,0,0,.35); transition: background .2s, transform .2s; }
+    .pontos i.on { background: #fff; transform: scale(1.25); }
+    .contador { position: absolute; right: 12px; bottom: 32px; background: rgba(38,38,38,.75); color: #fff; font-size: .72rem; font-weight: 700; padding: 4px 9px; border-radius: 99px; }
+    @media (min-width: 980px) { .pontos { bottom: 14px; } .contador { bottom: 12px; } }
+    @media (prefers-reduced-motion: reduce) { .trilho { scroll-behavior: auto; } }
     .selos { position: absolute; top: 12px; left: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
     .selo { background: rgba(38, 38, 38, .82); color: #fff; font-size: .74rem; font-weight: 700; padding: 6px 10px; border-radius: 99px; backdrop-filter: blur(4px); }
     .selo.lar { background: var(--orange); }
@@ -299,7 +313,7 @@
   </style>
 </head>
 <body>
-  <div class="demo" id="demo" hidden>Página de demonstração · imóvel e foto ilustrativos</div>
+  <div class="demo" id="demo" hidden>Página de demonstração · imóvel e fotos ilustrativos</div>
   <header class="topo">
     <div class="topo-in">
       <a class="brand" href="/" aria-label="Lídder Imobiliária — início"><img src="/assets/logo-lidder.webp" alt="Lídder Imobiliária" width="2000" height="848"></a>
@@ -325,8 +339,12 @@
       </div>
 
       <div id="imovel" hidden>
-      <div class="foto">
-        <img id="im-foto" alt="" width="1200" height="800">
+      <div class="foto" id="im-galeria">
+        <div class="trilho" id="im-trilho" tabindex="0" role="region" aria-roledescription="carrossel" aria-label="Fotos do imóvel"></div>
+        <button type="button" class="seta ant" id="foto-ant" aria-label="Foto anterior" hidden>‹</button>
+        <button type="button" class="seta prox" id="foto-prox" aria-label="Próxima foto" hidden>›</button>
+        <div class="pontos" id="im-pontos" aria-hidden="true"></div>
+        <span class="contador" id="im-contador" hidden></span>
         <div class="selos" id="im-selos"></div>
       </div>
 
@@ -910,10 +928,8 @@
       document.title = titulo + (MIX.bairro() ? ' · ' + MIX.bairro() : '') + ' · Lídder Imobiliária';
       document.querySelector('meta[name=description]').content = [titulo, MIX.specs(im), MIX.preco(im.preco), im.ocupacao].filter(Boolean).join('. ') + '.';
       $('demo').hidden = !/^EXE-/.test(im.codigo); // imóveis de exemplo
-      $('im-foto').alt = 'Foto: ' + titulo;
-      $('im-foto').onerror = new Function(MIX.fotoErro);
-      $('im-foto').src = MIX.foto(im.codigo);
-      $('mini-foto').onerror = $('im-foto').onerror;
+      montarGaleria(MIX.fotos(im.codigo), titulo);
+      $('mini-foto').onerror = new Function(MIX.fotoErro);
       $('mini-foto').src = MIX.foto(im.codigo);
       $('im-selos').innerHTML = (pg.selos || []).map((t, i) => '<span class="selo' + (i === 0 ? ' lar' : '') + '">' + esc(t) + '</span>').join('');
       mostrar('im-local-box', !!pg.local); $('im-local').textContent = pg.local || '';
@@ -970,6 +986,37 @@
       if (chave !== ultimaMontagem) { ultimaMontagem = chave; montarOpcoes(); } else atualizarInteresse();
     }
     let ultimaMontagem = '';
+
+    // ── Carrossel de fotos (até 3) ───────────────────────
+    function montarGaleria(fotos, titulo) {
+      const trilho = $('im-trilho'), n = fotos.length;
+      trilho.innerHTML = fotos.map((src, k) =>
+        '<img src="' + esc(src) + '" alt="' + esc('Foto ' + (k + 1) + ' de ' + n + ': ' + titulo) + '" width="1200" height="800"' +
+        (k ? ' loading="lazy"' : ' fetchpriority="high"') + '>').join('');
+      trilho.querySelectorAll('img').forEach((img, k) => {
+        img.onerror = k === 0 && n === 1 ? new Function(MIX.fotoErro) : () => { img.remove(); atualizarGaleria(); };
+      });
+      trilho.scrollLeft = 0;
+      atualizarGaleria();
+    }
+    function atualizarGaleria() {
+      const trilho = $('im-trilho'), n = trilho.children.length;
+      const i = n ? Math.round(trilho.scrollLeft / Math.max(1, trilho.clientWidth)) : 0;
+      $('im-pontos').innerHTML = n > 1 ? Array.from({ length: n }, (_, k) => '<i' + (k === i ? ' class="on"' : '') + '></i>').join('') : '';
+      $('im-contador').hidden = n < 2; $('im-contador').textContent = (i + 1) + '/' + n;
+      $('foto-ant').hidden = $('foto-prox').hidden = n < 2;
+      $('foto-ant').disabled = i <= 0; $('foto-prox').disabled = i >= n - 1;
+    }
+    const irFoto = (d) => { const t = $('im-trilho'); t.scrollBy({ left: d * t.clientWidth }); };
+    $('foto-ant').addEventListener('click', () => irFoto(-1));
+    $('foto-prox').addEventListener('click', () => irFoto(1));
+    $('im-trilho').addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); irFoto(-1); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); irFoto(1); }
+    });
+    let rolagemFoto;
+    $('im-trilho').addEventListener('scroll', () => { cancelAnimationFrame(rolagemFoto); rolagemFoto = requestAnimationFrame(atualizarGaleria); }, { passive: true });
+    window.addEventListener('resize', atualizarGaleria);
 
     function montarOpcoes() {
       if (!outros.length) {
