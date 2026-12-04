@@ -531,6 +531,7 @@
         if (!$('card').classList.contains('done')) $('avancar-texto').textContent = 'Enviar cadastro';
       }
     });
+    document.querySelector('a.brand').href = '/' + location.search; // mantém UTM ao voltar para a home
   </script>
 </body>
 </html>

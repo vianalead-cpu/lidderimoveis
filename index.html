@@ -122,6 +122,7 @@
     .aviso-wa::before { content: ""; flex-shrink: 0; width: 18px; height: 18px; margin-top: 1px; background: currentColor;
       -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"/></svg>') center / contain no-repeat;
               mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"/></svg>') center / contain no-repeat; }
+    .desmarcar { justify-self: center; color: var(--muted, #6b6b6b); font-weight: 600; font-size: .88rem; }
     .btn-link { background: none; border: 0; padding: 0; color: var(--orange-ink); font-weight: 700; text-decoration: underline; cursor: pointer; font-size: .92rem; }
 
     .faq details { border-bottom: 1px solid var(--line); padding: 12px 0; }
@@ -385,6 +386,7 @@
           <div class="revisar" id="revisar-box" hidden>
             <p class="aviso-wa" data-aviso></p>
             <button type="button" class="btn btn-laranja btn-revisar" data-revisar>Revisar minhas opções <span class="cont" data-cont></span></button>
+            <button type="button" class="btn-link desmarcar" id="desmarcar-todas">Desmarcar todas</button>
           </div>
         </section>
 
@@ -900,6 +902,19 @@
     }
     $('ver-opcoes').addEventListener('click', mostrarOpcoes);
     document.querySelector('[data-ver-opcoes-sucesso]').addEventListener('click', mostrarOpcoes);
+    $('desmarcar-todas').addEventListener('click', () => {
+      interesse = [];
+      sessionStorage.setItem(CHAVE_INTERESSE, JSON.stringify(interesse));
+      atualizarInteresse();
+      $('opcoes').focus({ preventScroll: true });
+    });
+    // Logo: na própria home, fecha o formulário e volta ao topo (sem recarregar).
+    document.querySelector('a.brand').addEventListener('click', (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return; // abrir em nova aba continua funcionando
+      e.preventDefault();
+      fecharForm();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
     document.querySelectorAll('[data-revisar]').forEach(b => b.addEventListener('click', () => {
       if (!interesse.length) return;
       sessionStorage.setItem(CHAVE_INTERESSE, JSON.stringify(interesse));

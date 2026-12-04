@@ -68,6 +68,8 @@
     .add div b { display: block; }
     .btn-mini { border: 1.5px solid var(--orange); background: #fff; color: var(--orange-ink); font-weight: 700; border-radius: 10px; padding: 8px 12px; cursor: pointer; white-space: nowrap; }
     .btn-mini:hover { background: var(--orange-soft); }
+    .acoes-op { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+    .desmarcar { background: none; border: 0; padding: 0; margin-top: 12px; color: var(--muted); font: inherit; font-size: .86rem; font-weight: 600; text-decoration: underline; cursor: pointer; }
     .mais-link { display: inline-block; margin-top: 12px; color: var(--orange-ink); font-weight: 700; font-size: .88rem; }
     .vazio { text-align: center; padding: 22px 10px; color: var(--muted); }
 
@@ -174,7 +176,10 @@
             <div class="error">Escolha ao menos uma opção.</div>
           </div>
           <div id="add-anuncio"></div>
-          <a class="mais-link" id="link-mais" href="/#opcoes">+ Ver e marcar mais opções</a>
+          <div class="acoes-op">
+            <a class="mais-link" id="link-mais" href="/#opcoes">+ Ver e marcar mais opções</a>
+            <button type="button" class="desmarcar" id="desmarcar-todas" hidden>Desmarcar todas</button>
+          </div>
         </section>
 
         <section class="bloco" aria-labelledby="t-voce">
@@ -284,7 +289,7 @@
     const rastreio = {};
     ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid'].forEach(k => { rastreio[k] = params.get(k) || ''; });
     const sufixo = [...params].filter(([k]) => k !== 'imoveis').map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&');
-    if (sufixo) { $('link-voltar').href = '/?' + sufixo + '#opcoes'; $('link-mais').href = '/?' + sufixo + '#opcoes'; }
+    if (sufixo) { $('link-voltar').href = '/?' + sufixo + '#opcoes'; $('link-mais').href = '/?' + sufixo + '#opcoes'; document.querySelector('a.brand').href = '/?' + sufixo; }
 
     // Opções: da URL (?imoveis=...) ou do que ficou salvo na landing.
     let lidos = (params.get('imoveis') || '').split(',').filter(Boolean);
@@ -345,8 +350,14 @@
       const inc = $('incluir-anuncio');
       if (inc) inc.addEventListener('click', () => { escolhas.push(MIX.anuncio); if (!primeiro) primeiro = MIX.anuncio; salvar(); renderEscolhas(); });
       if (escolhas.length) marcar($('q-opcoes'), true);
+      $('desmarcar-todas').hidden = escolhas.length < 2;
       renderResumo();
     }
+
+    $('desmarcar-todas').addEventListener('click', () => {
+      escolhas = []; primeiro = '';
+      salvar(); renderEscolhas();
+    });
 
     function renderResumo() {
       const p = MIX.porCodigo(primeiro);
