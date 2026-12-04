@@ -214,6 +214,10 @@
     .btn-laranja { background: var(--orange); color: #fff; box-shadow: 0 8px 20px rgba(239, 98, 54, .32); }
     .btn-laranja:hover { background: var(--orange-ink); }
     .btn-laranja:disabled { opacity: .75; cursor: wait; }
+    /* "Revisar minhas opções": amarelo, letra preta, sem sombra, caixa alta */
+    .btn.btn-amarelo { background: #FFD60A; color: #111; box-shadow: none; text-transform: uppercase; letter-spacing: .03em; }
+    .btn.btn-amarelo:hover { background: #F2C200; }
+    .btn-amarelo .cont { background: #111; color: #FFD60A; }
     .btn-ghost { background: transparent; color: var(--muted); border: 1.5px solid var(--line); }
     .btn-ghost:hover { color: var(--ink); border-color: #bdbdbd; }
 
@@ -451,7 +455,7 @@
           <div class="opcoes" id="lista-opcoes"></div>
           <div class="revisar" id="revisar-box" hidden>
             <p class="aviso-wa" data-aviso></p>
-            <button type="button" class="btn btn-laranja btn-revisar" data-revisar>Revisar minhas opções <span class="cont" data-cont></span></button>
+            <button type="button" class="btn btn-amarelo btn-revisar" data-revisar>Revisar minhas opções <span class="cont" data-cont></span></button>
             <button type="button" class="btn-link desmarcar" id="desmarcar-todas">Desmarcar todas</button>
           </div>
         </section>
@@ -626,7 +630,7 @@
   <div class="barra">
     <div class="pv"><small id="barra-resumo"></small><b id="barra-preco"></b></div>
     <button type="button" class="btn btn-laranja" data-abrir-form id="barra-agendar">Agendar visita</button>
-    <button type="button" class="btn btn-laranja" data-revisar id="barra-revisar" hidden>Revisar minhas opções <span class="cont" data-cont></span></button>
+    <button type="button" class="btn btn-amarelo" data-revisar id="barra-revisar" hidden>Revisar minhas opções <span class="cont" data-cont></span></button>
   </div>
 
   <footer class="empresa">
