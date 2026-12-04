@@ -100,10 +100,15 @@
 //   Também vai para a planilha: CADASTROS → "codImobziInteresse" (códigos
 //   Imobzi dos imóveis que o cliente marcou, o da 1ª visita primeiro),
 //   AGENDAMENTOS → "codImobzi", e aparece nos e-mails da equipe e no dossiê.
+//
+// VÍDEO DO YOUTUBE: coluna "video" (S) da aba PORTFOLIO, campo "Vídeo do
+//   YouTube" no ADM (só imóvel ISCA, em "Página do anúncio"). Aceita link de
+//   Shorts, youtu.be, watch?v= ou embed. O site mostra o vídeo em formato
+//   vertical (9:16) com a capa do YouTube; só toca quando o cliente clica.
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-04.11';
+var VERSAO_CODIGO = '2026-12-04.12';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -780,7 +785,7 @@ var ABA_PORTFOLIO = 'PORTFOLIO';
 // As colunas depois de atualizadoEm são os dados PÚBLICOS que o site mostra
 // na lista de opções (a descricao é só interna/IA e nunca vai para o site).
 var CAB_PORTFOLIO = ['idImovel', 'papel', 'titulo', 'descricao', 'ativo', 'criadoEm', 'atualizadoEm',
-  'preco', 'area', 'quartos', 'vagas', 'situacao', 'ocupacao', 'destaque', 'pagina', 'fotos', 'precoOriginal', 'codImobzi'];
+  'preco', 'area', 'quartos', 'vagas', 'situacao', 'ocupacao', 'destaque', 'pagina', 'fotos', 'precoOriginal', 'codImobzi', 'video'];
 var SITUACOES = ['Novo', 'Revenda'];
 var CACHE_MIX = 'mix_publico_v4';
 var PAPEIS = { ISCA: 'ISCA', AFIM: 'AFIM' };
@@ -889,6 +894,16 @@ function precoOriginal_(im) {
 // Código do imóvel no Imobzi (CRM da imobiliária): texto curto, digitado no ADM.
 function codImobzi_(im) { return texto_(im && im.codImobzi, 30); }
 
+// Link do YouTube → ID do vídeo (11 caracteres). Aceita youtube.com/shorts/ID,
+// youtu.be/ID, watch?v=ID, embed/ID, live/ID ou o ID sozinho. Inválido → ''.
+function idVideo_(v) {
+  var t = String(v == null ? '' : v).trim();
+  if (!t) return '';
+  if (/^[A-Za-z0-9_-]{11}$/.test(t)) return t;
+  var m = t.match(/^(?:https?:\/\/)?(?:(?:www|m|music)\.)?(?:youtube(?:-nocookie)?\.com\/(?:shorts\/|embed\/|live\/|v\/|watch\?(?:[^#]*&)?v=)|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/i);
+  return m ? m[1] : '';
+}
+
 // "0123" viraria o número 123 no Sheets: o apóstrofo guarda como texto.
 function celulaImobzi_(c) { return /^0\d/.test(c) ? "'" + c : c; }
 
@@ -934,6 +949,8 @@ function salvarImovel_(im) {
   var papel = PAPEIS[String(im.papel || '').toUpperCase()];
   if (!titulo) return { ok: false, erro: 'titulo_obrigatorio' };
   if (!papel) return { ok: false, erro: 'papel_invalido' };
+  var idv = papel === PAPEIS.ISCA ? idVideo_(im.video) : '';
+  if (papel === PAPEIS.ISCA && String(im.video || '').trim() && !idv) return { ok: false, erro: 'video_invalido' };
 
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { ok: false, erro: 'servidor_ocupado' };
@@ -961,6 +978,8 @@ function salvarImovel_(im) {
     reg.precoOriginal = precoOriginal_(im) || '';
     reg.codImobzi = codImobzi_(im);
     reg.codImobzi = celulaImobzi_(reg.codImobzi);
+    // Vídeo só vale para ISCA (é a página do anúncio); guarda o link limpo.
+    reg.video = idv ? 'https://youtube.com/shorts/' + idv : '';
     reg.area = numero_(im.area) || '';
     reg.quartos = texto_(im.quartos, 60);
     reg.vagas = numero_(im.vagas) === null ? '' : numero_(im.vagas);
@@ -1097,6 +1116,7 @@ function paginaPublica_(id) {
       vagas: numero_(alvo.vagas), situacao: SITUACOES.indexOf(String(alvo.situacao)) >= 0 ? String(alvo.situacao) : '',
       ocupacao: String(alvo.ocupacao || ''), destaque: String(alvo.destaque || ''),
       fotos: alvo.fotos,
+      video: idVideo_(alvo.video),
       pagina: limparPagina_(alvo.pagina)
     };
   }

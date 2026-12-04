@@ -338,6 +338,7 @@
       <details class="pg-box" hidden>
         <summary>Página do anúncio <small>— o que aparece em lidderimoveis.com/?id=<span class="pg-cod">…</span></small></summary>
         <div class="pg-grid">
+          <label class="larga"><span>Vídeo do YouTube (link — de preferência gravado em pé/vertical)</span><input class="input" data-campo="video" maxlength="200" inputmode="url" autocomplete="off" placeholder="https://youtube.com/shorts/… ou https://youtu.be/…"></label>
           <label class="larga"><span>Manchete (título grande da página)</span><input class="input" data-pg="manchete" maxlength="140" placeholder="Apartamento de 3 quartos com vista definitiva para o Parque Flamboyant"></label>
           <label><span>Localização curta (bairro · cidade)</span><input class="input" data-pg="local" maxlength="80" placeholder="Jardim Goiás · Goiânia-GO"></label>
           <label><span>Andar</span><input class="input" data-pg="andar" maxlength="20" placeholder="24º"></label>
@@ -668,6 +669,12 @@
       if (!imovel.titulo) { estado(card, 'Dê um nome ao imóvel antes de salvar.', 'erro'); q('.titulo').focus(); return; }
       if (!imovel.descricao) { estado(card, 'Escreva a descrição do imóvel.', 'erro'); q('.descricao').focus(); return; }
       const reais = (t) => Number(String(t || '').replace(/[.,]\d{1,2}$/, '').replace(/\D/g, '')) || 0;
+      if (imovel.papel !== 'ISCA') imovel.video = '';
+      if (imovel.video && !/^(?:[A-Za-z0-9_-]{11}|(?:https?:\/\/)?(?:(?:www|m)\.)?(?:youtube\.com\/(?:shorts\/|embed\/|live\/|watch\?(?:[^#]*&)?v=)|youtu\.be\/)[A-Za-z0-9_-]{11}(?![A-Za-z0-9_-]).*)$/i.test(imovel.video)) {
+        card.querySelector('.pg-box').open = true;
+        estado(card, 'Link do YouTube inválido. Cole o link do vídeo (ex.: https://youtube.com/shorts/… ou https://youtu.be/…) ou deixe vazio.', 'erro');
+        q('[data-campo=video]').focus(); return;
+      }
       if (imovel.precoOriginal && reais(imovel.precoOriginal) <= reais(imovel.preco)) {
         estado(card, 'O “Preço original” deve ser maior que o “Preço” (o preço com desconto). Corrija ou deixe vazio.', 'erro');
         q('[data-campo=precoOriginal]').focus(); return;
@@ -675,7 +682,7 @@
       q('.salvar').disabled = true; q('.salvar').textContent = 'Salvando…';
       try {
         const r = await api('adm_salvar', { imovel });
-        if (!r.ok) throw new Error(r.erro === 'servidor_ocupado' ? 'Servidor ocupado, tente de novo.' : 'Não foi possível salvar (' + r.erro + ').');
+        if (!r.ok) throw new Error(r.erro === 'servidor_ocupado' ? 'Servidor ocupado, tente de novo.' : r.erro === 'video_invalido' ? 'Link do YouTube inválido.' : 'Não foi possível salvar (' + r.erro + ').');
         card.dados = r.imovel;
         q('.codigo').textContent = r.imovel.idImovel;
         q('.pg-cod').textContent = r.imovel.idImovel;
