@@ -1111,7 +1111,7 @@
     montarChips('prazos', PRAZOS, () => prazoSel, v => { prazoSel = v; });
     aplicarTudo();                   // com o que estiver guardado no aparelho (se houver)
     MIX.carregar().then(aplicarTudo); // e de novo com os dados atuais da planilha
-    if (interesse.length) { $('opcoes').hidden = false; $('ver-opcoes').setAttribute('aria-expanded', 'true'); } // voltou do /agendar/
+    // “Outras opções” ficam fechadas até o cliente clicar em “Quero ver as opções” (mesmo voltando do /agendar/ com marcações).
 
     // ── Envio (mesmo backend do cadastro) ───────────────
     async function enviar(dados) {
