@@ -255,6 +255,8 @@
     .invalid .error { display: block; }
     .invalid .input, .invalid .choice label, .invalid .quartos label, .invalid .prio { border-color: var(--danger); }
     .invalid .consent { border-color: var(--danger); }
+    .ok-msg { color: #1a7f4b; font-size: .8rem; font-weight: 600; margin-top: 6px; }
+    .consent a { color: var(--orange-ink, #C2431B); font-weight: 600; }
     .actions { display: flex; gap: 10px; margin-top: 18px; }
     .actions .btn-laranja { flex: 1; }
     .spinner { width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: gira .8s linear infinite; display: none; }
@@ -484,6 +486,12 @@
               <div class="error">Informe um número com DDD.</div>
             </div>
             <div class="field">
+              <label for="fone2">Confirme o WhatsApp</label>
+              <input class="input" type="tel" id="fone2" name="fone2" autocomplete="off" inputmode="numeric" placeholder="Digite o número de novo" maxlength="15">
+              <div class="error" id="fone2-erro" role="alert">Os números não conferem.</div>
+              <div class="ok-msg" id="fone2-ok" hidden>✓ Os números conferem</div>
+            </div>
+            <div class="field">
               <label for="email">E-mail</label>
               <input class="input" type="email" id="email" name="email" autocomplete="email" inputmode="email" placeholder="voce@email.com" maxlength="120">
               <div class="error">Informe um e-mail válido.</div>
@@ -492,7 +500,7 @@
             <div class="field">
               <label class="consent">
                 <input type="checkbox" id="consentimento" name="consentimento">
-                <span id="texto-consentimento">Autorizo a Lídder Imobiliária a usar estes dados para entrar em contato comigo e apresentar imóveis compatíveis com o que procuro.</span>
+                <span id="texto-consentimento">Autorizo a Lídder Imobiliária a usar estes dados para entrar em contato comigo e apresentar imóveis compatíveis com o que procuro, conforme a <a href="https://www.lidderimobiliaria.com.br/politica-de-privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span>
               </label>
               <div class="error">É preciso autorizar o contato para enviar.</div>
             </div>
@@ -752,6 +760,41 @@
       if (d.length > 7) v = `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`;
       fone.value = v;
     });
+    // Confirmação do WhatsApp: os dois números precisam ser iguais.
+    const fone2 = $('fone2');
+    const digitos = (el) => el.value.replace(/\D/g, '');
+    function mascarar(el) {
+      const d = digitos(el).slice(0, 11);
+      let v = d;
+      if (d.length > 2) v = `(${d.slice(0, 2)}) ${d.slice(2)}`;
+      if (d.length > 7) v = `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`;
+      el.value = v;
+    }
+    // final=false: avisa já no 1º dígito diferente; final=true: também cobra campo vazio/incompleto.
+    function conferirFone(final) {
+      const a = digitos(fone), b = digitos(fone2);
+      let erro = '';
+      if (!b) erro = final ? 'Digite o WhatsApp de novo para confirmar.' : '';
+      else {
+        const i = [...b].findIndex((c, k) => c !== a[k]);
+        if (i >= 0) erro = i >= a.length ? 'Tem dígitos a mais: os números não conferem.' : 'O ' + (i + 1) + 'º dígito não confere com o WhatsApp informado.';
+        else if (b.length < a.length && final) erro = 'Faltam dígitos: os números ainda não conferem.';
+      }
+      $('fone2-erro').textContent = erro || 'Os números não conferem.';
+      fone2.closest('.field, .q').classList.toggle('invalid', !!erro);
+      $('fone2-ok').hidden = !(b && !erro && b === a && a.length >= 10);
+      return !erro && b === a;
+    }
+    fone2.addEventListener('input', () => { mascarar(fone2); conferirFone(false); });
+    fone2.addEventListener('blur', () => { if (fone2.value) conferirFone(true); });
+    fone.addEventListener('input', () => { if (fone2.value) conferirFone(false); });
+    // Erro some assim que a pessoa corrige o campo (a checagem completa roda no envio).
+    ['nome', 'fone', 'email', 'consentimento'].forEach(id => {
+      const el = $(id); if (!el) return;
+      el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+        if (el.type === 'checkbox' ? el.checked : el.value.trim()) el.closest('.field, .q').classList.remove('invalid');
+      });
+    });
     const emailValido = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
 
     function check(el, ok) { el.closest('.field').classList.toggle('invalid', !ok); return ok; }
@@ -763,6 +806,7 @@
       const ok = [
         check($('nome'), $('nome').value.trim().length >= 2),
         check(fone, fone.value.replace(/\D/g, '').length >= 10),
+        conferirFone(true),
         check($('email'), emailValido($('email').value.trim())),
         check($('consentimento'), $('consentimento').checked)
       ];

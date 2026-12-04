@@ -107,6 +107,8 @@
     .error { display: none; color: var(--danger); font-size: .8rem; margin-top: 6px; }
     .invalid .error { display: block; }
     .invalid .input, .invalid .opt label, .invalid .prio, .invalid .consent { border-color: var(--danger); }
+    .ok-msg { color: #1a7f4b; font-size: .8rem; font-weight: 600; margin-top: 6px; }
+    .consent a { color: var(--orange-ink, #C2431B); font-weight: 600; }
     .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 
     .aviso-wa { display: flex; gap: 9px; align-items: flex-start; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #eef7f1; color: #17603d; font-size: .84rem; line-height: 1.45; }
@@ -217,13 +219,14 @@
         <section class="bloco" aria-labelledby="t-ct">
           <h2 id="t-ct"><span class="n">3</span> Seus contatos</h2>
           <p class="hint">Usamos só para confirmar a visita e enviar os detalhes das opções.</p>
+          <div class="q campo"><label for="nome">Nome</label><input class="input" id="nome" autocomplete="name" placeholder="Seu nome"><div class="error">Informe seu nome.</div></div>
           <div class="grid2">
-            <div class="q campo"><label for="nome">Nome</label><input class="input" id="nome" autocomplete="name" placeholder="Seu nome"><div class="error">Informe seu nome.</div></div>
             <div class="q campo"><label for="fone">WhatsApp <small>(com DDD)</small></label><input class="input" id="fone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="15" placeholder="(62) 90000-0000"><div class="error">Informe um número com DDD.</div></div>
+            <div class="q campo"><label for="fone2">Confirme o WhatsApp</label><input class="input" id="fone2" type="tel" inputmode="numeric" autocomplete="off" maxlength="15" placeholder="Digite o número de novo"><div class="error" id="fone2-erro" role="alert">Os números não conferem.</div><div class="ok-msg" id="fone2-ok" hidden>✓ Os números conferem</div></div>
           </div>
           <div class="q campo"><label for="email">E-mail</label><input class="input" id="email" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="voce@email.com"><div class="error">Informe um e-mail válido.</div></div>
           <div class="q">
-            <label class="consent"><input type="checkbox" id="consentimento"><span id="texto-consentimento">Autorizo a Lídder Imobiliária a usar estes dados para entrar em contato comigo e apresentar imóveis compatíveis com o que procuro.</span></label>
+            <label class="consent"><input type="checkbox" id="consentimento"><span id="texto-consentimento">Autorizo a Lídder Imobiliária a usar estes dados para entrar em contato comigo e apresentar imóveis compatíveis com o que procuro, conforme a <a href="https://www.lidderimobiliaria.com.br/politica-de-privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
             <div class="error">É preciso autorizar o contato para enviar.</div>
           </div>
           <div class="hp" aria-hidden="true"><label for="website">Não preencha</label><input type="text" id="website" tabindex="-1" autocomplete="off"></div>
@@ -410,6 +413,42 @@
       fone.value = v;
     });
 
+    // Confirmação do WhatsApp: os dois números precisam ser iguais.
+    const fone2 = $('fone2');
+    const digitos = (el) => el.value.replace(/\D/g, '');
+    function mascarar(el) {
+      const d = digitos(el).slice(0, 11);
+      let v = d;
+      if (d.length > 2) v = `(${d.slice(0, 2)}) ${d.slice(2)}`;
+      if (d.length > 7) v = `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`;
+      el.value = v;
+    }
+    // final=false: avisa já no 1º dígito diferente; final=true: também cobra campo vazio/incompleto.
+    function conferirFone(final) {
+      const a = digitos(fone), b = digitos(fone2);
+      let erro = '';
+      if (!b) erro = final ? 'Digite o WhatsApp de novo para confirmar.' : '';
+      else {
+        const i = [...b].findIndex((c, k) => c !== a[k]);
+        if (i >= 0) erro = i >= a.length ? 'Tem dígitos a mais: os números não conferem.' : 'O ' + (i + 1) + 'º dígito não confere com o WhatsApp informado.';
+        else if (b.length < a.length && final) erro = 'Faltam dígitos: os números ainda não conferem.';
+      }
+      $('fone2-erro').textContent = erro || 'Os números não conferem.';
+      fone2.closest('.field, .q').classList.toggle('invalid', !!erro);
+      $('fone2-ok').hidden = !(b && !erro && b === a && a.length >= 10);
+      return !erro && b === a;
+    }
+    fone2.addEventListener('input', () => { mascarar(fone2); conferirFone(false); });
+    fone2.addEventListener('blur', () => { if (fone2.value) conferirFone(true); });
+    fone.addEventListener('input', () => { if (fone2.value) conferirFone(false); });
+    // Erro some assim que a pessoa corrige o campo (a checagem completa roda no envio).
+    ['nome', 'fone', 'email', 'consentimento'].forEach(id => {
+      const el = $(id); if (!el) return;
+      el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+        if (el.type === 'checkbox' ? el.checked : el.value.trim()) el.closest('.field, .q').classList.remove('invalid');
+      });
+    });
+
     function marcar(el, ok) { el.classList.toggle('invalid', !ok); return ok; }
     const emailValido = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
     function validar() {
@@ -421,6 +460,7 @@
         [$('q-motivo'), motivo.value.trim().length > 0],
         [$('nome').closest('.q'), $('nome').value.trim().length >= 2],
         [fone.closest('.q'), fone.value.replace(/\D/g, '').length >= 10],
+        [fone2.closest('.q'), conferirFone(true)],
         [$('email').closest('.q'), emailValido($('email').value.trim())],
         [$('consentimento').closest('.q'), $('consentimento').checked]
       ];
