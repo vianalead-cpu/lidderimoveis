@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lídder Imobiliária — Encontre o imóvel certo para o seu momento</title>
+  <meta name="description" content="Conte o que você procura e receba opções de imóveis compatíveis com o seu momento.">
+  <meta name="theme-color" content="#404040">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <style>
+    /* Identidade visual Lidder: grafite #404040, laranja #EF6236, faixa #565658, branco. */
+    :root {
+      --charcoal: #404040;
+      --charcoal-2: #2f2f2f;
+      --band: #565658;
+      --ink: #262626;
+      --muted: #666666;
+      --line: #e2e2e2;
+      --bg: #f3f3f3;
+      --card: #ffffff;
+      --orange: #EF6236;
+      --orange-light: #F47A52; /* laranja para texto sobre o grafite */
+      --orange-ink: #C2431B;   /* laranja para texto sobre fundo claro */
+      --orange-soft: #fff1ec;
+      --danger: #c0392b;
+      --ok: #1f9d63;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    html, body { margin: 0; }
+    body {
+      min-height: 100vh; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+      color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased;
+    }
+    .layout { min-height: 100vh; display: grid; grid-template-columns: 1fr; }
+    @media (min-width: 960px) { .layout { grid-template-columns: 5fr 6fr; } }
+
+    /* ── Painel da marca ───────────────────────────── */
+    .hero {
+      position: relative; overflow: hidden; color: #fff;
+      background: var(--charcoal); /* mesmo grafite do fundo do logo */
+      padding: 22px 24px 40px; display: flex; flex-direction: column; gap: 26px;
+    }
+    @media (min-width: 960px) { .hero { padding: 40px 56px 48px; justify-content: space-between; } }
+    .hero > * { position: relative; z-index: 1; }
+    /* Prédios do símbolo, em contorno, como marca d'água */
+    .hero-art { position: absolute; z-index: 0; right: -40px; bottom: -30px; width: 260px; height: auto; opacity: .13; pointer-events: none; }
+    @media (min-width: 960px) { .hero-art { width: 380px; right: -50px; bottom: -40px; } }
+
+    /* Logo: recorte da arte original, sem a borda da imagem */
+    .brand { display: block; width: 168px; aspect-ratio: 1600 / 655; overflow: hidden; }
+    .brand img { display: block; width: 125%; height: auto; margin: -5.3125% 0 0 -12.5%; }
+    @media (min-width: 960px) { .brand { width: 220px; } }
+
+    .eyebrow {
+      display: inline-block; margin-bottom: 16px; padding: 6px 12px; background: var(--band); color: #fff;
+      font-size: .72rem; font-weight: 700; letter-spacing: .28em; text-transform: uppercase;
+    }
+    .hero h1 { margin: 0; font-size: clamp(1.7rem, 3.4vw, 2.6rem); line-height: 1.15; letter-spacing: -.01em; max-width: 16ch; }
+    .hero h1 em { font-style: normal; color: var(--orange-light); }
+    .hero p.lead { margin: 14px 0 0; color: #d6d6d6; font-size: 1.02rem; line-height: 1.55; max-width: 44ch; }
+    .benefits { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+    .benefits li { display: flex; gap: 12px; align-items: flex-start; color: #e4e4e4; font-size: .95rem; line-height: 1.45; }
+    .benefits svg { flex-shrink: 0; margin-top: 1px; }
+    @media (max-width: 959px) { .benefits { display: none; } }
+
+    /* ── Formulário ───────────────────────────────── */
+    .panel { display: flex; align-items: flex-start; justify-content: center; padding: 0 16px 40px; }
+    @media (min-width: 960px) { .panel { align-items: center; padding: 48px; } }
+    .card {
+      width: 100%; max-width: 520px; background: var(--card); border-radius: var(--radius);
+      box-shadow: 0 20px 50px rgba(40, 40, 40, .10), 0 2px 6px rgba(40, 40, 40, .05);
+      padding: 28px 24px 24px; margin-top: -18px; position: relative; border-top: 4px solid var(--orange);
+    }
+    @media (min-width: 960px) { .card { margin-top: 0; padding: 36px 36px 30px; } }
+
+    .progress { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+    .progress-bar { flex: 1; height: 6px; background: #eeeeee; border-radius: 99px; overflow: hidden; }
+    .progress-bar span { display: block; height: 100%; width: 33.3%; background: linear-gradient(90deg, var(--orange), #f58a62); border-radius: 99px; transition: width .35s ease; }
+    .progress-label { font-size: .8rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+    .step { display: none; animation: entra .3s ease; }
+    .step.active { display: block; }
+    @keyframes entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .step { animation: none; } .progress-bar span { transition: none; } }
+
+    .step h2 { margin: 0 0 6px; font-size: 1.35rem; letter-spacing: -.01em; }
+    .step .hint { margin: 0 0 20px; color: var(--muted); font-size: .95rem; line-height: 1.5; }
+
+    /* Cartões de objetivo */
+    .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .choice { position: relative; }
+    .choice input { position: absolute; opacity: 0; pointer-events: none; }
+    .choice label {
+      display: flex; flex-direction: column; gap: 10px; height: 100%; cursor: pointer;
+      border: 1.5px solid var(--line); border-radius: 14px; padding: 18px 16px; background: #fff;
+      transition: border-color .15s, box-shadow .15s, background .15s, transform .15s;
+    }
+    .choice label:hover { border-color: #bdbdbd; transform: translateY(-1px); }
+    .choice .ico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: #f1f1f1; color: var(--charcoal); }
+    .choice strong { font-size: 1.02rem; }
+    .choice small { color: var(--muted); font-size: .84rem; line-height: 1.4; }
+    .choice input:checked + label { border-color: var(--orange); background: var(--orange-soft); box-shadow: 0 0 0 3px rgba(239, 98, 54, .14); }
+    .choice input:checked + label .ico { background: var(--orange); color: #fff; }
+    .choice input:focus-visible + label { outline: 3px solid rgba(239, 98, 54, .45); outline-offset: 2px; }
+    @media (max-width: 380px) { .choices { grid-template-columns: 1fr; } }
+
+    /* Campos */
+    .field { margin-bottom: 16px; }
+    .field > label, .label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: 7px; }
+    .input {
+      width: 100%; padding: 13px 14px; font: inherit; font-size: 1rem; color: inherit; background: #fff;
+      border: 1.5px solid var(--line); border-radius: 11px; transition: border-color .15s, box-shadow .15s;
+    }
+    .input::placeholder { color: #9a9a9a; }
+    .input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 4px rgba(239, 98, 54, .12); }
+    textarea.input { min-height: 118px; resize: vertical; line-height: 1.5; }
+    .counter { text-align: right; font-size: .75rem; color: #9a9a9a; margin-top: 4px; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+    .chip {
+      font: inherit; font-size: .85rem; padding: 7px 12px; border-radius: 99px; cursor: pointer;
+      border: 1px solid var(--line); background: #fff; color: #3a3a3a; transition: all .15s;
+    }
+    .chip:hover { border-color: var(--orange); color: var(--orange-ink); }
+    .chip[aria-pressed="true"] { background: var(--orange-soft); border-color: var(--orange); color: var(--orange-ink); }
+
+    .consent { display: flex; gap: 11px; align-items: flex-start; cursor: pointer; font-size: .86rem; color: #505050; line-height: 1.45; padding: 12px 14px; border-radius: 11px; background: #f7f7f7; border: 1.5px solid transparent; }
+    .consent input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--orange); flex-shrink: 0; }
+
+    .error { display: none; color: var(--danger); font-size: .82rem; margin-top: 6px; }
+    .invalid .error { display: block; }
+    .invalid .input, .invalid .choice label { border-color: var(--danger); }
+    .invalid .consent { border-color: var(--danger); }
+
+    /* Ações */
+    .actions { display: flex; gap: 10px; margin-top: 22px; }
+    .btn {
+      font: inherit; font-weight: 700; font-size: 1rem; border-radius: 12px; padding: 14px 18px; cursor: pointer; border: 0;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background .15s, transform .1s, opacity .15s;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { flex: 1; color: #fff; background: var(--charcoal); }
+    .btn-primary:hover { background: var(--charcoal-2); }
+    .btn-primary:disabled { opacity: .7; cursor: wait; }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1.5px solid var(--line); }
+    .btn-ghost:hover { color: var(--ink); border-color: #bdbdbd; }
+    .spinner { width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: gira .8s linear infinite; display: none; }
+    .sending .spinner { display: inline-block; }
+    @keyframes gira { to { transform: rotate(360deg); } }
+
+    .send-error { display: none; margin: 14px 0 0; padding: 11px 13px; border-radius: 10px; background: #fdecea; color: var(--danger); font-size: .88rem; line-height: 1.45; }
+    .secure { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 16px; font-size: .78rem; color: #8a8a8a; }
+
+    .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+    /* Sucesso */
+    .success { display: none; text-align: center; padding: 18px 4px 8px; }
+    .done .success { display: block; animation: entra .3s ease; }
+    .done form, .done .progress { display: none; }
+    .success .check { width: 68px; height: 68px; border-radius: 50%; margin: 0 auto 18px; display: grid; place-items: center; background: #e7f6ee; color: var(--ok); }
+    .success h2 { margin: 0 0 8px; font-size: 1.45rem; }
+    .success p { margin: 0 auto; color: var(--muted); line-height: 1.55; max-width: 36ch; }
+    .protocol { display: inline-block; margin-top: 18px; padding: 8px 14px; border-radius: 10px; background: #f3f3f3; font-size: .85rem; color: var(--muted); }
+    .protocol b { color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <header class="hero">
+      <svg class="hero-art" viewBox="0 0 380 600" fill="none" stroke="#EF6236" stroke-width="6" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="20,145 113,104 113,572 20,540"/>
+        <polygon points="113,98 173,137 173,542 113,577"/>
+        <polygon points="176,52 291,3 291,580 176,542"/>
+        <polygon points="291,3 364,45 364,550 291,585"/>
+      </svg>
+      <a class="brand" href="/" aria-label="Lídder Imobiliária — início">
+        <img src="/assets/logo-lidder.webp" alt="Lídder Imobiliária" width="2000" height="848">
+      </a>
+      <div>
+        <span class="eyebrow">Atendimento consultivo</span>
+        <h1>Encontre o imóvel certo para o <em>seu momento</em>.</h1>
+        <p class="lead">Conte em poucos passos o que você procura. Nossa equipe analisa o seu perfil e apresenta as opções mais compatíveis.</p>
+      </div>
+      <ul class="benefits">
+        <li>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F47A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          Atendimento consultivo, a partir do que é importante para você.
+        </li>
+        <li>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F47A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          Opções selecionadas entre todo o portfólio, não só um imóvel.
+        </li>
+        <li>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F47A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          Seus dados usados só para o seu atendimento.
+        </li>
+      </ul>
+    </header>
+
+    <main class="panel">
+      <div class="card" id="card">
+        <div class="progress" aria-hidden="true">
+          <div class="progress-bar"><span id="barra"></span></div>
+          <div class="progress-label" id="passo-label">Passo 1 de 3</div>
+        </div>
+
+        <form id="form" novalidate>
+          <!-- PASSO 1 — Objetivo -->
+          <section class="step active" data-step="1" aria-labelledby="t1">
+            <h2 id="t1">Qual é o seu objetivo principal?</h2>
+            <p class="hint">Isso nos ajuda a indicar os imóveis certos.</p>
+            <div class="field" id="objetivo-box">
+              <div class="choices" role="radiogroup" aria-labelledby="t1">
+                <div class="choice">
+                  <input type="radio" name="objetivo" id="obj-moradia" value="moradia">
+                  <label for="obj-moradia">
+                    <span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg></span>
+                    <strong>Moradia</strong>
+                    <small>Um lugar para eu ou minha família morar.</small>
+                  </label>
+                </div>
+                <div class="choice">
+                  <input type="radio" name="objetivo" id="obj-investimento" value="investimento">
+                  <label for="obj-investimento">
+                    <span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>
+                    <strong>Investimento</strong>
+                    <small>Renda com aluguel ou valorização.</small>
+                  </label>
+                </div>
+              </div>
+              <div class="error">Escolha uma das opções.</div>
+            </div>
+          </section>
+
+          <!-- PASSO 2 — Motivo -->
+          <section class="step" data-step="2" aria-labelledby="t2">
+            <h2 id="t2">Qual o motivo da compra?</h2>
+            <p class="hint">Escreva com suas palavras. Se quiser, comece por uma das sugestões.</p>
+            <div class="chips" id="chips" aria-label="Sugestões"></div>
+            <div class="field">
+              <label for="motivo" class="sr-only">Qual o motivo da compra?</label>
+              <textarea class="input" id="motivo" name="motivo" maxlength="2000" placeholder="Ex.: Quero sair do aluguel e ter mais espaço para a família."></textarea>
+              <div class="counter"><span id="contador">0</span>/2000</div>
+              <div class="error">Conte, mesmo que brevemente, o motivo da compra.</div>
+            </div>
+          </section>
+
+          <!-- PASSO 3 — Contato -->
+          <section class="step" data-step="3" aria-labelledby="t3">
+            <h2 id="t3">Como falamos com você?</h2>
+            <p class="hint">Um especialista entra em contato pelo WhatsApp.</p>
+            <div class="field">
+              <label for="nome">Nome</label>
+              <input class="input" type="text" id="nome" name="nome" autocomplete="name" placeholder="Seu nome completo">
+              <div class="error">Informe seu nome.</div>
+            </div>
+            <div class="field">
+              <label for="fone">WhatsApp</label>
+              <input class="input" type="tel" id="fone" name="fone" autocomplete="tel" inputmode="numeric" placeholder="(00) 00000-0000" maxlength="15">
+              <div class="error">Informe um número com DDD.</div>
+            </div>
+            <div class="field">
+              <label class="consent">
+                <input type="checkbox" id="consentimento" name="consentimento">
+                <span id="texto-consentimento">Autorizo a Lídder Imobiliária a usar estes dados para entrar em contato comigo e apresentar imóveis compatíveis com o que procuro.</span>
+              </label>
+              <div class="error">É preciso autorizar o contato para enviar.</div>
+            </div>
+
+            <!-- Campo-isca: invisível para pessoas, robôs costumam preencher -->
+            <div class="hp" aria-hidden="true">
+              <label for="website">Não preencha</label>
+              <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+            </div>
+          </section>
+
+          <div class="actions">
+            <button type="button" class="btn btn-ghost" id="voltar" hidden>Voltar</button>
+            <button type="submit" class="btn btn-primary" id="avancar">
+              <span class="spinner" aria-hidden="true"></span><span id="avancar-texto">Continuar</span>
+            </button>
+          </div>
+          <p class="send-error" id="send-error" role="alert"></p>
+          <div class="secure">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            Seus dados ficam protegidos e não são compartilhados.
+          </div>
+        </form>
+
+        <div class="success" role="status" aria-live="polite">
+          <div class="check"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
+          <h2 id="sucesso-titulo">Recebemos seu cadastro!</h2>
+          <p>Um especialista vai analisar o seu perfil e falar com você pelo WhatsApp em breve.</p>
+          <div class="protocol" id="protocolo" hidden>Protocolo <b id="protocolo-id"></b></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/config.js"></script>
+  <script>
+    // URL do App da Web vem de /config.js. Vazio = envio desativado.
+    const ENDPOINT = window.LIDDER_ENDPOINT || '';
+    // Identifica a página/imóvel de origem do cadastro.
+    const IMOVEL_ORIGEM = 'cadastro';
+    const TOTAL_PASSOS = 3;
+
+    const SUGESTOES = {
+      moradia: ['Sair do aluguel', 'Mais espaço para a família', 'Mudança de bairro ou cidade', 'Primeiro imóvel', 'Mais segurança e lazer'],
+      investimento: ['Renda com aluguel', 'Valorização no longo prazo', 'Diversificar investimentos', 'Imóvel na planta', 'Proteger o patrimônio']
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const form = $('form');
+    const fone = $('fone');
+    const motivo = $('motivo');
+    const botao = $('avancar');
+    const erroEnvio = $('send-error');
+    let passo = 1;
+
+    // Mesma chave em todas as tentativas deste preenchimento: o servidor
+    // reconhece reenvios e não duplica o cadastro.
+    const novaChave = () => (crypto.randomUUID ? crypto.randomUUID()
+      : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12));
+    let chaveEnvio = novaChave();
+
+    // Origem da campanha (parâmetros do link do anúncio).
+    const params = new URLSearchParams(location.search);
+    const rastreio = {};
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid']
+      .forEach(k => { rastreio[k] = params.get(k) || ''; });
+
+    // ── Navegação entre passos ──────────────────────────
+    function irPara(n) {
+      passo = n;
+      document.querySelectorAll('.step').forEach(s => s.classList.toggle('active', Number(s.dataset.step) === n));
+      $('barra').style.width = (n / TOTAL_PASSOS * 100) + '%';
+      $('passo-label').textContent = 'Passo ' + n + ' de ' + TOTAL_PASSOS;
+      $('voltar').hidden = n === 1;
+      $('avancar-texto').textContent = n === TOTAL_PASSOS ? 'Enviar cadastro' : 'Continuar';
+      mostrarErro('');
+      if (n === 2) montarSugestoes();
+      const foco = { 2: motivo, 3: $('nome') }[n];
+      if (foco && window.matchMedia('(min-width: 640px)').matches) foco.focus({ preventScroll: true });
+      $('card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    $('voltar').addEventListener('click', () => irPara(passo - 1));
+
+    // Escolher o objetivo já avança.
+    form.querySelectorAll('input[name=objetivo]').forEach(r => r.addEventListener('change', () => {
+      check(r, true);
+      setTimeout(() => irPara(2), 180);
+    }));
+
+    // ── Sugestões de motivo ─────────────────────────────
+    function montarSugestoes() {
+      const lista = SUGESTOES[form.objetivo.value] || [];
+      const box = $('chips');
+      box.innerHTML = '';
+      lista.forEach(txt => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'chip'; b.textContent = txt;
+        b.setAttribute('aria-pressed', motivo.value.includes(txt) ? 'true' : 'false');
+        b.addEventListener('click', () => {
+          if (motivo.value.includes(txt)) {
+            motivo.value = motivo.value.replace(new RegExp('(^|[,.] ?)' + txt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[,.]? ?'), '$1').replace(/^[,.] ?/, '').replace(/[,\s]+$/, '').trim();
+          } else {
+            const base = motivo.value.trim();
+            motivo.value = base ? base.replace(/[.,]?$/, ', ') + txt : txt;
+          }
+          b.setAttribute('aria-pressed', motivo.value.includes(txt) ? 'true' : 'false');
+          atualizarContador();
+          check(motivo, true);
+        });
+        box.appendChild(b);
+      });
+    }
+
+    function atualizarContador() { $('contador').textContent = motivo.value.length; }
+    motivo.addEventListener('input', () => { atualizarContador(); if (motivo.value.trim()) check(motivo, true); });
+
+    // Máscara de telefone: (00) 00000-0000
+    fone.addEventListener('input', () => {
+      const d = fone.value.replace(/\D/g, '').slice(0, 11);
+      let v = d;
+      if (d.length > 2) v = `(${d.slice(0, 2)}) ${d.slice(2)}`;
+      if (d.length > 7) v = `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`;
+      fone.value = v;
+    });
+
+    function check(el, ok) {
+      el.closest('.field').classList.toggle('invalid', !ok);
+      return ok;
+    }
+
+    function validarPasso(n) {
+      if (n === 1) return check($('obj-moradia'), form.objetivo.value !== '');
+      if (n === 2) return check(motivo, motivo.value.trim().length > 0);
+      const ok = [
+        check($('nome'), $('nome').value.trim().length >= 2),
+        check(fone, fone.value.replace(/\D/g, '').length >= 10),
+        check($('consentimento'), $('consentimento').checked)
+      ];
+      const primeiro = form.querySelector('.step.active .invalid .input, .step.active .invalid input');
+      if (primeiro) primeiro.focus();
+      return ok.every(Boolean);
+    }
+
+    function mostrarErro(msg) {
+      erroEnvio.textContent = msg;
+      erroEnvio.style.display = msg ? 'block' : 'none';
+    }
+
+    // ── Envio ───────────────────────────────────────────
+    async function enviar(dados) {
+      // text/plain evita a checagem prévia de CORS que o Apps Script não atende.
+      for (let tentativa = 1; tentativa <= 2; tentativa++) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 20000);
+        try {
+          const resp = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify(dados), signal: ctrl.signal });
+          const json = await resp.json();
+          if (json.ok) return json;
+          if (json.erro !== 'servidor_ocupado') return json; // erro de validação: não adianta repetir
+        } catch (err) {
+          if (tentativa === 2) throw err;
+        } finally {
+          clearTimeout(timer);
+        }
+        await new Promise(r => setTimeout(r, 1500));
+      }
+      return { ok: false, erro: 'servidor_ocupado' };
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      mostrarErro('');
+      if (!validarPasso(passo)) return;
+      if (passo < TOTAL_PASSOS) { irPara(passo + 1); return; }
+
+      if (!ENDPOINT) {
+        mostrarErro('O envio ainda não está ativo. Tente novamente mais tarde.');
+        return;
+      }
+
+      const dados = {
+        acao: 'cadastro',
+        nome: $('nome').value.trim(),
+        telefone: fone.value.trim(),
+        motivo: motivo.value.trim(),
+        objetivo: form.objetivo.value,
+        consentimentoLGPD: $('consentimento').checked,
+        textoConsentimento: $('texto-consentimento').textContent.trim(),
+        website: $('website').value,
+        imovelOrigem: IMOVEL_ORIGEM,
+        pagina: location.href.slice(0, 300),
+        userAgent: navigator.userAgent,
+        chaveEnvio,
+        ...rastreio
+      };
+
+      botao.disabled = true;
+      botao.classList.add('sending');
+      $('avancar-texto').textContent = 'Enviando…';
+      try {
+        const r = await enviar(dados);
+        if (r.ok) {
+          const primeiroNome = dados.nome.split(/\s+/)[0];
+          $('sucesso-titulo').textContent = 'Recebemos seu cadastro, ' + primeiroNome + '!';
+          if (r.idCadastro) { $('protocolo-id').textContent = r.idCadastro; $('protocolo').hidden = false; }
+          $('card').classList.add('done');
+          chaveEnvio = novaChave();
+          return;
+        }
+        if (r.erro === 'telefone_invalido') { check(fone, false); mostrarErro('Confira o WhatsApp com DDD e tente de novo.'); }
+        else mostrarErro('Não foi possível enviar agora. Tente novamente em instantes.');
+      } catch (err) {
+        mostrarErro('Sem conexão com o servidor. Verifique sua internet e tente de novo — suas respostas continuam aqui.');
+      } finally {
+        botao.disabled = false;
+        botao.classList.remove('sending');
+        if (!$('card').classList.contains('done')) $('avancar-texto').textContent = 'Enviar cadastro';
+      }
+    });
+  </script>
+</body>
+</html>

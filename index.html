@@ -2,232 +2,347 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Lídder Imobiliária — Encontre o imóvel certo para o seu momento</title>
-  <meta name="description" content="Conte o que você procura e receba opções de imóveis compatíveis com o seu momento.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Apartamento 3 quartos com vista para o Parque Flamboyant · Jardim Goiás · Lídder Imobiliária</title>
+  <meta name="description" content="Apartamento novo de 98 m², 3 quartos (1 suíte), 2 vagas, vista definitiva para o Parque Flamboyant. Desocupado, visita no mesmo dia. Aceita financiamento.">
+  <!-- Página de demonstração (imóvel ilustrativo): fora dos buscadores até virar anúncio real. -->
+  <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#404040">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <style>
     /* Identidade visual Lidder: grafite #404040, laranja #EF6236, faixa #565658, branco. */
     :root {
-      --charcoal: #404040;
-      --charcoal-2: #2f2f2f;
-      --band: #565658;
-      --ink: #262626;
-      --muted: #666666;
-      --line: #e2e2e2;
-      --bg: #f3f3f3;
-      --card: #ffffff;
-      --orange: #EF6236;
-      --orange-light: #F47A52; /* laranja para texto sobre o grafite */
-      --orange-ink: #C2431B;   /* laranja para texto sobre fundo claro */
-      --orange-soft: #fff1ec;
-      --danger: #c0392b;
-      --ok: #1f9d63;
-      --radius: 16px;
+      --charcoal: #404040; --charcoal-2: #2f2f2f; --band: #565658;
+      --ink: #262626; --muted: #666666; --line: #e6e6e6; --bg: #f3f3f3; --card: #fff;
+      --orange: #EF6236; --orange-ink: #C2431B; --orange-soft: #fff1ec; --orange-light: #F47A52;
+      --ok: #1f9d63; --ok-soft: #e7f6ee; --danger: #c0392b;
+      --safe-b: env(safe-area-inset-bottom, 0px);
     }
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     html, body { margin: 0; }
-    body {
-      min-height: 100vh; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
-      color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased;
-    }
-    .layout { min-height: 100vh; display: grid; grid-template-columns: 1fr; }
-    @media (min-width: 960px) { .layout { grid-template-columns: 5fr 6fr; } }
+    body { font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+    body.travado { overflow: hidden; }
+    button, input, textarea { font: inherit; color: inherit; }
+    a { color: inherit; }
 
-    /* ── Painel da marca ───────────────────────────── */
-    .hero {
-      position: relative; overflow: hidden; color: #fff;
-      background: var(--charcoal); /* mesmo grafite do fundo do logo */
-      padding: 22px 24px 40px; display: flex; flex-direction: column; gap: 26px;
-    }
-    @media (min-width: 960px) { .hero { padding: 40px 56px 48px; justify-content: space-between; } }
-    .hero > * { position: relative; z-index: 1; }
-    /* Prédios do símbolo, em contorno, como marca d'água */
-    .hero-art { position: absolute; z-index: 0; right: -40px; bottom: -30px; width: 260px; height: auto; opacity: .13; pointer-events: none; }
-    @media (min-width: 960px) { .hero-art { width: 380px; right: -50px; bottom: -40px; } }
-
-    /* Logo: recorte da arte original, sem a borda da imagem */
-    .brand { display: block; width: 168px; aspect-ratio: 1600 / 655; overflow: hidden; }
+    /* ── Topo ─────────────────────────────────────────── */
+    .demo { background: var(--band); color: #fff; font-size: .72rem; text-align: center; padding: 5px 12px; letter-spacing: .02em; }
+    .topo { position: sticky; top: 0; z-index: 20; background: var(--charcoal); border-bottom: 3px solid var(--orange); }
+    .topo-in { max-width: 1180px; margin: 0 auto; padding: 6px 16px; display: flex; align-items: center; gap: 12px; }
+    .brand { display: block; width: 104px; aspect-ratio: 1600 / 655; overflow: hidden; flex-shrink: 0; }
     .brand img { display: block; width: 125%; height: auto; margin: -5.3125% 0 0 -12.5%; }
-    @media (min-width: 960px) { .brand { width: 220px; } }
+    .topo .sp { flex: 1; }
+    .topo-cta { background: var(--orange); color: #fff; border: 0; border-radius: 99px; padding: 8px 14px; font-weight: 700; font-size: .85rem; cursor: pointer; }
+    .topo-cta:hover { background: var(--orange-ink); }
 
-    .eyebrow {
-      display: inline-block; margin-bottom: 16px; padding: 6px 12px; background: var(--band); color: #fff;
-      font-size: .72rem; font-weight: 700; letter-spacing: .28em; text-transform: uppercase;
+    /* ── Layout ───────────────────────────────────────── */
+    .pagina { max-width: 1180px; margin: 0 auto; }
+    @media (min-width: 980px) {
+      .pagina { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 32px; padding: 24px 24px 60px; align-items: start; }
     }
-    .hero h1 { margin: 0; font-size: clamp(1.7rem, 3.4vw, 2.6rem); line-height: 1.15; letter-spacing: -.01em; max-width: 16ch; }
-    .hero h1 em { font-style: normal; color: var(--orange-light); }
-    .hero p.lead { margin: 14px 0 0; color: #d6d6d6; font-size: 1.02rem; line-height: 1.55; max-width: 44ch; }
-    .benefits { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
-    .benefits li { display: flex; gap: 12px; align-items: flex-start; color: #e4e4e4; font-size: .95rem; line-height: 1.45; }
-    .benefits svg { flex-shrink: 0; margin-top: 1px; }
-    @media (max-width: 959px) { .benefits { display: none; } }
 
-    /* ── Formulário ───────────────────────────────── */
-    .panel { display: flex; align-items: flex-start; justify-content: center; padding: 0 16px 40px; }
-    @media (min-width: 960px) { .panel { align-items: center; padding: 48px; } }
-    .card {
-      width: 100%; max-width: 520px; background: var(--card); border-radius: var(--radius);
-      box-shadow: 0 20px 50px rgba(40, 40, 40, .10), 0 2px 6px rgba(40, 40, 40, .05);
-      padding: 28px 24px 24px; margin-top: -18px; position: relative; border-top: 4px solid var(--orange);
+    /* ── Foto ─────────────────────────────────────────── */
+    .foto { position: relative; background: #ddd; }
+    .foto img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+    @media (min-width: 980px) { .foto { border-radius: 20px; overflow: hidden; } .foto img { aspect-ratio: 16 / 10; } }
+    .selos { position: absolute; top: 12px; left: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .selo { background: rgba(38, 38, 38, .82); color: #fff; font-size: .74rem; font-weight: 700; padding: 6px 10px; border-radius: 99px; backdrop-filter: blur(4px); }
+    .selo.lar { background: var(--orange); }
+
+    /* ── Conteúdo ─────────────────────────────────────── */
+    .conteudo { position: relative; margin-top: -22px; background: var(--card); border-radius: 22px 22px 0 0; padding: 22px 18px 120px; }
+    @media (min-width: 980px) { .conteudo { margin-top: 18px; border-radius: 20px; padding: 28px 30px 30px; } }
+    .local { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .88rem; margin-bottom: 6px; }
+    h1 { margin: 0; font-size: clamp(1.35rem, 4.6vw, 1.9rem); line-height: 1.2; letter-spacing: -.01em; }
+    .preco { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 14px 0 4px; }
+    .preco b { font-size: 1.85rem; letter-spacing: -.02em; }
+    .preco span { color: var(--muted); font-size: .86rem; }
+
+    .specs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 18px 0; }
+    .spec { background: var(--bg); border-radius: 14px; padding: 12px 6px; text-align: center; }
+    .spec svg { color: var(--orange); }
+    .spec b { display: block; font-size: 1.02rem; margin-top: 4px; }
+    .spec small { color: var(--muted); font-size: .74rem; }
+
+    .pronto { border: 1.5px solid #cdebd9; background: var(--ok-soft); border-radius: 16px; padding: 14px 16px; margin: 0 0 22px; }
+    .pronto h2 { margin: 0 0 8px; font-size: .95rem; color: #17603d; display: flex; align-items: center; gap: 8px; }
+    .pulso { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 rgba(31,157,99,.5); animation: pulso 1.8s infinite; }
+    @keyframes pulso { 70% { box-shadow: 0 0 0 9px rgba(31,157,99,0); } 100% { box-shadow: 0 0 0 0 rgba(31,157,99,0); } }
+    .pronto ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+    .pronto li { display: flex; gap: 9px; align-items: flex-start; font-size: .92rem; line-height: 1.4; }
+    .pronto li svg { flex-shrink: 0; color: var(--ok); margin-top: 1px; }
+
+    .bloco { margin: 0 0 24px; }
+    .bloco h2 { font-size: 1.08rem; margin: 0 0 12px; }
+    .destaques { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+    .dest { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+    .dest .ico { width: 38px; height: 38px; border-radius: 11px; background: var(--orange-soft); color: var(--orange-ink); display: grid; place-items: center; flex-shrink: 0; }
+    .dest b { display: block; font-size: .93rem; }
+    .dest small { color: var(--muted); font-size: .82rem; line-height: 1.35; }
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tag { border: 1px solid var(--line); border-radius: 99px; padding: 7px 12px; font-size: .86rem; background: #fff; }
+    .lista-local { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+    .lista-local li { display: flex; gap: 10px; align-items: center; font-size: .93rem; }
+    .lista-local li span { width: 28px; height: 28px; border-radius: 8px; background: var(--bg); display: grid; place-items: center; color: var(--charcoal); flex-shrink: 0; }
+
+    .mais { background: var(--charcoal); color: #fff; border-radius: 18px; padding: 18px; position: relative; overflow: hidden; margin: 0 0 24px; }
+    .mais .eyebrow { display: inline-block; background: var(--band); font-size: .66rem; font-weight: 700; letter-spacing: .24em; padding: 4px 9px; margin-bottom: 10px; }
+    .mais h2 { margin: 0 0 6px; font-size: 1.1rem; }
+    .mais p { margin: 0 0 14px; color: #dcdcdc; font-size: .92rem; line-height: 1.5; }
+    .mais em { font-style: normal; color: var(--orange-light); font-weight: 700; }
+    .btn-claro { background: #fff; color: var(--charcoal); border: 0; border-radius: 12px; padding: 11px 16px; font-weight: 700; cursor: pointer; }
+    .btn-claro:hover { background: #f1f1f1; }
+
+    .faq details { border-bottom: 1px solid var(--line); padding: 12px 0; }
+    .faq summary { cursor: pointer; font-weight: 600; font-size: .95rem; list-style: none; display: flex; justify-content: space-between; gap: 10px; }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary::after { content: "+"; color: var(--orange-ink); font-weight: 700; font-size: 1.15rem; line-height: 1; }
+    .faq details[open] summary::after { content: "–"; }
+    .faq p { margin: 8px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.5; }
+    .rodape { color: #8a8a8a; font-size: .76rem; line-height: 1.5; margin-top: 18px; }
+    .rodape a { color: var(--muted); }
+
+    /* ── Barra fixa (celular) ─────────────────────────── */
+    .barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #fff; border-top: 1px solid var(--line);
+      padding: 10px 14px calc(10px + var(--safe-b)); display: flex; align-items: center; gap: 12px; box-shadow: 0 -8px 24px rgba(0,0,0,.08); }
+    .barra .pv small { display: block; color: var(--muted); font-size: .72rem; }
+    .barra .pv b { font-size: 1.12rem; }
+    .barra .btn { flex: 1; }
+    @media (min-width: 980px) { .barra { display: none; } }
+
+    .btn { font-weight: 700; font-size: 1rem; border-radius: 14px; padding: 14px 18px; cursor: pointer; border: 0;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background .15s, transform .1s; }
+    .btn:active { transform: translateY(1px); }
+    .btn-laranja { background: var(--orange); color: #fff; box-shadow: 0 8px 20px rgba(239, 98, 54, .32); }
+    .btn-laranja:hover { background: var(--orange-ink); }
+    .btn-laranja:disabled { opacity: .75; cursor: wait; }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1.5px solid var(--line); }
+    .btn-ghost:hover { color: var(--ink); border-color: #bdbdbd; }
+
+    /* ── Formulário: folha inferior no celular, cartão fixo no desktop ── */
+    .fundo { position: fixed; inset: 0; background: rgba(20, 20, 20, .5); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; }
+    .fundo.aberto { opacity: 1; pointer-events: auto; }
+    .folha { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: #fff; border-radius: 22px 22px 0 0;
+      max-height: 92vh; overflow-y: auto; padding: 8px 18px calc(18px + var(--safe-b));
+      transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1); box-shadow: 0 -10px 40px rgba(0,0,0,.2); }
+    .folha.aberta { transform: none; }
+    .alca { width: 42px; height: 5px; border-radius: 99px; background: #d5d5d5; margin: 4px auto 12px; }
+    .fechar { position: absolute; top: 10px; right: 12px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--bg); cursor: pointer; display: grid; place-items: center; }
+    @media (prefers-reduced-motion: reduce) { .folha, .fundo { transition: none; } .pulso { animation: none; } }
+    @media (min-width: 980px) {
+      .fundo { display: none; }
+      .folha { position: sticky; top: 84px; transform: none; border-radius: 20px; max-height: none; overflow: visible;
+        padding: 24px 26px 22px; box-shadow: 0 20px 50px rgba(40, 40, 40, .12); border-top: 4px solid var(--orange); z-index: 1; }
+      .alca, .fechar { display: none; }
     }
-    @media (min-width: 960px) { .card { margin-top: 0; padding: 36px 36px 30px; } }
+    .folha-mini { display: flex; gap: 12px; align-items: center; margin: 0 0 14px; padding-right: 40px; }
+    .folha-mini img { width: 64px; height: 48px; object-fit: cover; border-radius: 10px; }
+    .folha-mini b { display: block; font-size: .95rem; }
+    .folha-mini small { color: var(--muted); font-size: .8rem; }
 
-    .progress { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+    .progress { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
     .progress-bar { flex: 1; height: 6px; background: #eeeeee; border-radius: 99px; overflow: hidden; }
     .progress-bar span { display: block; height: 100%; width: 33.3%; background: linear-gradient(90deg, var(--orange), #f58a62); border-radius: 99px; transition: width .35s ease; }
-    .progress-label { font-size: .8rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .progress-label { font-size: .78rem; color: var(--muted); white-space: nowrap; }
 
-    .step { display: none; animation: entra .3s ease; }
-    .step.active { display: block; }
+    .step { display: none; }
+    .step.active { display: block; animation: entra .25s ease; }
     @keyframes entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-    @media (prefers-reduced-motion: reduce) { .step { animation: none; } .progress-bar span { transition: none; } }
+    .step h3 { margin: 0 0 4px; font-size: 1.22rem; letter-spacing: -.01em; }
+    .step .hint { margin: 0 0 16px; color: var(--muted); font-size: .92rem; line-height: 1.45; }
 
-    .step h2 { margin: 0 0 6px; font-size: 1.35rem; letter-spacing: -.01em; }
-    .step .hint { margin: 0 0 20px; color: var(--muted); font-size: .95rem; line-height: 1.5; }
-
-    /* Cartões de objetivo */
-    .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .choice { position: relative; }
     .choice input { position: absolute; opacity: 0; pointer-events: none; }
-    .choice label {
-      display: flex; flex-direction: column; gap: 10px; height: 100%; cursor: pointer;
-      border: 1.5px solid var(--line); border-radius: 14px; padding: 18px 16px; background: #fff;
-      transition: border-color .15s, box-shadow .15s, background .15s, transform .15s;
-    }
-    .choice label:hover { border-color: #bdbdbd; transform: translateY(-1px); }
-    .choice .ico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: #f1f1f1; color: var(--charcoal); }
-    .choice strong { font-size: 1.02rem; }
-    .choice small { color: var(--muted); font-size: .84rem; line-height: 1.4; }
-    .choice input:checked + label { border-color: var(--orange); background: var(--orange-soft); box-shadow: 0 0 0 3px rgba(239, 98, 54, .14); }
+    .choice label { display: flex; flex-direction: column; gap: 8px; height: 100%; cursor: pointer; border: 1.5px solid var(--line); border-radius: 14px; padding: 16px 14px; background: #fff; transition: border-color .15s, background .15s; }
+    .choice label:hover { border-color: #bdbdbd; }
+    .choice .ico { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: #f1f1f1; color: var(--charcoal); }
+    .choice strong { font-size: 1rem; }
+    .choice small { color: var(--muted); font-size: .82rem; line-height: 1.35; }
+    .choice input:checked + label { border-color: var(--orange); background: var(--orange-soft); }
     .choice input:checked + label .ico { background: var(--orange); color: #fff; }
     .choice input:focus-visible + label { outline: 3px solid rgba(239, 98, 54, .45); outline-offset: 2px; }
-    @media (max-width: 380px) { .choices { grid-template-columns: 1fr; } }
 
-    /* Campos */
-    .field { margin-bottom: 16px; }
-    .field > label, .label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: 7px; }
-    .input {
-      width: 100%; padding: 13px 14px; font: inherit; font-size: 1rem; color: inherit; background: #fff;
-      border: 1.5px solid var(--line); border-radius: 11px; transition: border-color .15s, box-shadow .15s;
-    }
+    .field { margin-bottom: 14px; }
+    .field > label { display: block; font-weight: 600; font-size: .88rem; margin-bottom: 6px; }
+    .input { width: 100%; padding: 13px 14px; font-size: 1rem; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; transition: border-color .15s, box-shadow .15s; }
     .input::placeholder { color: #9a9a9a; }
     .input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 4px rgba(239, 98, 54, .12); }
-    textarea.input { min-height: 118px; resize: vertical; line-height: 1.5; }
-    .counter { text-align: right; font-size: .75rem; color: #9a9a9a; margin-top: 4px; }
-
-    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
-    .chip {
-      font: inherit; font-size: .85rem; padding: 7px 12px; border-radius: 99px; cursor: pointer;
-      border: 1px solid var(--line); background: #fff; color: #3a3a3a; transition: all .15s;
-    }
+    textarea.input { min-height: 104px; resize: vertical; line-height: 1.5; }
+    .counter { text-align: right; font-size: .74rem; color: #9a9a9a; margin-top: 4px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+    .chip { font-size: .84rem; padding: 7px 12px; border-radius: 99px; cursor: pointer; border: 1px solid var(--line); background: #fff; color: #3a3a3a; }
     .chip:hover { border-color: var(--orange); color: var(--orange-ink); }
     .chip[aria-pressed="true"] { background: var(--orange-soft); border-color: var(--orange); color: var(--orange-ink); }
-
-    .consent { display: flex; gap: 11px; align-items: flex-start; cursor: pointer; font-size: .86rem; color: #505050; line-height: 1.45; padding: 12px 14px; border-radius: 11px; background: #f7f7f7; border: 1.5px solid transparent; }
+    .consent { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: .84rem; color: #505050; line-height: 1.45; padding: 11px 13px; border-radius: 12px; background: #f7f7f7; border: 1.5px solid transparent; }
     .consent input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--orange); flex-shrink: 0; }
-
-    .error { display: none; color: var(--danger); font-size: .82rem; margin-top: 6px; }
+    .error { display: none; color: var(--danger); font-size: .8rem; margin-top: 6px; }
     .invalid .error { display: block; }
     .invalid .input, .invalid .choice label { border-color: var(--danger); }
     .invalid .consent { border-color: var(--danger); }
-
-    /* Ações */
-    .actions { display: flex; gap: 10px; margin-top: 22px; }
-    .btn {
-      font: inherit; font-weight: 700; font-size: 1rem; border-radius: 12px; padding: 14px 18px; cursor: pointer; border: 0;
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background .15s, transform .1s, opacity .15s;
-    }
-    .btn:active { transform: translateY(1px); }
-    .btn-primary { flex: 1; color: #fff; background: var(--charcoal); }
-    .btn-primary:hover { background: var(--charcoal-2); }
-    .btn-primary:disabled { opacity: .7; cursor: wait; }
-    .btn-ghost { background: transparent; color: var(--muted); border: 1.5px solid var(--line); }
-    .btn-ghost:hover { color: var(--ink); border-color: #bdbdbd; }
-    .spinner { width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: gira .8s linear infinite; display: none; }
+    .actions { display: flex; gap: 10px; margin-top: 18px; }
+    .actions .btn-laranja { flex: 1; }
+    .spinner { width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: gira .8s linear infinite; display: none; }
     .sending .spinner { display: inline-block; }
     @keyframes gira { to { transform: rotate(360deg); } }
-
-    .send-error { display: none; margin: 14px 0 0; padding: 11px 13px; border-radius: 10px; background: #fdecea; color: var(--danger); font-size: .88rem; line-height: 1.45; }
-    .secure { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 16px; font-size: .78rem; color: #8a8a8a; }
-
+    .send-error { display: none; margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: #fdecea; color: var(--danger); font-size: .86rem; line-height: 1.45; }
+    .secure { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 14px; font-size: .76rem; color: #8a8a8a; text-align: center; }
     .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 
-    /* Sucesso */
-    .success { display: none; text-align: center; padding: 18px 4px 8px; }
+    .success { display: none; text-align: center; padding: 14px 4px 6px; }
     .done .success { display: block; animation: entra .3s ease; }
     .done form, .done .progress { display: none; }
-    .success .check { width: 68px; height: 68px; border-radius: 50%; margin: 0 auto 18px; display: grid; place-items: center; background: #e7f6ee; color: var(--ok); }
-    .success h2 { margin: 0 0 8px; font-size: 1.45rem; }
-    .success p { margin: 0 auto; color: var(--muted); line-height: 1.55; max-width: 36ch; }
-    .protocol { display: inline-block; margin-top: 18px; padding: 8px 14px; border-radius: 10px; background: #f3f3f3; font-size: .85rem; color: var(--muted); }
-    .protocol b { color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+    .success .check { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 16px; display: grid; place-items: center; background: var(--ok-soft); color: var(--ok); }
+    .success h3 { margin: 0 0 8px; font-size: 1.35rem; }
+    .success p { margin: 0 auto; color: var(--muted); line-height: 1.55; max-width: 34ch; }
+    .protocol { display: inline-block; margin-top: 16px; padding: 8px 14px; border-radius: 10px; background: var(--bg); font-size: .85rem; color: var(--muted); }
+    .protocol b { color: var(--ink); letter-spacing: .02em; }
   </style>
 </head>
 <body>
-  <div class="layout">
-    <header class="hero">
-      <svg class="hero-art" viewBox="0 0 380 600" fill="none" stroke="#EF6236" stroke-width="6" stroke-linejoin="round" aria-hidden="true">
-        <polygon points="20,145 113,104 113,572 20,540"/>
-        <polygon points="113,98 173,137 173,542 113,577"/>
-        <polygon points="176,52 291,3 291,580 176,542"/>
-        <polygon points="291,3 364,45 364,550 291,585"/>
-      </svg>
-      <a class="brand" href="/" aria-label="Lídder Imobiliária — início">
-        <img src="/assets/logo-lidder.webp" alt="Lídder Imobiliária" width="2000" height="848">
-      </a>
-      <div>
-        <span class="eyebrow">Atendimento consultivo</span>
-        <h1>Encontre o imóvel certo para o <em>seu momento</em>.</h1>
-        <p class="lead">Conte em poucos passos o que você procura. Nossa equipe analisa o seu perfil e apresenta as opções mais compatíveis.</p>
-      </div>
-      <ul class="benefits">
-        <li>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F47A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-          Atendimento consultivo, a partir do que é importante para você.
-        </li>
-        <li>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F47A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-          Opções selecionadas entre todo o portfólio, não só um imóvel.
-        </li>
-        <li>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F47A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-          Seus dados usados só para o seu atendimento.
-        </li>
-      </ul>
-    </header>
+  <div class="demo">Página de demonstração · imóvel e foto ilustrativos</div>
+  <header class="topo">
+    <div class="topo-in">
+      <a class="brand" href="/" aria-label="Lídder Imobiliária — início"><img src="/assets/logo-lidder.webp" alt="Lídder Imobiliária" width="2000" height="848"></a>
+      <span class="sp"></span>
+      <button type="button" class="topo-cta" data-abrir-form>Agendar visita</button>
+    </div>
+  </header>
 
-    <main class="panel">
-      <div class="card" id="card">
+  <div class="pagina">
+    <main>
+      <div class="foto">
+        <img src="/assets/imoveis/EXE-01.svg" alt="Fachada do edifício do apartamento, ao lado do Parque Flamboyant (foto ilustrativa)" width="1200" height="800">
+        <div class="selos">
+          <span class="selo lar">Novo · nunca habitado</span>
+          <span class="selo">Vista para o parque</span>
+        </div>
+      </div>
+
+      <article class="conteudo">
+        <div class="local">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+          Jardim Goiás · Goiânia-GO
+        </div>
+        <h1>Apartamento de 3 quartos com vista definitiva para o Parque Flamboyant</h1>
+        <div class="preco">
+          <b>R$ 949.000</b>
+          <span>Condomínio aprox. R$ 780/mês · IPTU aprox. R$ 2.600/ano</span>
+        </div>
+
+        <div class="specs" aria-label="Características principais">
+          <div class="spec">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h18v18H3z"/><path d="M3 9h6V3M15 21v-6h6"/></svg>
+            <b>98 m²</b><small>privativos</small>
+          </div>
+          <div class="spec">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6"/><path d="M3 18h18M5 10V6h14v4"/></svg>
+            <b>3 quartos</b><small>1 suíte</small>
+          </div>
+          <div class="spec">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14M6 17l1.5-6h9L18 17"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg>
+            <b>2 vagas</b><small>garagem</small>
+          </div>
+          <div class="spec">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V3h12v18"/><path d="M10 7h4M10 11h4M10 15h4"/></svg>
+            <b>24º</b><small>andar</small>
+          </div>
+        </div>
+
+        <section class="pronto" aria-labelledby="t-pronto">
+          <h2 id="t-pronto"><span class="pulso" aria-hidden="true"></span> Pronto para visitar</h2>
+          <ul>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Desocupado, com a chave na imobiliária: visita no mesmo dia.</li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Aceita financiamento bancário.</li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Documentação livre de pendências: matrícula individualizada, habite-se, IPTU e condomínio em dia.</li>
+          </ul>
+        </section>
+
+        <section class="bloco" aria-labelledby="t-dest">
+          <h2 id="t-dest">Destaques do apartamento</h2>
+          <div class="destaques">
+            <div class="dest"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg></span><div><b>Vista definitiva</b><small>Para o Parque Flamboyant, com sol da manhã.</small></div></div>
+            <div class="dest"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h16M6 11l1 9h10l1-9M9 7a3 3 0 0 1 6 0"/></svg></span><div><b>Varanda gourmet</b><small>Com churrasqueira, integrada à sala.</small></div></div>
+            <div class="dest"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></span><div><b>Novo, nunca habitado</b><small>Entregue em 2025. Sem reforma para fazer.</small></div></div>
+            <div class="dest"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v10H3z"/><path d="M7 12h10"/></svg></span><div><b>Pronto para climatizar</b><small>Ponto de ar-condicionado em todos os quartos.</small></div></div>
+            <div class="dest"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8v13H3V8M1 3h22v5H1z"/><path d="M10 12h4"/></svg></span><div><b>Depósito privativo</b><small>E piso porcelanato em todo o apartamento.</small></div></div>
+          </div>
+        </section>
+
+        <section class="bloco" aria-labelledby="t-lazer">
+          <h2 id="t-lazer">Lazer do condomínio</h2>
+          <div class="tags">
+            <span class="tag">Piscina adulto</span><span class="tag">Piscina infantil</span><span class="tag">Academia</span>
+            <span class="tag">Salão de festas</span><span class="tag">Espaço pet</span><span class="tag">Quadra de areia</span>
+          </div>
+        </section>
+
+        <section class="bloco" aria-labelledby="t-local">
+          <h2 id="t-local">Localização</h2>
+          <ul class="lista-local">
+            <li><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22V12M7 12a5 5 0 1 1 10 0z"/></svg></span> A 2 quadras do Parque Flamboyant</li>
+            <li><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14h18V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg></span> Perto do Shopping Flamboyant</li>
+            <li><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19 10 5M20 19 14 5M12 7v2M12 13v2"/></svg></span> Acesso rápido à Av. Jamel Cecílio</li>
+          </ul>
+        </section>
+
+        <section class="mais" aria-labelledby="t-mais">
+          <span class="eyebrow">MAIS OPÇÕES</span>
+          <h2 id="t-mais">Não é exatamente o que você procura?</h2>
+          <p>Temos <em>outros 6 apartamentos</em> de 2 e 3 quartos no Jardim Goiás, de <em>R$ 705 mil a R$ 985 mil</em> — novos e de terceiros. Conte o que você precisa e enviamos os mais compatíveis.</p>
+          <button type="button" class="btn-claro" data-abrir-form>Quero receber as opções</button>
+        </section>
+
+        <section class="bloco faq" aria-labelledby="t-faq">
+          <h2 id="t-faq">Perguntas frequentes</h2>
+          <details><summary>Aceita financiamento?</summary><p>Sim, o imóvel aceita financiamento bancário. No atendimento, o especialista explica o passo a passo com o banco de sua preferência.</p></details>
+          <details><summary>Posso visitar hoje?</summary><p>Sim. O apartamento está desocupado e a chave fica na imobiliária, então dá para visitar no mesmo dia, com horário combinado pelo WhatsApp.</p></details>
+          <details><summary>A documentação está em ordem?</summary><p>Sim: matrícula individualizada, habite-se, IPTU e condomínio em dia, sem pendências.</p></details>
+          <details><summary>Quanto custam condomínio e IPTU?</summary><p>Condomínio aproximado de R$ 780 por mês e IPTU aproximado de R$ 2.600 por ano.</p></details>
+        </section>
+
+        <p class="rodape">Valores e condições sujeitos a confirmação no atendimento. Imagens ilustrativas.
+          Seus dados são usados só para o seu atendimento pela Lídder Imobiliária. <a href="/cadastro/">Procura outro tipo de imóvel?</a></p>
+      </article>
+    </main>
+
+    <!-- Formulário: folha inferior no celular / cartão fixo no desktop -->
+    <div class="fundo" id="fundo"></div>
+    <aside class="folha" id="folha" aria-label="Agendar visita" tabindex="-1">
+      <div class="alca" aria-hidden="true"></div>
+      <button type="button" class="fechar" id="fechar" aria-label="Fechar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <div id="card">
+        <div class="folha-mini">
+          <img src="/assets/imoveis/EXE-01.svg" alt="">
+          <div><b>Apto 3 quartos · 98 m²</b><small>Jardim Goiás · R$ 949.000</small></div>
+        </div>
         <div class="progress" aria-hidden="true">
           <div class="progress-bar"><span id="barra"></span></div>
           <div class="progress-label" id="passo-label">Passo 1 de 3</div>
         </div>
 
         <form id="form" novalidate>
-          <!-- PASSO 1 — Objetivo -->
           <section class="step active" data-step="1" aria-labelledby="t1">
-            <h2 id="t1">Qual é o seu objetivo principal?</h2>
-            <p class="hint">Isso nos ajuda a indicar os imóveis certos.</p>
+            <h3 id="t1">Agende sua visita</h3>
+            <p class="hint">Leva menos de 1 minuto. Para começar: você busca o imóvel para…</p>
             <div class="field" id="objetivo-box">
               <div class="choices" role="radiogroup" aria-labelledby="t1">
                 <div class="choice">
                   <input type="radio" name="objetivo" id="obj-moradia" value="moradia">
                   <label for="obj-moradia">
-                    <span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg></span>
-                    <strong>Moradia</strong>
-                    <small>Um lugar para eu ou minha família morar.</small>
+                    <span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg></span>
+                    <strong>Morar</strong><small>Para mim ou minha família.</small>
                   </label>
                 </div>
                 <div class="choice">
                   <input type="radio" name="objetivo" id="obj-investimento" value="investimento">
                   <label for="obj-investimento">
-                    <span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>
-                    <strong>Investimento</strong>
-                    <small>Renda com aluguel ou valorização.</small>
+                    <span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>
+                    <strong>Investir</strong><small>Aluguel ou valorização.</small>
                   </label>
                 </div>
               </div>
@@ -235,31 +350,29 @@
             </div>
           </section>
 
-          <!-- PASSO 2 — Motivo -->
           <section class="step" data-step="2" aria-labelledby="t2">
-            <h2 id="t2">Qual o motivo da compra?</h2>
-            <p class="hint">Escreva com suas palavras. Se quiser, comece por uma das sugestões.</p>
+            <h3 id="t2">O que faz este imóvel chamar sua atenção?</h3>
+            <p class="hint">Toque nas opções ou escreva com suas palavras.</p>
             <div class="chips" id="chips" aria-label="Sugestões"></div>
             <div class="field">
-              <label for="motivo" class="sr-only">Qual o motivo da compra?</label>
-              <textarea class="input" id="motivo" name="motivo" maxlength="2000" placeholder="Ex.: Quero sair do aluguel e ter mais espaço para a família."></textarea>
+              <label for="motivo" class="sr-only">Motivo da compra</label>
+              <textarea class="input" id="motivo" name="motivo" maxlength="2000" placeholder="Ex.: Quero sair do aluguel e morar perto do parque com a família."></textarea>
               <div class="counter"><span id="contador">0</span>/2000</div>
-              <div class="error">Conte, mesmo que brevemente, o motivo da compra.</div>
+              <div class="error">Conte, mesmo que brevemente, o que você procura.</div>
             </div>
           </section>
 
-          <!-- PASSO 3 — Contato -->
           <section class="step" data-step="3" aria-labelledby="t3">
-            <h2 id="t3">Como falamos com você?</h2>
-            <p class="hint">Um especialista entra em contato pelo WhatsApp.</p>
+            <h3 id="t3">Para onde mandamos os horários?</h3>
+            <p class="hint">Um especialista chama você no WhatsApp para combinar a visita.</p>
             <div class="field">
               <label for="nome">Nome</label>
-              <input class="input" type="text" id="nome" name="nome" autocomplete="name" placeholder="Seu nome completo">
+              <input class="input" type="text" id="nome" name="nome" autocomplete="name" placeholder="Seu nome">
               <div class="error">Informe seu nome.</div>
             </div>
             <div class="field">
               <label for="fone">WhatsApp</label>
-              <input class="input" type="tel" id="fone" name="fone" autocomplete="tel" inputmode="numeric" placeholder="(00) 00000-0000" maxlength="15">
+              <input class="input" type="tel" id="fone" name="fone" autocomplete="tel" inputmode="numeric" placeholder="(62) 90000-0000" maxlength="15">
               <div class="error">Informe um número com DDD.</div>
             </div>
             <div class="field">
@@ -269,8 +382,6 @@
               </label>
               <div class="error">É preciso autorizar o contato para enviar.</div>
             </div>
-
-            <!-- Campo-isca: invisível para pessoas, robôs costumam preencher -->
             <div class="hp" aria-hidden="true">
               <label for="website">Não preencha</label>
               <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
@@ -279,84 +390,116 @@
 
           <div class="actions">
             <button type="button" class="btn btn-ghost" id="voltar" hidden>Voltar</button>
-            <button type="submit" class="btn btn-primary" id="avancar">
-              <span class="spinner" aria-hidden="true"></span><span id="avancar-texto">Continuar</span>
-            </button>
+            <button type="submit" class="btn btn-laranja" id="avancar"><span class="spinner" aria-hidden="true"></span><span id="avancar-texto">Continuar</span></button>
           </div>
           <p class="send-error" id="send-error" role="alert"></p>
           <div class="secure">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-            Seus dados ficam protegidos e não são compartilhados.
+            Sem compromisso. Seus dados não são compartilhados.
           </div>
         </form>
 
         <div class="success" role="status" aria-live="polite">
-          <div class="check"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
-          <h2 id="sucesso-titulo">Recebemos seu cadastro!</h2>
-          <p>Um especialista vai analisar o seu perfil e falar com você pelo WhatsApp em breve.</p>
+          <div class="check"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
+          <h3 id="sucesso-titulo">Pedido recebido!</h3>
+          <p>Um especialista vai chamar você no WhatsApp para combinar o melhor horário de visita.</p>
           <div class="protocol" id="protocolo" hidden>Protocolo <b id="protocolo-id"></b></div>
         </div>
       </div>
-    </main>
+    </aside>
+  </div>
+
+  <div class="barra">
+    <div class="pv"><small>Apto 3 quartos · 98 m²</small><b>R$ 949.000</b></div>
+    <button type="button" class="btn btn-laranja" data-abrir-form>Agendar visita</button>
   </div>
 
   <script src="/config.js"></script>
   <script>
-    // URL do App da Web vem de /config.js. Vazio = envio desativado.
     const ENDPOINT = window.LIDDER_ENDPOINT || '';
-    // Identifica a página/imóvel de origem do cadastro.
-    const IMOVEL_ORIGEM = 'home';
+    // Código do imóvel no mix (aba PORTFOLIO): o dossiê sabe de qual anúncio o cliente veio.
+    const IMOVEL_ORIGEM = 'EXE-01';
     const TOTAL_PASSOS = 3;
-
     const SUGESTOES = {
-      moradia: ['Sair do aluguel', 'Mais espaço para a família', 'Mudança de bairro ou cidade', 'Primeiro imóvel', 'Mais segurança e lazer'],
-      investimento: ['Renda com aluguel', 'Valorização no longo prazo', 'Diversificar investimentos', 'Imóvel na planta', 'Proteger o patrimônio']
+      moradia: ['Sair do aluguel', 'Mais espaço para a família', 'Morar perto do parque', 'Imóvel novo, sem reforma', 'Primeiro imóvel'],
+      investimento: ['Renda com aluguel', 'Valorização da região', 'Imóvel novo, fácil de alugar', 'Diversificar investimentos', 'Proteger o patrimônio']
     };
 
     const $ = (id) => document.getElementById(id);
-    const form = $('form');
-    const fone = $('fone');
-    const motivo = $('motivo');
-    const botao = $('avancar');
-    const erroEnvio = $('send-error');
+    const form = $('form'), fone = $('fone'), motivo = $('motivo'), botao = $('avancar'), erroEnvio = $('send-error');
+    const folha = $('folha'), fundo = $('fundo');
+    const desktop = window.matchMedia('(min-width: 980px)');
     let passo = 1;
+    let ultimoFoco = null;
 
-    // Mesma chave em todas as tentativas deste preenchimento: o servidor
-    // reconhece reenvios e não duplica o cadastro.
     const novaChave = () => (crypto.randomUUID ? crypto.randomUUID()
       : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12));
     let chaveEnvio = novaChave();
 
-    // Origem da campanha (parâmetros do link do anúncio).
     const params = new URLSearchParams(location.search);
     const rastreio = {};
     ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid']
       .forEach(k => { rastreio[k] = params.get(k) || ''; });
 
-    // ── Navegação entre passos ──────────────────────────
+    // ── Folha do formulário (celular) ───────────────────
+    // No desktop o formulário faz parte da página; no celular é um diálogo
+    // que, fechado, fica fora do alcance do Tab e dos leitores de tela.
+    function sincronizarFolha() {
+      const aberta = folha.classList.contains('aberta');
+      if (desktop.matches) {
+        folha.inert = false; folha.removeAttribute('role'); folha.removeAttribute('aria-modal');
+      } else {
+        folha.inert = !aberta;
+        if (aberta) { folha.setAttribute('role', 'dialog'); folha.setAttribute('aria-modal', 'true'); }
+        else { folha.removeAttribute('role'); folha.removeAttribute('aria-modal'); }
+      }
+    }
+    function abrirForm() {
+      if (desktop.matches) { folha.scrollIntoView({ behavior: 'smooth', block: 'start' }); focarPasso(); return; }
+      ultimoFoco = document.activeElement;
+      folha.classList.add('aberta'); fundo.classList.add('aberto'); document.body.classList.add('travado');
+      sincronizarFolha();
+      setTimeout(() => folha.focus(), 50);
+    }
+    function fecharForm() {
+      if (desktop.matches) return;
+      folha.classList.remove('aberta'); fundo.classList.remove('aberto'); document.body.classList.remove('travado');
+      sincronizarFolha();
+      if (ultimoFoco) ultimoFoco.focus();
+    }
+    document.querySelectorAll('[data-abrir-form]').forEach(b => b.addEventListener('click', abrirForm));
+    $('fechar').addEventListener('click', fecharForm);
+    fundo.addEventListener('click', fecharForm);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && folha.classList.contains('aberta')) fecharForm(); });
+    desktop.addEventListener('change', () => {
+      if (desktop.matches) { folha.classList.remove('aberta'); fundo.classList.remove('aberto'); document.body.classList.remove('travado'); }
+      sincronizarFolha();
+    });
+    sincronizarFolha();
+
+    // ── Passos ──────────────────────────────────────────
+    function focarPasso() {
+      const foco = { 1: null, 2: motivo, 3: $('nome') }[passo];
+      if (foco && desktop.matches) foco.focus({ preventScroll: true });
+    }
     function irPara(n) {
       passo = n;
       document.querySelectorAll('.step').forEach(s => s.classList.toggle('active', Number(s.dataset.step) === n));
       $('barra').style.width = (n / TOTAL_PASSOS * 100) + '%';
       $('passo-label').textContent = 'Passo ' + n + ' de ' + TOTAL_PASSOS;
       $('voltar').hidden = n === 1;
-      $('avancar-texto').textContent = n === TOTAL_PASSOS ? 'Enviar cadastro' : 'Continuar';
+      $('avancar-texto').textContent = n === TOTAL_PASSOS ? 'Quero agendar a visita' : 'Continuar';
       mostrarErro('');
       if (n === 2) montarSugestoes();
-      const foco = { 2: motivo, 3: $('nome') }[n];
-      if (foco && window.matchMedia('(min-width: 640px)').matches) foco.focus({ preventScroll: true });
-      $('card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      folha.scrollTop = 0;
+      focarPasso();
     }
-
     $('voltar').addEventListener('click', () => irPara(passo - 1));
-
-    // Escolher o objetivo já avança.
     form.querySelectorAll('input[name=objetivo]').forEach(r => r.addEventListener('change', () => {
       check(r, true);
       setTimeout(() => irPara(2), 180);
     }));
 
-    // ── Sugestões de motivo ─────────────────────────────
     function montarSugestoes() {
       const lista = SUGESTOES[form.objetivo.value] || [];
       const box = $('chips');
@@ -379,11 +522,9 @@
         box.appendChild(b);
       });
     }
-
     function atualizarContador() { $('contador').textContent = motivo.value.length; }
     motivo.addEventListener('input', () => { atualizarContador(); if (motivo.value.trim()) check(motivo, true); });
 
-    // Máscara de telefone: (00) 00000-0000
     fone.addEventListener('input', () => {
       const d = fone.value.replace(/\D/g, '').slice(0, 11);
       let v = d;
@@ -392,11 +533,7 @@
       fone.value = v;
     });
 
-    function check(el, ok) {
-      el.closest('.field').classList.toggle('invalid', !ok);
-      return ok;
-    }
-
+    function check(el, ok) { el.closest('.field').classList.toggle('invalid', !ok); return ok; }
     function validarPasso(n) {
       if (n === 1) return check($('obj-moradia'), form.objetivo.value !== '');
       if (n === 2) return check(motivo, motivo.value.trim().length > 0);
@@ -409,15 +546,10 @@
       if (primeiro) primeiro.focus();
       return ok.every(Boolean);
     }
+    function mostrarErro(msg) { erroEnvio.textContent = msg; erroEnvio.style.display = msg ? 'block' : 'none'; }
 
-    function mostrarErro(msg) {
-      erroEnvio.textContent = msg;
-      erroEnvio.style.display = msg ? 'block' : 'none';
-    }
-
-    // ── Envio ───────────────────────────────────────────
+    // ── Envio (mesmo backend do cadastro) ───────────────
     async function enviar(dados) {
-      // text/plain evita a checagem prévia de CORS que o Apps Script não atende.
       for (let tentativa = 1; tentativa <= 2; tentativa++) {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 20000);
@@ -425,7 +557,7 @@
           const resp = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify(dados), signal: ctrl.signal });
           const json = await resp.json();
           if (json.ok) return json;
-          if (json.erro !== 'servidor_ocupado') return json; // erro de validação: não adianta repetir
+          if (json.erro !== 'servidor_ocupado') return json;
         } catch (err) {
           if (tentativa === 2) throw err;
         } finally {
@@ -441,11 +573,7 @@
       mostrarErro('');
       if (!validarPasso(passo)) return;
       if (passo < TOTAL_PASSOS) { irPara(passo + 1); return; }
-
-      if (!ENDPOINT) {
-        mostrarErro('O envio ainda não está ativo. Tente novamente mais tarde.');
-        return;
-      }
+      if (!ENDPOINT) { mostrarErro('O envio ainda não está ativo. Tente novamente mais tarde.'); return; }
 
       const dados = {
         acao: 'cadastro',
@@ -463,16 +591,15 @@
         ...rastreio
       };
 
-      botao.disabled = true;
-      botao.classList.add('sending');
+      botao.disabled = true; botao.classList.add('sending');
       $('avancar-texto').textContent = 'Enviando…';
       try {
         const r = await enviar(dados);
         if (r.ok) {
-          const primeiroNome = dados.nome.split(/\s+/)[0];
-          $('sucesso-titulo').textContent = 'Recebemos seu cadastro, ' + primeiroNome + '!';
+          $('sucesso-titulo').textContent = 'Pedido recebido, ' + dados.nome.split(/\s+/)[0] + '!';
           if (r.idCadastro) { $('protocolo-id').textContent = r.idCadastro; $('protocolo').hidden = false; }
           $('card').classList.add('done');
+          document.querySelectorAll('[data-abrir-form]').forEach(b => { if (b.closest('.barra, .topo')) b.textContent = 'Pedido enviado ✓'; });
           chaveEnvio = novaChave();
           return;
         }
@@ -481,9 +608,8 @@
       } catch (err) {
         mostrarErro('Sem conexão com o servidor. Verifique sua internet e tente de novo — suas respostas continuam aqui.');
       } finally {
-        botao.disabled = false;
-        botao.classList.remove('sending');
-        if (!$('card').classList.contains('done')) $('avancar-texto').textContent = 'Enviar cadastro';
+        botao.disabled = false; botao.classList.remove('sending');
+        if (!$('card').classList.contains('done')) $('avancar-texto').textContent = 'Quero agendar a visita';
       }
     });
   </script>
