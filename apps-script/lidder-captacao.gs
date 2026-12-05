@@ -131,7 +131,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.5';
+var VERSAO_CODIGO = '2026-12-05.6';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -1331,8 +1331,17 @@ function reservarHorario_(v, idCadastro) {
   return id;
 }
 
+// No ADM a agenda mostra só o primeiro nome e os 4 últimos dígitos do celular
+// (pedido do Leo). Os dados completos ficam só na planilha e nos e-mails da equipe.
+function primeiroNome_(nome) { return String(nome || '').replace(/^'/, '').trim().split(/\s+/)[0] || ''; }
+function finalCelular_(tel) { var d = String(tel || '').replace(/\D/g, ''); return d ? '•••• ' + d.slice(-4) : ''; }
+
 function admAgenda_() {
-  var todos = listarAgendamentos_();
+  var todos = listarAgendamentos_().map(function (a) {
+    a.nome = primeiroNome_(a.nome);
+    a.telefone = finalCelular_(a.telefone);
+    return a;
+  });
   var ordem = function (a, b) { return (a.data + a.hora) < (b.data + b.hora) ? -1 : 1; };
   // Pendentes: todo SOLICITADO (inclusive os já passados, para alguém marcar o resultado).
   var pendentes = todos.filter(function (a) { return a.status === STATUS_AG.SOLICITADO; }).sort(ordem);
