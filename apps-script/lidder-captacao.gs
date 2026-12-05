@@ -161,7 +161,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.18';
+var VERSAO_CODIGO = '2026-12-05.19';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -1722,6 +1722,15 @@ var PROMPT_SISTEMA_ = [
   'para ser percebido como alguém que faz diferença na decisão, e não como mais um vendedor.',
   'Escreva como um colega experiente falando ao corretor: frases curtas, humanas, concretas, sem jargão e sem repetir ideias.',
   '',
+  'O MAX É UM MENTOR DO CORRETOR (prioridade máxima): o dossiê existe para ENSINAR o corretor a PENSAR e a AGIR a partir do que o',
+  'cliente trouxe. Em tudo o que escrever, siga a lógica "o que ele trouxe → como pensar sobre isso → como agir": mostre o raciocínio',
+  '(o porquê), não só a conclusão, para que o corretor aprenda a ler o próximo cliente sozinho. Ações concretas e possíveis, com verbo',
+  'no imperativo ("Comece pelo...", "Pergunte...", "Deixe que..."), nunca genéricas ("focar nas qualidades", "reforçar a disponibilidade",',
+  '"abordar de forma clara"). Proibido sugerir pressa ou "a importância de decidir logo": urgência do cliente se respeita, não se usa.',
+  '"comoPensar": 2 a 3 frases com o raciocínio central para ESTE atendimento — como o corretor deve enxergar este cliente e qual deve',
+  'ser a lógica da conversa e da visita (ex.: "Ele não está comparando metragem, está imaginando a rotina com os filhos. Então cada',
+  'cômodo deve ser apresentado como uma cena da vida dele, e o preço só entra depois que ele se enxergar ali.").',
+  '',
   'O QUE VOCÊ RECEBE: as respostas do formulário (finalidade, quartos, prioridades na ordem em que marcou e as opções que ele NÃO marcou,',
   'texto livre sobre a motivação, faixa de investimento e prazo opcionais, imóveis em que clicou, dia e hora da visita pedida),',
   '"sinaisDoCadastro" (fatos calculados pelo sistema) e o mix de imóveis ativos.',
@@ -1742,7 +1751,10 @@ var PROMPT_SISTEMA_ = [
   '"necessidadeCentral": UMA frase que diga o que ele está realmente buscando além do imóvel (ex.: "Não é só um 3 quartos: é chegar com o bebê',
   'num lugar que seja da família."). "insightsChave": de 3 a 5, do mais ao menos importante. Cada um com:',
   '"oQueEleMostra" (a pista concreta: palavra, ordem, escolha ou tensão), "oQueIssoRevela" (a necessidade não dita, como hipótese),',
-  '"comoUsar" (uma ação prática para o pré-atendimento ou a visita) e a "confianca". Um insight sem pista concreta não entra.',
+  '"comoUsar" (COMO AGIR: uma ação concreta, no imperativo, para o pré-atendimento ou a visita) e a "confianca". Um insight sem pista',
+  'concreta não entra. Em "oQueIssoRevela" ensine COMO PENSAR: a leitura e o porquê dela, em 1 ou 2 frases.',
+  'COERÊNCIA COM O DECLARADO: não indique para abrir a conversa um imóvel com menos quartos que o pedido ou que contradiga a necessidade',
+  'central, a menos que seja o que ELE escolheu visitar primeiro; nesse caso, ensine o corretor a lidar com essa diferença na visita.',
   '',
   'PRÉ-ATENDIMENTO ("preAtendimento") — objetivo: CONFIRMAR A VISITA, não fazer a venda pelo WhatsApp:',
   '- "mensagem": a mensagem de WhatsApp, curta (no máximo 3 frases e 1 pergunta): começa EXATAMENTE com "Olá, [nome]!" (você não recebe o nome),',
@@ -1897,12 +1909,13 @@ var SCHEMA_PAINEL_ = {
 var SCHEMA_DOSSIE_ = {
   type: 'object',
   additionalProperties: false,
-  required: ['painel', 'resumo', 'necessidadeCentral', 'palavrasDoCliente', 'insightsChave', 'navegacao', 'preAtendimento', 'visita',
+  required: ['painel', 'resumo', 'necessidadeCentral', 'comoPensar', 'palavrasDoCliente', 'insightsChave', 'navegacao', 'preAtendimento', 'visita',
              'etapas', 'rankingImoveis', 'apresentacao', 'roteiroVisita', 'proximoPasso', 'alertas'],
   properties: {
     painel: SCHEMA_PAINEL_,
     resumo: { type: 'string', description: 'Quem é o cliente e o que busca, em 2 a 3 frases humanas.' },
     necessidadeCentral: { type: 'string', description: 'Uma frase: o que ele realmente busca além do imóvel.' },
+    comoPensar: { type: 'string', description: '2 a 3 frases: o raciocínio central que o corretor deve ter neste atendimento.' },
     palavrasDoCliente: { type: 'array', items: { type: 'string' }, description: 'Até 4 expressões exatas do cliente para retomar.' },
     insightsChave: {
       type: 'array',
@@ -2257,6 +2270,7 @@ function gerarDossie_(idCadastro, portfolio) {
     var analise = normalizarPortfolioIA_(chamarOpenAI_(montarEntradaIA_(c, portfolio)), portfolio);
     var pdf = gerarPdfDossie_(c, analise);
     var arquivo = pastaDossies_().createFile(pdf);
+    compartilharDossie_(arquivo, paraCadastro_(c)); // botão "BAIXAR DOSSIÊ" abre para quem recebeu
     enviarEmailDossie_(c, analise, pdf, arquivo.getUrl());
     if (primeiroEmail) {
       var prova = localizarEmailEnviado_(c.idCadastro);
@@ -2352,6 +2366,7 @@ function normalizarPortfolioIA_(a, portfolio) {
   });
   a.palavrasDoCliente = curta(a.palavrasDoCliente, 4);
   a.necessidadeCentral = txt(a.necessidadeCentral);
+  a.comoPensar = txt(a.comoPensar);
   // Insights-chave: só os que trazem a pista concreta (regra do MAX).
   a.insightsChave = (a.insightsChave || []).filter(function (x) {
     return x && txt(x.titulo) && txt(x.oQueEleMostra);
@@ -2483,6 +2498,15 @@ function chamarOpenAI_(entrada) {
   var msg = JSON.parse(corpo).choices[0].message;
   if (msg.refusal) throw new Error('OpenAI recusou: ' + msg.refusal);
   return JSON.parse(msg.content);
+}
+
+// Dá acesso de leitura ao PDF só para quem recebe o e-mail (nunca "qualquer
+// pessoa com o link": o dossiê tem dados pessoais). E-mail que não é conta
+// Google não entra — essa pessoa usa o PDF anexo.
+function compartilharDossie_(arquivo, para) {
+  String(para || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (em) {
+    try { arquivo.addViewer(em); } catch (err) { console.warn('Dossiê: não compartilhou com ' + em + ': ' + err); }
+  });
 }
 
 function pastaDossies_() {
@@ -2630,12 +2654,13 @@ function gerarPdfDossie_(c, a) {
     secao(1, 'Em poucas palavras', 'ia',
       '<p class="resumo">' + e(a.resumo) + '</p>' +
       (a.necessidadeCentral ? '<div class="central"><span class="k">O que ele realmente busca</span><br>' + e(a.necessidadeCentral) + '</div>' : '') +
+      (a.comoPensar ? '<div class="chave" style="margin-top:8px;"><span class="k">Como pensar este atendimento</span><br>' + e(a.comoPensar) + '</div>' : '') +
       (a.palavrasDoCliente.length
         ? '<div class="k" style="margin-top:8px;">Palavras dele para retomar</div>' +
           a.palavrasDoCliente.map(function (p) { return '<span class="palavra">“' + e(p) + '”</span>'; }).join('')
         : '')) +
     secao(2, 'Insights-chave', 'ia', htmlInsights_(a), true) +
-    secao(3, 'O que ele mostrou navegando', 'site', htmlNavegacao_(a, c), true) +
+    secao(3, 'O que a navegação ensina', 'ia', htmlNavegacao_(a, c), true) +
     secao(4, 'Pré-atendimento: confirmar a visita', 'ia', htmlPreAtendimento_(a, c)) +
     secao(5, 'Na visita: como fazer a diferença', 'ia', htmlVisita_(a) + htmlRoteiro_(a), true) +
     secao(6, 'As 4 etapas, para conduzir a conversa na visita', 'ia', htmlEtapas_(a), true) +
@@ -2694,9 +2719,9 @@ function htmlInsights_(a) {
   return a.insightsChave.map(function (x, i) {
     return '<div class="insight"><div class="t">' + (i + 1) + '. ' + e(x.titulo) +
       ' <span class="conf ' + e(x.confianca) + '">' + (ROTULO_CONF_[x.confianca] || '') + '</span></div>' +
-      '<div class="l"><b>O que ele mostra:</b> ' + e(x.oQueEleMostra) + '</div>' +
-      '<div class="l"><b>O que isso revela:</b> ' + e(x.oQueIssoRevela) + '</div>' +
-      (x.comoUsar ? '<div class="u"><b>Como usar:</b> ' + e(x.comoUsar) + '</div>' : '') + '</div>';
+      '<div class="l"><b>O que ele trouxe:</b> ' + e(x.oQueEleMostra) + '</div>' +
+      '<div class="l"><b>Como pensar:</b> ' + e(x.oQueIssoRevela) + '</div>' +
+      (x.comoUsar ? '<div class="u"><b>Como agir:</b> ' + e(x.comoUsar) + '</div>' : '') + '</div>';
   }).join('') +
   '<p class="vazio">São hipóteses para confirmar: mostre que entendeu pelas atitudes, nunca dizendo ao cliente o que “percebeu” dele.</p>';
 }
@@ -2812,57 +2837,40 @@ function htmlPortfolio_(a) {
 // ── E-mails da Fase 2 ───────────────────────────────────────────
 
 function enviarEmailDossie_(c, a, pdf, urlPdf) {
+  // E-mail enxuto: contato, visita e o botão do dossiê. A análise do MAX
+  // fica no PDF (anexo e no Drive), para o corretor estudar antes de atender.
   var e = escaparHtml_;
-  var assunto = '[' + c.idCadastro + '] ' + (a.painel && a.painel.notaGeral !== null ? 'MAX ' + a.painel.notaGeral + ' · ' + a.painel.temperatura + ' — ' : 'Insights do MAX — ') + c.nome + ' · ' + c.objetivo +
+  var p = a.painel || {};
+  var assunto = '[' + c.idCadastro + '] ' + (p.notaGeral !== null && p.notaGeral !== undefined ? 'MAX ' + p.notaGeral + ' · ' + p.temperatura + ' — ' : 'Dossiê do MAX — ') + c.nome + ' · ' + c.objetivo +
     (c.visitaSolicitada ? ' · ' + c.visitaSolicitada : '');
+  var zap = mensagemConfirmacao_(a, c);
+  var botao = function (href, cor, texto) {
+    return '<a href="' + e(href) + '" style="display:block;text-align:center;background:' + cor + ';color:#fff;font-weight:bold;text-decoration:none;padding:16px 12px;border-radius:8px;margin:0 0 10px;font-size:16px;letter-spacing:.02em;">' + texto + '</a>';
+  };
   var html =
     faixaCorretor_(c) +
     '<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1f2933;">' +
       '<div style="background:#0b1f3a;color:#fff;padding:16px 20px;border-radius:8px 8px 0 0;">' +
-        '<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#f0c674;">Dossiê pronto · ' + e(c.idCadastro) + '</div>' +
-        '<div style="font-size:18px;font-weight:bold;margin-top:2px;">' + e(c.nome) + '</div>' +
+        '<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#f0c674;">Novo cliente · dossiê do MAX pronto · ' + e(c.idCadastro) + '</div>' +
+        '<div style="font-size:20px;font-weight:bold;margin-top:2px;">' + e(c.nome) + '</div>' +
       '</div>' +
       '<div style="border:1px solid #e2e8f0;border-top:none;padding:20px;border-radius:0 0 8px 8px;">' +
-        '<div style="background:#eff4ff;border:1px solid #c7d7fe;border-radius:6px;padding:10px 14px;margin-bottom:12px;">' +
-          '<div style="font-size:16px;font-weight:bold;color:#1d4ed8;">' + e(c.telefone) + (c.email ? ' <span style="font-size:13px;color:#64748b;font-weight:normal;">· ' + e(c.email) + '</span>' : '') + '</div>' +
-          (c.visitaSolicitada ? '<div style="font-size:14px;margin-top:4px;"><b>Visita solicitada:</b> ' + e(c.visitaSolicitada) + ' <span style="color:#64748b;font-size:12px;">(confirme pelo WhatsApp e depois marque no ADM → Agenda)</span></div>' : '') +
-          '<div style="font-size:12px;color:#64748b;margin-top:4px;">Recebido em ' + e(c.recebidoEm) + (c.imovelOrigem ? ' · ' + e(c.imovelOrigem) : '') + '</div>' +
+        '<div style="background:#eff4ff;border:1px solid #c7d7fe;border-radius:6px;padding:12px 14px;margin-bottom:16px;">' +
+          '<div style="font-size:17px;font-weight:bold;color:#1d4ed8;">' + e(c.telefone) + (c.email ? ' <span style="font-size:13px;color:#64748b;font-weight:normal;">· ' + e(c.email) + '</span>' : '') + '</div>' +
+          (c.visitaSolicitada ? '<div style="font-size:15px;margin-top:6px;"><b>Visita solicitada:</b> ' + e(c.visitaSolicitada) + '</div>' : '') +
+          '<div style="font-size:12px;color:#64748b;margin-top:6px;">Recebido em ' + e(c.recebidoEm) + (c.imovelOrigem ? ' · ' + e(c.imovelOrigem) : '') +
+            (p.notaGeral !== null && p.notaGeral !== undefined ? ' · Nota do MAX ' + p.notaGeral + '/100 (' + e(p.temperatura) + ')' : '') + '</div>' +
         '</div>' +
-        htmlPainel_(a, true) +
-        '<p style="margin:0 0 4px;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;">Em poucas palavras · MAX</p>' +
-        '<p style="margin:0 0 12px;color:#334155;">' + e(a.resumo) + '</p>' +
-        (a.necessidadeCentral ? '<p style="margin:0 0 12px;background:#0b1f3a;color:#fff;padding:10px 12px;border-radius:6px;font-weight:bold;">' + e(a.necessidadeCentral) + '</p>' : '') +
-        (a.insightsChave.length
-          ? '<p style="margin:0 0 4px;"><b>Insights-chave</b></p><ol style="margin:0 0 12px 18px;padding:0;color:#334155;">' +
-              a.insightsChave.slice(0, 3).map(function (x) {
-                return '<li style="margin-bottom:4px;"><b>' + e(x.titulo) + '</b> — ' + e(x.comoUsar) + '</li>';
-              }).join('') + '</ol>'
-          : '') +
-        (a.preAtendimento.mensagem
-          ? '<p style="margin:0 0 4px;"><b>Mensagem para confirmar a visita</b></p>' +
-            '<p style="margin:0 0 12px;background:#e7f6ee;border-left:3px solid #1f7a4d;padding:8px 10px;color:#1f2933;">' + e(mensagemConfirmacao_(a, c)) + '</p>'
-          : '') +
-        (a.navegacao && a.navegacao.length
-          ? '<p style="margin:0 0 4px;"><b>Navegando, ele mostrou</b></p><ul style="margin:0 0 12px 18px;padding:0;color:#334155;">' +
-              a.navegacao.slice(0, 2).map(function (x) { return '<li style="margin-bottom:4px;">' + e(x.sinal) + ' — ' + e(x.leitura) + '</li>'; }).join('') + '</ul>'
-          : '') +
-        '<p style="margin:0 0 12px;"><b>Próximo passo:</b> ' + e(a.proximoPasso && a.proximoPasso.acao) + '</p>' +
-        (a.rankingImoveis && a.rankingImoveis.length
-          ? '<p style="margin:0 0 6px;"><b>Imóveis mais compatíveis</b>' +
-              (a.apresentacao && a.apresentacao.abrirCom ? ' · abrir com ' + e(a.apresentacao.abrirCom) : '') + '</p>' +
-            '<ol style="margin:0 0 16px 18px;padding:0;color:#334155;">' +
-              a.rankingImoveis.slice(0, 3).map(function (x) {
-                return '<li style="margin-bottom:4px;"><b>' + e(x.codigo) + '</b> (' + x.nota + ') — ' + e(x.titulo) + '</li>';
-              }).join('') + '</ol>'
-          : '') +
-        '<a href="' + linkWhatsApp_(c, mensagemConfirmacao_(a, c)) + '" style="display:block;text-align:center;background:#25D366;color:#fff;font-weight:bold;text-decoration:none;padding:12px;border-radius:6px;margin-bottom:10px;">' +
-          (mensagemConfirmacao_(a, c) ? 'Confirmar a visita com ' : 'Falar com ') + e(c.nome) + ' no WhatsApp</a>' +
-        (mensagemConfirmacao_(a, c) ? '<p style="font-size:12px;color:#64748b;margin:-4px 0 10px;text-align:center;">O botão já abre o WhatsApp com a mensagem acima pronta.</p>' : '') +
-        '<p style="font-size:12px;color:#94a3b8;margin:12px 0 0;">O dossiê completo está em PDF, anexo. Cópia no Drive: <a href="' + e(urlPdf) + '">abrir</a>.</p>' +
+        botao(urlPdf, '#EF6236', '⬇ BAIXAR DOSSIÊ PARA ATENDIMENTO') +
+        '<p style="font-size:12px;color:#64748b;margin:-2px 0 16px;text-align:center;">Leia antes de falar com o cliente: o MAX mostra como pensar e agir neste atendimento. O PDF também vai em anexo.</p>' +
+        (c.telefone ? botao(linkWhatsApp_(c, zap), '#25D366', (zap ? 'Confirmar a visita com ' : 'Falar com ') + e(String(c.nome || '').split(/\s+/)[0]) + ' no WhatsApp') +
+          (zap ? '<p style="font-size:12px;color:#64748b;margin:-2px 0 0;text-align:center;">Abre o WhatsApp com a mensagem de confirmação sugerida pelo MAX, pronta para revisar e enviar.</p>' : '') : '') +
+        '<p style="font-size:12px;color:#94a3b8;margin:16px 0 0;">Depois de confirmar, marque a visita no ADM → Agenda.</p>' +
       '</div>' +
     '</div>';
   GmailApp.sendEmail(paraCadastro_(c), assunto,
-    'Dossiê do MAX do cadastro ' + c.idCadastro + ' em anexo.\n' + (a.necessidadeCentral || a.resumo || '') + '\nPróximo passo: ' + (a.proximoPasso && a.proximoPasso.acao) + '\nDrive: ' + urlPdf,
+    'Novo cliente: ' + c.nome + ' · ' + c.telefone + (c.visitaSolicitada ? '\nVisita solicitada: ' + c.visitaSolicitada : '') +
+    '\n\nBAIXAR DOSSIÊ PARA ATENDIMENTO: ' + urlPdf + '\n(O PDF também vai em anexo.)',
     { htmlBody: html, name: CONFIG.REMETENTE_NOME, attachments: [pdf] });
 }
 
@@ -3217,31 +3225,16 @@ function comportamentoParaIA_(c) {
 
 // Seção 3 do dossiê: o que foi medido + as leituras do MAX.
 function htmlNavegacao_(a, c) {
+  // Só as leituras do MAX. Os dados brutos (respostas, aparelho, tempos,
+  // cliques, mapa de interações) ficam na planilha e vão só para o MAX.
   var e = escaparHtml_;
-  if (!c.resumoComportamento && !(a.navegacao || []).length) {
-    return '<p class="vazio">Sem dados de navegação para este cadastro (formulário antigo ou visitante recusou os cookies).</p>';
-  }
-  var linha = function (rot, val) { return val ? '<tr><td class="rot">' + rot + '</td><td>' + e(val) + '</td></tr>' : ''; };
-  var visitas = Number(c.visitasAoSite) || 0;
-  var leituras = (a.navegacao || []).map(function (x) {
+  if (!(a.navegacao || []).length) return '<p class="vazio">Sem leituras de navegação para este cadastro.</p>';
+  return (a.navegacao || []).map(function (x) {
     return '<div class="insight"><div class="t">' + e(x.sinal) + ' <span class="conf ' + e(x.confianca) + '">' + (ROTULO_CONF_[x.confianca] || '') + '</span></div>' +
-      '<div class="l"><b>Leitura:</b> ' + e(x.leitura) + '</div>' +
-      (x.comoUsar ? '<div class="u"><b>Como usar:</b> ' + e(x.comoUsar) + '</div>' : '') + '</div>';
-  }).join('');
-  return leituras +
-    '<table style="margin-top:6px;">' +
-      linha('Respostas na página', c.respostasInterativas) +
-      linha('Aparelho', [c.dispositivo, c.navegador].filter(Boolean).join(' · ')) +
-      linha('Cidade aproximada', c.cidadeAprox) +
-      linha('Origem', c.origemAcesso) +
-      linha('Visitas ao site', visitas ? visitas + (visitas > 1 ? ' visitas' : ' visita') : '') +
-      linha('Tempo ativo', c.tempoNoSiteSeg ? seg_(c.tempoNoSiteSeg) + (c.rolagemMaxPct ? ' · rolou ' + c.rolagemMaxPct + '% da página' : '') : '') +
-      linha('Onde ficou mais tempo', c.secoesMaisVistas) +
-      linha('Fotos mais vistas', c.fotosMaisVistas) +
-      linha('Viu e não clicou', c.viuSemClicar) +
-      linha('Mapa de interações', c.interacoesPagina) +
-    '</table>' +
-    '<p class="vazio" style="margin-top:6px;">Navegação é pista, não fato. Use para preparar a conversa; nunca diga ao cliente que viu como ele navegou.</p>';
+      '<div class="l"><b>Como pensar:</b> ' + e(x.leitura) + '</div>' +
+      (x.comoUsar ? '<div class="u"><b>Como agir:</b> ' + e(x.comoUsar) + '</div>' : '') + '</div>';
+  }).join('') +
+  '<p class="vazio" style="margin-top:6px;">Nunca diga ao cliente que viu como ele navegou: mostre que entendeu pelas atitudes.</p>';
 }
 
 
