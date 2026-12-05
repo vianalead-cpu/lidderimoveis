@@ -131,7 +131,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.3';
+var VERSAO_CODIGO = '2026-12-05.4';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -1686,7 +1686,7 @@ var PROMPT_SISTEMA_ = [
   '',
   'COMPORTAMENTO NA PÁGINA ("comportamentoNaPagina"; null = não medido): como ele navegou no site antes de se cadastrar.',
   'j) "respostasNaPagina" são escolhas que ELE fez com um toque (o que mais importa, quem vai morar, este ou aquele, simulação de parcela,',
-  '   gostei/não curti nas fotos, o que faltou, trajeto até o trabalho, imóvel preferido na comparação): trate como DECLARADO, com peso parecido',
+  '   amei!/gostei/não curti nas fotos (do anúncio e das outras opções; "amei" é o sinal mais forte), o que faltou, trajeto até o trabalho, imóvel preferido na comparação): trate como DECLARADO, com peso parecido',
   '   ao do formulário, e use nos insights, no pré-atendimento e no roteiro. A simulação é ilustrativa: entrada e prazo indicam conforto, não renda.',
   'k) O resto (tempo por parte da página, fotos mais vistas, rolagem, voltou para rever, cliques, botões vistos e não clicados, número de visitas e',
   '   intervalo, horários, origem, aparelho, navegador, cidade aproximada) é COMPORTAMENTO: pista, nunca fato. Use quando reforça ou contradiz o que',
@@ -2665,7 +2665,7 @@ var rotFoto_ = function (k) { var m = String(k).match(/^(.*)#(\d+)$/); return m 
 var CLIQUES_CZ_ = {
   ver_outras_opcoes: 'Quero ver as opções', video_play: 'Assistir ao vídeo', agendar_topo: 'Agendar (topo)', agendar_barra: 'Agendar (barra)',
   simular_parcela: 'Simular parcela', comparar: 'Comparar lado a lado', ver_trajeto: 'Ver trajeto', trabalho_em_casa: 'Trabalho de casa',
-  foto_gostei: 'Gostei (foto)', foto_nao_curti: 'Não curti (foto)'
+  foto_amei: 'Amei! (foto)', foto_gostei: 'Gostei (foto)', foto_nao_curti: 'Não curti (foto)'
 };
 var rotClique_ = function (k) {
   if (CLIQUES_CZ_[k]) return CLIQUES_CZ_[k];
@@ -2687,8 +2687,9 @@ function textoRespostas_(r) {
   }
   if (r.esteOuAquele) { var e = Object.keys(r.esteOuAquele).map(function (k) { return r.esteOuAquele[k]; }).filter(Boolean); if (e.length) p.push('Prefere: ' + e.join(' · ')); }
   if (r.reacoesFotos) {
-    var g = [], n = [];
-    Object.keys(r.reacoesFotos).forEach(function (k) { (r.reacoesFotos[k] === 'gostei' ? g : n).push(rotFoto_(k)); });
+    var am = [], g = [], n = [];
+    Object.keys(r.reacoesFotos).forEach(function (k) { var x = r.reacoesFotos[k]; (x === 'amei' ? am : x === 'gostei' ? g : n).push(rotFoto_(k)); });
+    if (am.length) p.push('Amou: ' + am.join(', '));
     if (g.length) p.push('Gostou: ' + g.join(', '));
     if (n.length) p.push('Não curtiu: ' + n.join(', '));
   }
@@ -2761,7 +2762,7 @@ function comportamentoParaIA_(c) {
       quemVaiMorar: r.quemVaiMorar || [],
       esteOuAquele: r.esteOuAquele || {},
       simulacaoDeParcela: r.simulacao || null,
-      reacoesNasFotos: r.reacoesFotos ? Object.keys(r.reacoesFotos).map(function (k) { return rotFoto_(k) + ': ' + (r.reacoesFotos[k] === 'gostei' ? 'gostei' : 'não curti'); }) : [],
+      reacoesNasFotos: r.reacoesFotos ? Object.keys(r.reacoesFotos).map(function (k) { return rotFoto_(k) + ': ' + ({ amei: 'amei!', gostei: 'gostei' }[r.reacoesFotos[k]] || 'não curti'); }) : [],
       trabalho: r.trabalho ? { bairroOuLocal: r.trabalho.local || '', trabalhaDeCasa: !!r.trabalho.remoto, viuTrajeto: !!r.trabalho.abriuMapa } : null,
       comparou: r.comparou || [],
       preferiuNaComparacao: r.preferiuNaComparacao || '',

@@ -3,7 +3,7 @@
 // e vão junto com o cadastro (e, com consentimento, para a aba VISITAS).
 //
 //   1. "O que mais importa para você?"  → cartões de prioridade (até 3)
-//   2. Gostei / Não curti em cada foto  → ambientes que encantam ou incomodam
+//   2. Amei! / Gostei / Não curti nas fotos (isca e outras opções) → ambientes que encantam ou incomodam
 //   3. (Simulador de parcela: retirado do site a pedido do Leo em 2026-12-05)
 //   4. "Quem vai morar?"                → composição da família
 //   5. "Este ou aquele?"                → estilo de vida e gosto
@@ -41,6 +41,9 @@
     '.cz-reage{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;z-index:3}',
     '.cz-reage button{border:0;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;font-size:.8rem;font-weight:600;padding:6px 10px;cursor:pointer;backdrop-filter:blur(4px)}',
     '.cz-reage button[aria-pressed="true"]{background:#fff;color:var(--orange-ink,#C2431B)}',
+    '.cz-reage button{white-space:nowrap}.cz-reage.cz-op{left:8px;top:8px;bottom:auto;flex-wrap:nowrap}.cz-reage.cz-op button{font-size:.74rem;padding:5px 8px}',
+    '.cz-foto1{position:relative}.cz-foto1 img{display:block;width:100%}',
+    '@media(max-width:979px){#im-galeria .cz-reage{bottom:56px;left:12px}}',
     '.cz-sim-abrir{background:none;border:0;padding:0;margin:6px 0 0;color:var(--orange-ink,#C2431B);font-weight:700;cursor:pointer;font-size:.9rem;text-decoration:underline}',
     '.cz-sim{margin:10px 0 4px;background:#fafafa;border:1px solid var(--line,#e6e6e6);border-radius:14px;padding:14px}',
     '.cz-sim label{display:block;font-size:.84rem;color:#444;margin:8px 0 2px}.cz-sim input[type=range]{width:100%;accent-color:var(--orange,#EF6236)}',
@@ -104,17 +107,16 @@
     desenhar();
   }
 
-  // ── 2. Gostei / Não curti em cada foto ────────────────
-  function fotoAtual() {
-    var t = $('im-trilho'); if (!t || !t.children.length) return 0;
-    return Math.round(t.scrollLeft / Math.max(1, t.clientWidth));
-  }
-  function montarReacoes() {
-    var g = $('im-galeria'); if (!g || g.querySelector('.cz-reage')) return;
-    var box = document.createElement('div'); box.className = 'cz-reage';
-    box.innerHTML = '<button type="button" data-r="gostei" data-cz-clique="foto_gostei" aria-pressed="false">♥ Gostei</button>' +
-      '<button type="button" data-r="nao" data-cz-clique="foto_nao_curti" aria-pressed="false">Não curti</button>';
-    var chave = function () { return (imovel && imovel.codigo || '') + '#' + (fotoAtual() + 1); };
+  // ── 2. Amei! / Gostei / Não curti em cada foto (isca e outras opções) ──
+  var REACOES = [['amei', '❤️ Amei!', 'foto_amei'], ['gostei', '👍 Gostei', 'foto_gostei'], ['nao', 'Não curti', 'foto_nao_curti']];
+  function ligarReacoes(caixa, trilho, codigo, classe) {
+    if (!caixa || !trilho || caixa.querySelector('.cz-reage')) return;
+    var box = document.createElement('div'); box.className = 'cz-reage' + (classe ? ' ' + classe : '');
+    box.innerHTML = REACOES.map(function (r) {
+      return '<button type="button" data-r="' + r[0] + '" data-cz-clique="' + r[2] + '" aria-pressed="false">' + r[1] + '</button>';
+    }).join('');
+    var atual = function () { return trilho.children.length ? Math.round(trilho.scrollLeft / Math.max(1, trilho.clientWidth)) : 0; };
+    var chave = function () { return codigo() + '#' + (atual() + 1); };
     var desenhar = function () {
       var r = (resp('reacoesFotos') || {})[chave()] || '';
       box.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.r === r)); });
@@ -124,15 +126,38 @@
         e.stopPropagation();
         var todas = Object.assign({}, resp('reacoesFotos') || {}), k = chave();
         if (todas[k] === b.dataset.r) delete todas[k]; else todas[k] = b.dataset.r;
-        var ks = Object.keys(todas); if (ks.length > 30) delete todas[ks[0]];
+        var ks = Object.keys(todas); if (ks.length > 40) delete todas[ks[0]];
         CZ().resposta('reacoesFotos', todas);
         desenhar();
       });
     });
-    g.appendChild(box);
-    var t = $('im-trilho'), raf;
-    if (t) t.addEventListener('scroll', function () { cancelAnimationFrame(raf); raf = requestAnimationFrame(desenhar); }, { passive: true });
+    caixa.appendChild(box);
+    var raf;
+    trilho.addEventListener('scroll', function () { cancelAnimationFrame(raf); raf = requestAnimationFrame(desenhar); }, { passive: true });
     desenhar();
+  }
+  function montarReacoes() {
+    ligarReacoes($('im-galeria'), $('im-trilho'), function () { return imovel && imovel.codigo || ''; }, '');
+    ligarReacoesOpcoes();
+  }
+  // Fotos das outras opções (os cartões são remontados quando o mix muda).
+  function ligarReacoesOpcoes() {
+    document.querySelectorAll('.op').forEach(function (card) {
+      var cod = card.dataset.codigo;
+      var fotos = card.querySelector('.op-fotos');
+      if (fotos) { ligarReacoes(fotos, fotos.querySelector('.op-trilho'), function () { return cod; }, 'cz-op'); return; }
+      // Cartão com uma foto só: envolve a imagem para pôr os botões em cima.
+      var img = card.querySelector(':scope > img');
+      if (!img || card.querySelector('.cz-foto1')) return;
+      var w = document.createElement('div'); w.className = 'cz-foto1';
+      img.parentNode.insertBefore(w, img); w.appendChild(img);
+      ligarReacoes(w, w, function () { return cod; }, 'cz-op');
+    });
+  }
+  var listaOp = $('lista-opcoes');
+  if (listaOp && 'MutationObserver' in window) {
+    var tOp = null;
+    new MutationObserver(function () { clearTimeout(tOp); tOp = setTimeout(ligarReacoesOpcoes, 100); }).observe(listaOp, { childList: true });
   }
 
   // ── 3. Simulador de parcela ───────────────────────────
