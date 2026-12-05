@@ -44,6 +44,14 @@
 //   Ao alterar o código depois: Implantar → Gerenciar implantações → editar
 //   (lápis) → Versão: "Nova versão". Assim a URL /exec continua a mesma.
 //
+// RELATÓRIO DA VISITA (ADM → Agenda → Realizadas → "RELATÓRIO DA VISITA"):
+//   O corretor escreve ou grava em áudio (transcrito pela OpenAI) como foi a
+//   visita, marca feedbacks rápidos e dá notas de 1 a 5 ao cliente. Fica na
+//   aba RELATORIOS_VISITA; no gatilho de 5 min o MAX analisa (objeções,
+//   o que mudou, próximo passo, imóveis para mostrar, condução da visita) e
+//   a equipe recebe o PDF "Análise da visita" por e-mail.
+//   Opcional nas Propriedades: OPENAI_TRANSCRICAO (padrão gpt-4o-mini-transcribe).
+//
 // FASE 2 — DOSSIÊ POR IA (roda sozinha no gatilho de 5 min):
 //   A IA se chama MAX (instruções em PROMPT_SISTEMA_): analisa o cliente pelas
 //   4 etapas da venda consultiva (passado e presente, dores e desejos, se nada
@@ -131,7 +139,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.10';
+var VERSAO_CODIGO = '2026-12-05.11';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -789,6 +797,7 @@ function processarPendencias() {
   var inicio = Date.now();
   reenviarEmailsPendentes_();
   processarIA_(inicio);
+  processarRelatoriosIA_(inicio); // análise das visitas (relatório do corretor)
 }
 
 function reenviarEmailsPendentes_() {
@@ -849,6 +858,9 @@ function rotaAdm_(d) {
   if (d.acao === 'adm_destinatarios_salvar') return admSalvarDestinatarios_(d.destinatarios);
   if (d.acao === 'adm_destinatarios_testar') return admTestarDestinatarios_();
   if (d.acao === 'adm_funil') return admFunil_(d.dias);
+  if (d.acao === 'adm_relatorio') return admRelatorio_(d.idAgendamento);
+  if (d.acao === 'adm_relatorio_salvar') return admSalvarRelatorio_(d.idAgendamento, d.relatorio);
+  if (d.acao === 'adm_relatorio_audio') return admTranscreverAudio_(d);
   if (d.acao === 'adm_sair') {
     CacheService.getScriptCache().remove('adm_' + d.token);
     return { ok: true };
@@ -1338,7 +1350,9 @@ function primeiroNome_(nome) { return String(nome || '').replace(/^'/, '').trim(
 function finalCelular_(tel) { var d = String(tel || '').replace(/\D/g, ''); return d ? '•••• ' + d.slice(-4) : ''; }
 
 function admAgenda_() {
+  var relatorios = mapaRelatorios_();
   var todos = listarAgendamentos_().map(function (a) {
+    a.relatorio = relatorios[a.idAgendamento] || null;
     a.nome = primeiroNome_(a.nome);
     a.telefone = finalCelular_(a.telefone);
     return a;
@@ -3062,6 +3076,633 @@ function admFunil_(dias) {
   };
 }
 
+
+// ═══════════════════════════════════════════════════════════════
+// RELATÓRIO DA VISITA (ADM → Agenda → Realizadas → "RELATÓRIO DA VISITA")
+// ═══════════════════════════════════════════════════════════════
+// Fecha o ciclo pós-visita: o corretor conta como foi (texto digitado ou
+// áudio transcrito pela OpenAI), marca feedbacks rápidos e dá notas ao
+// cliente. Ao salvar, a linha vai para a aba RELATORIOS_VISITA com status
+// PENDENTE_IA; o gatilho de 5 min (processarPendencias) chama o MAX
+// ("ANALISAR VISITA" do estudo de inteligência comercial), gera o PDF
+// "Análise da visita" no Drive (pasta dos dossiês) e manda por e-mail para os
+// destinatários ativos. Salvar de novo o mesmo relatório refaz a análise.
+// PRIVACIDADE: o MAX recebe o relato com nome, telefones e e-mails mascarados.
+// O áudio, para ser transcrito, vai inteiro para a OpenAI e não é guardado.
+
+var ABA_RELATORIOS = 'RELATORIOS_VISITA';
+var CAB_RELATORIOS = ['idAgendamento', 'idCadastro', 'dataVisita', 'horaVisita', 'imovel', 'codImobzi', 'corretor',
+  'salvoEm', 'vezesSalvo', 'status', 'tentativasIA', 'relato', 'relatoPorAudio', 'temperatura', 'reacao', 'quemFoi',
+  'agradou', 'naoAgradou', 'objecoes', 'proximoPasso', 'notaInteresse', 'notaChance', 'notaClareza', 'notaFinanceiro',
+  'notaDecisao', 'analiseEm', 'chanceFechamento', 'resumoAnalise', 'analise', 'analisePdfUrl', 'ultimoErro'];
+var STATUS_REL = { PENDENTE_IA: 'PENDENTE_IA', ANALISE_OK: 'ANALISE_OK', ERRO_IA: 'ERRO_IA' };
+var RELATORIO = {
+  MAX_RELATO: 8000,
+  MAX_AUDIO_BYTES: 15 * 1024 * 1024,
+  TRANSCRICAO_URL: 'https://api.openai.com/v1/audio/transcriptions',
+  TRANSCRICAO_PADRAO: 'gpt-4o-mini-transcribe', // OPENAI_TRANSCRICAO nas Propriedades troca o modelo
+  TRANSCRICAO_RESERVA: 'whisper-1'
+};
+
+// Opções dos botões de feedback rápido (o ADM desenha a partir daqui).
+var OPCOES_RELATORIO_ = {
+  temperatura: ['Quente: quer avançar', 'Morno: gostou, mas tem dúvidas', 'Frio: sem interesse agora'],
+  reacao: ['Amou o imóvel', 'Gostou', 'Ficou indiferente', 'Não gostou'],
+  quemFoi: ['Foi sozinho(a)', 'Cônjuge / parceiro(a)', 'Filhos', 'Pais', 'Amigo(a) ou parente', 'Outra pessoa que decide junto'],
+  caracteristicas: ['Localização', 'Planta / distribuição', 'Tamanho', 'Acabamento', 'Lazer / condomínio', 'Vista / sol',
+    'Segurança', 'Vagas', 'Cozinha', 'Quartos / suítes', 'Estado de conservação', 'Preço'],
+  objecoes: ['Preço alto', 'Entrada / financiamento', 'Planta ou tamanho', 'Localização / distância', 'Garagem, quartos ou cozinha',
+    'Não se identificou com o imóvel', 'Família precisa ver ou discorda', 'Documentação / negociação'],
+  proximoPasso: ['Vai fazer proposta', 'Quer simular financiamento', 'Quer ver outros imóveis', 'Vai voltar com a família',
+    'Vai pensar e dar retorno', 'Sem interesse por agora'],
+  notas: [
+    { campo: 'notaInteresse', rotulo: 'Interesse no imóvel visitado' },
+    { campo: 'notaChance', rotulo: 'Chance de comprar (com a gente)' },
+    { campo: 'notaClareza', rotulo: 'Clareza sobre o que quer' },
+    { campo: 'notaFinanceiro', rotulo: 'Condição financeira percebida' },
+    { campo: 'notaDecisao', rotulo: 'Poder de decisão (decide sem depender de outros)' }
+  ]
+};
+
+function abaRelatorios_() {
+  var ss = planilha_();
+  var aba = ss.getSheetByName(ABA_RELATORIOS);
+  if (!aba) {
+    aba = ss.insertSheet(ABA_RELATORIOS);
+    aba.getRange(1, 1, 1, CAB_RELATORIOS.length).setValues([CAB_RELATORIOS])
+      .setFontWeight('bold').setBackground('#0f766e').setFontColor('#ffffff');
+    aba.setFrozenRows(1);
+  } else if (aba.getLastColumn() < CAB_RELATORIOS.length) {
+    if (aba.getMaxColumns() < CAB_RELATORIOS.length) aba.insertColumnsAfter(aba.getMaxColumns(), CAB_RELATORIOS.length - aba.getMaxColumns());
+    aba.getRange(1, 1, 1, CAB_RELATORIOS.length).setValues([CAB_RELATORIOS]);
+  }
+  return aba;
+}
+
+function lerRelatorios_() {
+  var aba = abaRelatorios_();
+  var ultima = aba.getLastRow();
+  if (ultima < 2) return [];
+  return aba.getRange(2, 1, ultima - 1, CAB_RELATORIOS.length).getValues().map(function (r, i) {
+    var o = { _linha: i + 2 };
+    CAB_RELATORIOS.forEach(function (col, j) { o[col] = r[j] instanceof Date ? dataHora_(r[j]) : r[j]; });
+    return o;
+  }).filter(function (o) { return o.idAgendamento; });
+}
+
+function gravarRelatorio_(aba, linha, campos) {
+  Object.keys(campos).forEach(function (col) {
+    var j = CAB_RELATORIOS.indexOf(col);
+    if (j >= 0) aba.getRange(linha, j + 1).setValue(celulaSegura_(campos[col]));
+  });
+}
+
+// Status do relatório de cada agendamento (para o ADM mostrar no histórico).
+function mapaRelatorios_() {
+  var mapa = {};
+  try {
+    lerRelatorios_().forEach(function (r) { mapa[r.idAgendamento] = { status: r.status, salvoEm: r.salvoEm, analiseEm: r.analiseEm }; });
+  } catch (err) { console.error('RELATORIOS: ' + err); }
+  return mapa;
+}
+
+function agendamentoPorId_(id) {
+  var lista = listarAgendamentos_();
+  for (var i = 0; i < lista.length; i++) if (String(lista[i].idAgendamento) === String(id)) return lista[i];
+  return null;
+}
+
+function tituloImovel_(codigo) {
+  var im = listarPortfolio_().filter(function (x) { return String(x.idImovel) === String(codigo); })[0];
+  return im ? String(im.titulo || '') : '';
+}
+
+// adm_relatorio: dados da visita (reduzidos, como na agenda) + relatório já salvo + opções.
+function admRelatorio_(idAgendamento) {
+  var a = agendamentoPorId_(idAgendamento);
+  if (!a) return { ok: false, erro: 'agendamento_nao_encontrado' };
+  var r = lerRelatorios_().filter(function (x) { return String(x.idAgendamento) === String(idAgendamento); })[0] || null;
+  var relatorio = null;
+  if (r) {
+    relatorio = { corretor: r.corretor, relato: r.relato, relatoPorAudio: r.relatoPorAudio === true || r.relatoPorAudio === 'SIM',
+      temperatura: r.temperatura, reacao: r.reacao, proximoPasso: r.proximoPasso, salvoEm: r.salvoEm, status: r.status,
+      analiseEm: r.analiseEm, quemFoi: listaCelula_(r.quemFoi), agradou: listaCelula_(r.agradou),
+      naoAgradou: listaCelula_(r.naoAgradou), objecoes: listaCelula_(r.objecoes), notas: {} };
+    OPCOES_RELATORIO_.notas.forEach(function (n) { relatorio.notas[n.campo] = Number(r[n.campo]) || 0; });
+  }
+  return {
+    ok: true,
+    visita: { idAgendamento: a.idAgendamento, idCadastro: a.idCadastro, data: a.data, hora: a.hora, status: a.status,
+      nome: primeiroNome_(a.nome), imovel: a.imovel, codImobzi: a.codImobzi, tituloImovel: tituloImovel_(a.imovel) },
+    relatorio: relatorio,
+    opcoes: OPCOES_RELATORIO_,
+    transcricao: !!PropertiesService.getScriptProperties().getProperty('OPENAI_API_KEY')
+  };
+}
+
+function listaCelula_(v) { return String(v || '').split(';').map(function (s) { return s.trim(); }).filter(String); }
+
+// Só aceita opções que existem (o que vier diferente é descartado).
+function escolhas_(lista, permitidas, max) {
+  var vistos = {};
+  return (Array.isArray(lista) ? lista : []).map(String).filter(function (x) {
+    if (permitidas.indexOf(x) < 0 || vistos[x]) return false;
+    vistos[x] = true; return true;
+  }).slice(0, max || 20);
+}
+function escolha_(v, permitidas) { v = String(v || ''); return permitidas.indexOf(v) >= 0 ? v : ''; }
+
+// adm_relatorio_salvar: grava (ou regrava) o relatório e põe na fila do MAX.
+function admSalvarRelatorio_(idAgendamento, d) {
+  d = d || {};
+  var a = agendamentoPorId_(idAgendamento);
+  if (!a) return { ok: false, erro: 'agendamento_nao_encontrado' };
+  if (a.status !== STATUS_AG.REALIZADO) return { ok: false, erro: 'visita_nao_realizada' };
+  var O = OPCOES_RELATORIO_;
+  var v = {
+    corretor: texto_(d.corretor, 80),
+    relato: String(d.relato == null ? '' : d.relato).replace(/\r\n?/g, '\n').trim().slice(0, RELATORIO.MAX_RELATO),
+    relatoPorAudio: d.relatoPorAudio ? 'SIM' : 'NÃO',
+    temperatura: escolha_(d.temperatura, O.temperatura),
+    reacao: escolha_(d.reacao, O.reacao),
+    proximoPasso: escolha_(d.proximoPasso, O.proximoPasso),
+    quemFoi: escolhas_(d.quemFoi, O.quemFoi).join('; '),
+    agradou: escolhas_(d.agradou, O.caracteristicas).join('; '),
+    naoAgradou: escolhas_(d.naoAgradou, O.caracteristicas).join('; '),
+    objecoes: escolhas_(d.objecoes, O.objecoes).join('; ')
+  };
+  O.notas.forEach(function (n) {
+    var x = Math.round(Number(d.notas && d.notas[n.campo]));
+    v[n.campo] = x >= 1 && x <= 5 ? x : '';
+  });
+  if (v.relato.length < 15 && !v.temperatura && !v.reacao && !v.objecoes && !v.agradou)
+    return { ok: false, erro: 'relatorio_vazio' };
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, erro: 'servidor_ocupado' };
+  try {
+    var aba = abaRelatorios_();
+    var atual = lerRelatorios_().filter(function (x) { return String(x.idAgendamento) === String(idAgendamento); })[0];
+    var linha = atual ? atual._linha : aba.getLastRow() + 1;
+    var campos = {
+      idAgendamento: a.idAgendamento, idCadastro: a.idCadastro, dataVisita: "'" + a.data, horaVisita: "'" + a.hora,
+      imovel: a.imovel, codImobzi: a.codImobzi ? celulaImobzi_(String(a.codImobzi)) : '',
+      salvoEm: dataHora_(new Date()), vezesSalvo: (atual ? Number(atual.vezesSalvo) || 1 : 0) + 1,
+      status: STATUS_REL.PENDENTE_IA, tentativasIA: 0, ultimoErro: ''
+    };
+    Object.keys(v).forEach(function (k) { campos[k] = v[k]; });
+    gravarRelatorio_(aba, linha, campos);
+  } finally {
+    lock.releaseLock();
+  }
+  return {
+    ok: true,
+    salvoEm: dataHora_(new Date()),
+    destinatarios: listarDestinatarios_().filter(function (x) { return x.ativo; }).map(function (x) { return x.nome || x.email; }),
+    prazoMin: 10
+  };
+}
+
+// adm_relatorio_audio: transcreve o áudio gravado no ADM (não guarda o áudio).
+function admTranscreverAudio_(d) {
+  var chave = PropertiesService.getScriptProperties().getProperty('OPENAI_API_KEY');
+  if (!chave) return { ok: false, erro: 'sem_chave_openai' };
+  var tipo = String(d.tipo || '').split(';')[0].trim().toLowerCase();
+  var ext = { 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'mp4', 'audio/x-m4a': 'm4a', 'audio/m4a': 'm4a',
+    'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'video/webm': 'webm', 'video/mp4': 'mp4' }[tipo];
+  if (!ext) return { ok: false, erro: 'formato_audio' };
+  var bytes;
+  try { bytes = Utilities.base64Decode(String(d.base64 || '')); } catch (e) { return { ok: false, erro: 'audio_invalido' }; }
+  if (!bytes.length) return { ok: false, erro: 'audio_vazio' };
+  if (bytes.length > RELATORIO.MAX_AUDIO_BYTES) return { ok: false, erro: 'audio_grande' };
+  var modelo = (PropertiesService.getScriptProperties().getProperty('OPENAI_TRANSCRICAO') || '').trim() || RELATORIO.TRANSCRICAO_PADRAO;
+  var tentar = function (m) {
+    var resp = UrlFetchApp.fetch(RELATORIO.TRANSCRICAO_URL, {
+      method: 'post',
+      headers: { Authorization: 'Bearer ' + chave },
+      payload: {
+        file: Utilities.newBlob(bytes, tipo.replace('video/', 'audio/'), 'relato.' + ext),
+        model: m, language: 'pt', response_format: 'json',
+        prompt: 'Relato de um corretor de imóveis de Goiânia sobre a visita que fez com um cliente a um apartamento.'
+      },
+      muteHttpExceptions: true
+    });
+    var corpo = resp.getContentText();
+    if (resp.getResponseCode() !== 200) {
+      var det; try { det = JSON.parse(corpo).error.message; } catch (e) { det = corpo.slice(0, 200); }
+      throw new Error('HTTP ' + resp.getResponseCode() + ': ' + det);
+    }
+    return String(JSON.parse(corpo).text || '').trim();
+  };
+  try {
+    var texto;
+    try { texto = tentar(modelo); }
+    catch (e1) {
+      if (modelo === RELATORIO.TRANSCRICAO_RESERVA) throw e1;
+      console.error('Transcrição com ' + modelo + ' falhou (' + e1.message + '); tentando ' + RELATORIO.TRANSCRICAO_RESERVA);
+      texto = tentar(RELATORIO.TRANSCRICAO_RESERVA);
+    }
+    return texto ? { ok: true, texto: texto } : { ok: false, erro: 'audio_sem_fala' };
+  } catch (err) {
+    console.error('Transcrição: ' + err.message);
+    return { ok: false, erro: 'falha_transcricao' };
+  }
+}
+
+// ── MAX: análise da visita ───────────────────────────────────────
+
+var PROMPT_VISITA_ = [
+  'Você é o MAX, analista de clientes da Lidder Imóveis. Agora você analisa uma VISITA JÁ REALIZADA, a partir do relatório do corretor.',
+  'Toda visita é uma nova fonte de conhecimento sobre o comprador: visita sem compra não é visita perdida.',
+  'Você recebe: o relato do corretor (digitado ou falado e transcrito, pode ter erros de transcrição e frases soltas), os feedbacks rápidos e as notas de 1 a 5 que ele deu,',
+  'o imóvel visitado, o cadastro original do cliente, o que o dossiê anterior do MAX tinha concluído, relatórios de visitas anteriores do mesmo cliente (se houver) e o mix de imóveis ativos.',
+  '',
+  'Regras:',
+  'a) Separe FATO (o que o corretor relatou que o cliente disse ou fez) de PERCEPÇÃO (impressão do corretor) e de HIPÓTESE sua. Nunca invente falas nem fatos.',
+  'b) Leia o que o cliente MOSTROU e não DISSE na visita (onde parou, o que perguntou, quem opinou, o que evitou). Sem diagnóstico psicológico.',
+  'c) Classifique cada objeção em: estrutural (planta, tamanho, distribuição), financeira (preço, entrada, parcela, financiamento), geografica (bairro, distância, mobilidade),',
+  '   funcional (garagem, cozinha, quartos, armazenamento), emocional (identificação, conforto, preferência), familiar (discordância ou influência de outras pessoas), comercial (documentação, negociação, condições).',
+  '   Diga se é ELIMINATÓRIA ou se pode ser resolvida com informação, adaptação ou outro imóvel, e como tratar.',
+  'd) Compare com o dossiê anterior: o que se confirmou, o que mudou, o que apareceu de novo. Se não houver dossiê, diga o que a visita revelou.',
+  'e) As notas do corretor (1 a 5) e os botões são a percepção dele: use como dado, mas aponte se o relato contradiz alguma nota.',
+  'f) Recomende no máximo 3 imóveis do mix (use SÓ códigos que existem no portfólio recebido), só se resolverem algo que a visita revelou. Nunca recomende só por preço parecido ou por estar disponível.',
+  '   Pode ser lista vazia. Para cada um: por que, o que resolve, o que investigar e uma pergunta de conexão com o que ele revelou.',
+  'g) Avalie a condução do corretor de forma respeitosa e prática: o que funcionou, oportunidades de aprofundar que passaram, e uma dica para o próximo contato. Se o relato for curto demais para avaliar, diga isso.',
+  'h) Próximo passo: escolha a ação mais adequada e escreva uma mensagem curta de WhatsApp para o corretor mandar (natural, humana, sem pressão, sem urgência falsa, máx. 400 caracteres), usando "[nome]" no lugar do nome do cliente.',
+  'i) chanceDeFechamento é a SUA estimativa de 0 a 100 de o cliente comprar com a Lidder nos próximos 90 dias, com o grau de confiança. Relato curto = confiança baixa.',
+  'j) Pendências: só o que realmente precisa ser descoberto para a próxima decisão.',
+  'k) Português do Brasil, frases curtas, tom de colega experiente. Nada de jargão de marketing.',
+  'l) O cliente aparece como [nome]; telefones e e-mails vêm mascarados. Não tente descobrir quem é.'
+].join('\n');
+
+var SCHEMA_VISITA_ = {
+  type: 'object', additionalProperties: false,
+  required: ['resumo', 'temperatura', 'chanceDeFechamento', 'fatos', 'percepcoes', 'agradou', 'desagradou', 'sinaisDeIntencao',
+             'objecoes', 'insightsChave', 'oQueMudou', 'atendimento', 'proximoPasso', 'imoveisRecomendados', 'pendencias', 'alertas'],
+  properties: {
+    resumo: { type: 'string', description: 'Como foi a visita e onde o cliente está agora, em 2 a 3 frases.' },
+    temperatura: {
+      type: 'object', additionalProperties: false, required: ['nivel', 'porque'],
+      properties: { nivel: { type: 'string', enum: ['quente', 'morno', 'frio'] }, porque: { type: 'string' } }
+    },
+    chanceDeFechamento: {
+      type: 'object', additionalProperties: false, required: ['nota', 'confianca', 'porque'],
+      properties: { nota: { type: 'integer' }, confianca: { type: 'string', enum: ['alta', 'media', 'baixa'] }, porque: { type: 'string' } }
+    },
+    fatos: { type: 'array', items: { type: 'string' }, description: 'O que o corretor relatou como fato (falas e atitudes do cliente).' },
+    percepcoes: { type: 'array', items: { type: 'string' }, description: 'Impressões do corretor, marcadas como percepção.' },
+    agradou: { type: 'array', items: { type: 'string' } },
+    desagradou: { type: 'array', items: { type: 'string' } },
+    sinaisDeIntencao: { type: 'array', items: { type: 'string' }, description: 'Sinais de compra ou de afastamento.' },
+    objecoes: {
+      type: 'array',
+      items: {
+        type: 'object', additionalProperties: false, required: ['tipo', 'oQueApareceu', 'eliminatoria', 'comoTratar'],
+        properties: {
+          tipo: { type: 'string', enum: ['estrutural', 'financeira', 'geografica', 'funcional', 'emocional', 'familiar', 'comercial'] },
+          oQueApareceu: { type: 'string' }, eliminatoria: { type: 'boolean' }, comoTratar: { type: 'string' }
+        }
+      }
+    },
+    insightsChave: {
+      type: 'array', description: '2 a 4 leituras do que o cliente mostrou e não disse na visita.',
+      items: {
+        type: 'object', additionalProperties: false, required: ['titulo', 'oQueEleMostra', 'oQueIssoRevela', 'comoUsar', 'confianca'],
+        properties: {
+          titulo: { type: 'string' }, oQueEleMostra: { type: 'string' }, oQueIssoRevela: { type: 'string' },
+          comoUsar: { type: 'string' }, confianca: { type: 'string', enum: ['alta', 'media', 'baixa'] }
+        }
+      }
+    },
+    oQueMudou: {
+      type: 'array', description: 'Atualização do perfil em relação ao dossiê anterior.',
+      items: {
+        type: 'object', additionalProperties: false, required: ['tema', 'antes', 'agora'],
+        properties: { tema: { type: 'string' }, antes: { type: 'string' }, agora: { type: 'string' } }
+      }
+    },
+    atendimento: {
+      type: 'object', additionalProperties: false, required: ['funcionou', 'oportunidades', 'dica'],
+      properties: { funcionou: { type: 'array', items: { type: 'string' } }, oportunidades: { type: 'array', items: { type: 'string' } }, dica: { type: 'string' } }
+    },
+    proximoPasso: {
+      type: 'object', additionalProperties: false, required: ['acao', 'quando', 'justificativa', 'mensagem'],
+      properties: {
+        acao: { type: 'string', enum: ['Aprofundar diagnóstico', 'Enviar informações', 'Apresentar outro imóvel', 'Fazer simulação',
+          'Agendar nova visita', 'Conversar com familiares envolvidos', 'Negociar', 'Aguardar retorno'] },
+        quando: { type: 'string', description: 'Ex.: hoje, em 2 dias, na sexta.' },
+        justificativa: { type: 'string' },
+        mensagem: { type: 'string', description: 'WhatsApp curto com [nome].' }
+      }
+    },
+    imoveisRecomendados: {
+      type: 'array',
+      items: {
+        type: 'object', additionalProperties: false, required: ['codigo', 'porQue', 'oQueResolve', 'oQueInvestigar', 'perguntaDeConexao'],
+        properties: { codigo: { type: 'string' }, porQue: { type: 'string' }, oQueResolve: { type: 'string' },
+          oQueInvestigar: { type: 'string' }, perguntaDeConexao: { type: 'string' } }
+      }
+    },
+    pendencias: { type: 'array', items: { type: 'string' } },
+    alertas: { type: 'array', items: { type: 'string' } }
+  }
+};
+
+function dossieAnteriorResumo_(c) {
+  if (!c || !c.dossie) return null;
+  try {
+    var a = JSON.parse(c.dossie);
+    return {
+      resumo: a.resumo || '', necessidadeCentral: a.necessidadeCentral || '',
+      insightsChave: (a.insightsChave || []).map(function (x) { return x.titulo + ': ' + x.oQueIssoRevela; }),
+      imoveisMaisCompativeis: (a.rankingImoveis || []).slice(0, 5).map(function (x) { return x.codigo + ' (' + x.nota + ')'; }),
+      proximoPassoSugerido: a.proximoPasso ? a.proximoPasso.acao : ''
+    };
+  } catch (e) { return null; }
+}
+
+function montarEntradaVisita_(r, c, portfolio, anteriores) {
+  var nome = c ? c.nome : '';
+  var visitado = (portfolio || []).filter(function (p) { return p.codigo === String(r.imovel); })[0] || null;
+  var notas = {};
+  OPCOES_RELATORIO_.notas.forEach(function (n) { notas[n.rotulo] = Number(r[n.campo]) || 'não deu nota'; });
+  var cadastro = null;
+  if (c) { cadastro = montarEntradaIA_(c, []); delete cadastro.portfolio; }
+  return {
+    visita: {
+      data: dataTexto_(r.dataVisita), hora: horaTexto_(r.horaVisita),
+      imovelVisitado: visitado || { codigo: String(r.imovel || ''), observacao: 'imóvel não está mais ativo no portfólio' },
+      quemFoi: listaCelula_(r.quemFoi)
+    },
+    relatoDoCorretor: anonimizarTexto_(r.relato, nome) || '(o corretor não escreveu relato; só marcou os botões)',
+    relatoFoiFaladoETranscrito: r.relatoPorAudio === 'SIM',
+    feedbackRapido: {
+      temperaturaPeloCorretor: r.temperatura || 'não marcou', reacaoAoImovel: r.reacao || 'não marcou',
+      agradou: listaCelula_(r.agradou), naoAgradou: listaCelula_(r.naoAgradou), objecoesMarcadas: listaCelula_(r.objecoes),
+      proximoPassoCombinado: r.proximoPasso || 'não marcou'
+    },
+    notasDoCorretor1a5: notas,
+    cadastroOriginal: cadastro,
+    dossieAnteriorDoMAX: dossieAnteriorResumo_(c),
+    visitasAnteriores: anteriores || [],
+    portfolio: portfolio || []
+  };
+}
+
+function chamarOpenAIVisita_(entrada) {
+  var props = PropertiesService.getScriptProperties();
+  var chave = props.getProperty('OPENAI_API_KEY');
+  if (!chave) throw new Error('OPENAI_API_KEY não configurada nas Propriedades do script.');
+  var modelo = (props.getProperty('OPENAI_MODEL') || '').trim() || IA.MODELO_PADRAO;
+  var resp = UrlFetchApp.fetch(IA.URL, {
+    method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + chave }, muteHttpExceptions: true,
+    payload: JSON.stringify({
+      model: modelo,
+      messages: [
+        { role: 'system', content: PROMPT_VISITA_ },
+        { role: 'user', content: 'Relatório da visita (JSON):\n' + JSON.stringify(entrada, null, 2) }
+      ],
+      response_format: { type: 'json_schema', json_schema: { name: 'analise_visita', strict: true, schema: SCHEMA_VISITA_ } }
+    })
+  });
+  var corpo = resp.getContentText();
+  if (resp.getResponseCode() !== 200) {
+    var det; try { det = JSON.parse(corpo).error.message; } catch (e) { det = corpo.slice(0, 200); }
+    throw new Error('OpenAI HTTP ' + resp.getResponseCode() + ': ' + det);
+  }
+  var msg = JSON.parse(corpo).choices[0].message;
+  if (msg.refusal) throw new Error('OpenAI recusou: ' + msg.refusal);
+  return JSON.parse(msg.content);
+}
+
+// Confere a resposta: só códigos reais, nota 0–100, listas curtas.
+function normalizarVisita_(a, portfolio) {
+  var mapa = {};
+  (portfolio || []).forEach(function (p) { mapa[p.codigo] = p; });
+  var curta = function (l, n) { return (Array.isArray(l) ? l : []).filter(function (x) { return x; }).slice(0, n); };
+  var vistos = {};
+  a.imoveisRecomendados = curta(a.imoveisRecomendados, 6).filter(function (x) {
+    var cod = String(x.codigo || '').trim();
+    if (!mapa[cod] || vistos[cod]) return false;
+    vistos[cod] = true; x.codigo = cod; x.titulo = mapa[cod].titulo; return true;
+  }).slice(0, 3);
+  var n = Math.round(Number(a.chanceDeFechamento && a.chanceDeFechamento.nota));
+  a.chanceDeFechamento.nota = isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
+  ['fatos', 'percepcoes', 'agradou', 'desagradou', 'sinaisDeIntencao', 'pendencias', 'alertas'].forEach(function (k) { a[k] = curta(a[k], 8); });
+  a.objecoes = curta(a.objecoes, 8);
+  a.insightsChave = curta(a.insightsChave, 4);
+  a.oQueMudou = curta(a.oQueMudou, 6);
+  a.atendimento.funcionou = curta(a.atendimento.funcionou, 5);
+  a.atendimento.oportunidades = curta(a.atendimento.oportunidades, 5);
+  return a;
+}
+
+function processarRelatoriosIA_(inicio) {
+  if (!PropertiesService.getScriptProperties().getProperty('OPENAI_API_KEY')) return;
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(1000)) return;
+  try {
+    var pend;
+    try { pend = lerRelatorios_().filter(function (r) { return r.status === STATUS_REL.PENDENTE_IA; }).slice(0, IA.POR_EXECUCAO); }
+    catch (e) { return; } // planilha sem a aba ainda
+    if (!pend.length) return;
+    var portfolio = portfolioParaIA_();
+    for (var i = 0; i < pend.length; i++) {
+      if (Date.now() - (inicio || Date.now()) > IA.TEMPO_MAX_MS) break;
+      analisarVisita_(pend[i].idAgendamento, portfolio);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function analisarVisita_(idAgendamento, portfolio) {
+  portfolio = portfolio || portfolioParaIA_();
+  var todos = lerRelatorios_();
+  var r = todos.filter(function (x) { return String(x.idAgendamento) === String(idAgendamento); })[0];
+  if (!r || r.status !== STATUS_REL.PENDENTE_IA) return;
+  var aba = abaRelatorios_();
+  var tentativas = (parseInt(r.tentativasIA, 10) || 0) + 1;
+  var abaC = abaCadastros_();
+  var linhaC = acharLinha_(abaC, 'idCadastro', r.idCadastro);
+  var c = linhaC ? lerLinha_(abaC, linhaC) : null;
+  // Visitas anteriores do mesmo cliente já analisadas (memória cumulativa).
+  var anteriores = todos.filter(function (x) {
+    return x.idCadastro && String(x.idCadastro) === String(r.idCadastro) && String(x.idAgendamento) !== String(r.idAgendamento) && x.resumoAnalise;
+  }).map(function (x) { return { data: dataTexto_(x.dataVisita), imovel: String(x.imovel), resumo: x.resumoAnalise, objecoes: listaCelula_(x.objecoes) }; });
+  try {
+    var a = normalizarVisita_(chamarOpenAIVisita_(montarEntradaVisita_(r, c, portfolio, anteriores)), portfolio);
+    var pdf = gerarPdfVisita_(r, c, a);
+    var arquivo = pastaDossies_().createFile(pdf);
+    enviarEmailVisita_(r, c, a, pdf, arquivo.getUrl());
+    gravarRelatorio_(aba, r._linha, {
+      status: STATUS_REL.ANALISE_OK, tentativasIA: tentativas, analiseEm: dataHora_(new Date()),
+      chanceFechamento: a.chanceDeFechamento.nota, resumoAnalise: a.resumo, analise: JSON.stringify(a).slice(0, 45000),
+      analisePdfUrl: arquivo.getUrl(), ultimoErro: ''
+    });
+  } catch (err) {
+    var msg = String(err && err.message || err).slice(0, 300);
+    var esgotou = tentativas >= IA.MAX_TENTATIVAS;
+    gravarRelatorio_(aba, r._linha, {
+      status: esgotou ? STATUS_REL.ERRO_IA : STATUS_REL.PENDENTE_IA, tentativasIA: tentativas,
+      ultimoErro: dataHora_(new Date()) + ' · IA · ' + msg
+    });
+    if (esgotou) {
+      try {
+        GmailApp.sendEmail(emailGestao_(), '[' + r.idAgendamento + '] Falha na análise da visita',
+          'O MAX falhou ' + IA.MAX_TENTATIVAS + ' vezes ao analisar o relatório da visita ' + r.idAgendamento + ' (cadastro ' + r.idCadastro + ').\n' +
+          'Último erro: ' + msg + '\n\nO relatório está salvo na aba ' + ABA_RELATORIOS + '. Para tentar de novo, salve o relatório outra vez no ADM ' +
+          '(ou mude o status para PENDENTE_IA e zere "tentativasIA").', { name: CONFIG.REMETENTE_NOME });
+      } catch (e) { /* o status ERRO_IA na planilha continua sinalizando */ }
+    }
+  }
+}
+
+var ROTULO_TEMP_ = { quente: 'Quente', morno: 'Morno', frio: 'Frio' };
+var COR_TEMP_ = { quente: '#c2410c', morno: '#b7791f', frio: '#2563eb' };
+var ROTULO_OBJ_ = { estrutural: 'Estrutural', financeira: 'Financeira', geografica: 'Geográfica', funcional: 'Funcional',
+  emocional: 'Emocional', familiar: 'Familiar', comercial: 'Comercial' };
+
+function gerarPdfVisita_(r, c, a) {
+  var e = escaparHtml_;
+  var nome = c ? c.nome : 'Cliente';
+  var lista = function (itens, vazio) {
+    if (!itens || !itens.length) return '<p class="vazio">' + (vazio || 'Nada a registrar.') + '</p>';
+    return '<ul>' + itens.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul>';
+  };
+  var secao = function (n, titulo, selo, corpo) {
+    return '<div class="secao"><h2><span class="num">' + n + '</span> ' + titulo +
+      (selo ? ' <span class="selo ' + selo + '">' + (selo === 'ia' ? 'Leitura do MAX' : 'Relatado pelo corretor') + '</span>' : '') + '</h2>' + corpo + '</div>';
+  };
+  var linhaTab = function (rot, val) { return '<tr><td class="rot">' + rot + '</td><td>' + e(val || '—') + '</td></tr>'; };
+  var notas = OPCOES_RELATORIO_.notas.map(function (n) {
+    var v = Number(r[n.campo]) || 0;
+    return linhaTab(n.rotulo, v ? '★★★★★'.slice(0, v) + '☆☆☆☆☆'.slice(0, 5 - v) + '  ' + v + '/5' : 'sem nota');
+  }).join('');
+  var t = a.temperatura.nivel;
+  var titulo = tituloImovel_(r.imovel);
+
+  var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' +
+    'body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:11pt;line-height:1.45;margin:0;}' +
+    '.faixa td{padding:14px 28px;color:#f0c674;font-size:9pt;letter-spacing:2px;font-weight:bold;}' +
+    '.cliente{padding:18px 28px 4px;}.cliente .rotulo{color:#5b6b82;font-size:9pt;letter-spacing:1px;text-transform:uppercase;}' +
+    '.cliente .nome{font-size:21pt;font-weight:bold;color:#0b1f3a;margin:2px 0 4px;}' +
+    '.cliente .sub{color:#5b6b82;font-size:10pt;padding-bottom:10px;border-bottom:2px solid #c8963e;}' +
+    '.corpo{padding:18px 28px;}.secao{margin:0 0 16px;}' +
+    'h2{font-size:12.5pt;margin:0 0 8px;padding-bottom:5px;border-bottom:1.5px solid #dfe5ee;color:#0b1f3a;page-break-after:avoid;}' +
+    '.num{display:inline-block;background:#0b1f3a;color:#fff;border-radius:4px;padding:0 6px;font-size:10pt;}' +
+    '.selo{font-size:8pt;font-weight:normal;border-radius:3px;padding:1px 6px;vertical-align:middle;}' +
+    '.selo.ia{background:#eaf1ff;color:#1f5fd6;}.selo.decl{background:#e7f6ee;color:#1f7a4d;}' +
+    'table{width:100%;border-collapse:collapse;}td,th{padding:5px 8px;border-bottom:1px solid #eef1f6;vertical-align:top;font-size:10pt;text-align:left;}' +
+    'th{font-size:8.5pt;color:#5b6b82;}td.rot{width:34%;color:#5b6b82;}tr{page-break-inside:avoid;}' +
+    'ul{margin:4px 0 0 18px;padding:0;}li{margin:0 0 4px;}.vazio{color:#8a97a9;font-style:italic;margin:0;}' +
+    '.placar td{border:0;text-align:center;padding:10px;}.placar .g{font-size:20pt;font-weight:bold;display:block;}' +
+    '.resumo{font-size:11.5pt;margin:0 0 8px;}.citacao{background:#f4f6fa;border-left:3px solid #c8963e;padding:8px 12px;margin:6px 0;white-space:pre-wrap;}' +
+    '.fala{background:#e7f6ee;border-left:3px solid #1f7a4d;padding:10px 12px;margin:6px 0;}' +
+    '.destaque{background:#eaf1ff;padding:10px 12px;border-radius:4px;}' +
+    '.insight{border:1px solid #dfe5ee;border-left:4px solid #c8963e;padding:8px 12px;margin:0 0 8px;page-break-inside:avoid;}' +
+    '.insight .t{font-weight:bold;color:#0b1f3a;}.insight .l{margin-top:3px;font-size:10pt;}.insight .l b{color:#5b6b82;font-weight:normal;}' +
+    '.insight .u{margin-top:4px;background:#e7f6ee;padding:4px 8px;font-size:10pt;}' +
+    '.conf{font-size:7.5pt;font-weight:normal;padding:0 5px;border-radius:3px;background:#eef1f6;color:#5b6b82;}' +
+    '.k{color:#5b6b82;font-size:9pt;text-transform:uppercase;letter-spacing:.5px;margin-top:8px;}' +
+    '.elim{color:#a3342a;font-weight:bold;}.cols td{width:50%;border:0;padding:0 8px 0 0;}' +
+    '.rodape{color:#8a97a9;font-size:8.5pt;border-top:1px solid #dfe5ee;padding-top:8px;margin-top:6px;}' +
+    '</style></head><body>' +
+    '<table class="faixa" bgcolor="#0b1f3a" style="background:#0b1f3a;"><tr><td bgcolor="#0b1f3a">LIDDER IMÓVEIS · ANÁLISE DA VISITA · MAX</td></tr></table>' +
+    '<div class="cliente"><div class="rotulo">Cliente</div><div class="nome">' + e(nome) + '</div>' +
+      '<div class="sub">Visita ' + e(r.idAgendamento) + ' em ' + e(dataTexto_(r.dataVisita).split('-').reverse().join('/')) + ' às ' + e(horaTexto_(r.horaVisita)) +
+      ' · Imóvel ' + e(r.imovel) + (titulo ? ' — ' + e(titulo) : '') + (r.codImobzi ? ' (Imobzi ' + e(String(r.codImobzi).replace(/^'/, '')) + ')' : '') +
+      (r.corretor ? ' · Corretor: ' + e(r.corretor) : '') + ' · Cadastro ' + e(r.idCadastro || '—') + '</div></div>' +
+    '<div class="corpo">' +
+    secao(1, 'Em poucas palavras', 'ia',
+      '<table class="placar"><tr>' +
+        '<td><span class="g" style="color:' + (COR_TEMP_[t] || '#0b1f3a') + ';">' + e(ROTULO_TEMP_[t] || t) + '</span>temperatura</td>' +
+        '<td><span class="g">' + a.chanceDeFechamento.nota + '%</span>chance de fechar em 90 dias · ' + e(ROTULO_CONF_[a.chanceDeFechamento.confianca] || '') + '</td>' +
+      '</tr></table>' +
+      '<p class="resumo">' + e(a.resumo) + '</p>' +
+      '<p style="margin:0;font-size:10pt;color:#5b6b82;"><b>Temperatura:</b> ' + e(a.temperatura.porque) + '<br><b>Chance:</b> ' + e(a.chanceDeFechamento.porque) + '</p>') +
+    secao(2, 'Próximo passo', 'ia',
+      '<div class="destaque"><b>' + e(a.proximoPasso.acao) + '</b> · ' + e(a.proximoPasso.quando) + '<br>' + e(a.proximoPasso.justificativa) + '</div>' +
+      (a.proximoPasso.mensagem ? '<div class="k">Mensagem para o WhatsApp</div><div class="fala">' + e(comNome_(a.proximoPasso.mensagem, c)) + '</div>' : '')) +
+    secao(3, 'O que ele mostrou e não disse', 'ia', htmlInsights_(a)) +
+    secao(4, 'Objeções', 'ia', a.objecoes.length
+      ? '<table><tr><th>Tipo</th><th>O que apareceu</th><th>Como tratar</th></tr>' + a.objecoes.map(function (o) {
+          return '<tr><td>' + e(ROTULO_OBJ_[o.tipo] || o.tipo) + (o.eliminatoria ? '<br><span class="elim">eliminatória</span>' : '') + '</td><td>' + e(o.oQueApareceu) + '</td><td>' + e(o.comoTratar) + '</td></tr>';
+        }).join('') + '</table>'
+      : '<p class="vazio">Nenhuma objeção apareceu no relato.</p>') +
+    secao(5, 'O que agradou e o que não agradou', 'ia',
+      '<table class="cols"><tr><td><div class="k">Agradou</div>' + lista(a.agradou) + '</td><td><div class="k">Não agradou</div>' + lista(a.desagradou) + '</td></tr></table>' +
+      '<div class="k">Sinais de intenção</div>' + lista(a.sinaisDeIntencao)) +
+    secao(6, 'O que mudou no perfil do cliente', 'ia',
+      (a.oQueMudou.length
+        ? '<table><tr><th>Tema</th><th>Antes</th><th>Agora</th></tr>' + a.oQueMudou.map(function (m) {
+            return '<tr><td>' + e(m.tema) + '</td><td>' + e(m.antes) + '</td><td>' + e(m.agora) + '</td></tr>';
+          }).join('') + '</table>'
+        : '<p class="vazio">Nada mudou em relação ao que já sabíamos.</p>') +
+      '<div class="k">Fatos relatados</div>' + lista(a.fatos) + '<div class="k">Percepções do corretor</div>' + lista(a.percepcoes)) +
+    secao(7, 'Imóveis para mostrar agora', 'ia', a.imoveisRecomendados.length
+      ? a.imoveisRecomendados.map(function (x) {
+          return '<div class="insight"><div class="t">' + e(x.codigo) + ' — ' + e(x.titulo) + '</div>' +
+            '<div class="l"><b>Por quê:</b> ' + e(x.porQue) + '</div><div class="l"><b>O que resolve:</b> ' + e(x.oQueResolve) + '</div>' +
+            '<div class="l"><b>Investigar:</b> ' + e(x.oQueInvestigar) + '</div><div class="u"><b>Pergunta de conexão:</b> ' + e(x.perguntaDeConexao) + '</div></div>';
+        }).join('')
+      : '<p class="vazio">Nenhum imóvel do mix resolve melhor o que a visita revelou.</p>') +
+    secao(8, 'Sobre a condução da visita', 'ia',
+      '<div class="k">Funcionou</div>' + lista(a.atendimento.funcionou) + '<div class="k">Oportunidades</div>' + lista(a.atendimento.oportunidades) +
+      (a.atendimento.dica ? '<div class="k">Dica para o próximo contato</div><div class="destaque">' + e(a.atendimento.dica) + '</div>' : '')) +
+    secao(9, 'O que ainda falta descobrir', 'ia', lista(a.pendencias) + (a.alertas.length ? '<div class="k">Pontos de atenção</div>' + lista(a.alertas) : '')) +
+    secao(10, 'Relatório do corretor', 'decl', '<table>' +
+        linhaTab('Temperatura', r.temperatura) + linhaTab('Reação ao imóvel', r.reacao) + linhaTab('Quem foi à visita', listaCelula_(r.quemFoi).join(', ')) +
+        linhaTab('Agradou', listaCelula_(r.agradou).join(', ')) + linhaTab('Não agradou', listaCelula_(r.naoAgradou).join(', ')) +
+        linhaTab('Objeções marcadas', listaCelula_(r.objecoes).join(', ')) + linhaTab('Próximo passo combinado', r.proximoPasso) + notas + '</table>' +
+      (r.relato ? '<div class="k">Relato' + (r.relatoPorAudio === 'SIM' ? ' (falado e transcrito)' : '') + '</div><div class="citacao">' + e(r.relato) + '</div>' : '')) +
+    '<div class="rodape">Documento interno de apoio ao atendimento. As partes “Leitura do MAX” são hipóteses a partir do relato do corretor: confirme na conversa. ' +
+      'Não é avaliação definitiva nem decisão automatizada sobre o comprador. Gerado em ' + e(dataHora_(new Date())) + '.</div>' +
+    '</div></body></html>';
+  return Utilities.newBlob(html, 'text/html', 'visita.html').getAs('application/pdf')
+    .setName('Visita-' + r.idAgendamento + '-' + (r.idCadastro || '') + '.pdf');
+}
+
+function enviarEmailVisita_(r, c, a, pdf, urlPdf) {
+  var e = escaparHtml_;
+  var nome = c ? c.nome : 'Cliente';
+  var t = a.temperatura.nivel;
+  var assunto = '[' + (r.idCadastro || r.idAgendamento) + '] Análise da visita — ' + nome + ' · ' + (ROTULO_TEMP_[t] || t) + ', chance ' + a.chanceDeFechamento.nota + '%';
+  var html =
+    '<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1f2933;">' +
+      '<div style="background:#0b1f3a;color:#fff;padding:16px 20px;border-radius:8px 8px 0 0;">' +
+        '<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#f0c674;">Análise da visita · MAX · ' + e(r.idAgendamento) + '</div>' +
+        '<div style="font-size:18px;font-weight:bold;margin-top:2px;">' + e(nome) + '</div>' +
+        '<div style="font-size:13px;color:#cbd5e1;">Imóvel ' + e(r.imovel) + (r.corretor ? ' · ' + e(r.corretor) : '') + '</div>' +
+      '</div>' +
+      '<div style="border:1px solid #e2e8f0;border-top:none;padding:20px;border-radius:0 0 8px 8px;">' +
+        '<p style="margin:0 0 12px;"><span style="display:inline-block;background:' + (COR_TEMP_[t] || '#0b1f3a') + ';color:#fff;font-weight:bold;padding:4px 10px;border-radius:99px;">' +
+          e(ROTULO_TEMP_[t] || t) + '</span> &nbsp;<b>Chance de fechar: ' + a.chanceDeFechamento.nota + '%</b></p>' +
+        '<p style="margin:0 0 12px;color:#334155;">' + e(a.resumo) + '</p>' +
+        (a.objecoes.length ? '<p style="margin:0 0 4px;"><b>Objeções</b></p><ul style="margin:0 0 12px 18px;padding:0;color:#334155;">' +
+          a.objecoes.slice(0, 3).map(function (o) { return '<li>' + e(ROTULO_OBJ_[o.tipo] || o.tipo) + (o.eliminatoria ? ' (eliminatória)' : '') + ': ' + e(o.oQueApareceu) + '</li>'; }).join('') + '</ul>' : '') +
+        '<p style="margin:0 0 4px;"><b>Próximo passo:</b> ' + e(a.proximoPasso.acao) + ' · ' + e(a.proximoPasso.quando) + '</p>' +
+        (a.proximoPasso.mensagem ? '<p style="margin:0 0 12px;background:#e7f6ee;border-left:3px solid #1f7a4d;padding:8px 10px;">' + e(comNome_(a.proximoPasso.mensagem, c)) + '</p>' : '') +
+        (a.imoveisRecomendados.length ? '<p style="margin:0 0 4px;"><b>Imóveis para mostrar agora</b></p><ol style="margin:0 0 12px 18px;padding:0;color:#334155;">' +
+          a.imoveisRecomendados.map(function (x) { return '<li><b>' + e(x.codigo) + '</b> — ' + e(x.titulo) + ': ' + e(x.oQueResolve) + '</li>'; }).join('') + '</ol>' : '') +
+        (c ? '<a href="' + linkWhatsApp_(c) + '" style="display:block;text-align:center;background:#25D366;color:#fff;font-weight:bold;text-decoration:none;padding:12px;border-radius:6px;margin-bottom:10px;">Falar com ' + e(nome) + ' no WhatsApp</a>' : '') +
+        '<p style="font-size:12px;color:#94a3b8;margin:12px 0 0;">A análise completa está em PDF, anexo. Cópia no Drive: <a href="' + e(urlPdf) + '">abrir</a>.</p>' +
+      '</div>' +
+    '</div>';
+  GmailApp.sendEmail(emailsEquipe_(), assunto,
+    'Análise da visita ' + r.idAgendamento + ' em anexo.\n' + a.resumo + '\nPróximo passo: ' + a.proximoPasso.acao + '\nDrive: ' + urlPdf,
+    { htmlBody: html, name: CONFIG.REMETENTE_NOME, attachments: [pdf] });
+}
+
+// Pelo editor: analisa de novo o relatório mais recente (ignora a fila).
+function refazerUltimaAnaliseVisita() {
+  var todos = lerRelatorios_();
+  if (!todos.length) { Logger.log('Nenhum relatório de visita na aba ' + ABA_RELATORIOS + '.'); return; }
+  var r = todos[todos.length - 1];
+  gravarRelatorio_(abaRelatorios_(), r._linha, { status: STATUS_REL.PENDENTE_IA, tentativasIA: 0 });
+  analisarVisita_(r.idAgendamento);
+  Logger.log('Análise refeita para ' + r.idAgendamento + '. Confira o e-mail e a aba ' + ABA_RELATORIOS + '.');
+}
 
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
