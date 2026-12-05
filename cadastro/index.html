@@ -541,6 +541,8 @@
           if (r.idCadastro) { $('protocolo-id').textContent = r.idCadastro; $('protocolo').hidden = false; }
           try { window.LIDDER_EVENTO('lead', { protocolo: r.idCadastro, formulario: 'cadastro' }); window.LIDDER_EVENTO('cadastro', { protocolo: r.idCadastro }); } catch (e) {}
           $('card').classList.add('done');
+          // Pede o dossiê do MAX já (um único e-mail para a equipe); não espera a resposta.
+          try { fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ acao: 'dossie', idCadastro: r.idCadastro, chaveEnvio: dados.chaveEnvio }), keepalive: true }).catch(() => {}); } catch (e) {}
           chaveEnvio = novaChave();
           return;
         }

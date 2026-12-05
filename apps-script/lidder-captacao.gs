@@ -9,9 +9,16 @@
 //   1. Recebe o formulário do site (doPost).
 //   2. Trava a fila e descarta envio repetido (mesma "chaveEnvio").
 //   3. Gera o ID do cadastro (LDR-000001…) e grava a linha na aba CADASTROS.
-//   4. Envia o e-mail imediato para a gestão comercial.
-//   5. Registra a data/hora do e-mail e o ID da mensagem no Gmail
-//      (prova da DATA OFICIAL DE CAPTAÇÃO) → status PENDENTE_IA.
+//   4. Status PENDENTE_IA. Logo depois que o site recebe o "ok", ele pede o
+//      dossiê (acao "dossie", com a mesma chaveEnvio): o MAX analisa na hora
+//      e a equipe + o corretor da vez recebem UM ÚNICO e-mail, já com o dossiê
+//      (cerca de 20 a 40 s após o cadastro). O formulário não espera a IA.
+//   5. Registra a data/hora desse e-mail e o ID da mensagem no Gmail
+//      (prova da DATA OFICIAL DE CAPTAÇÃO).
+//   RESERVA: se a IA falhar (ou não houver OPENAI_API_KEY), vai na hora o
+//   e-mail simples do cadastro, para o lead nunca esperar; o dossiê segue em
+//   nova tentativa e chega depois. Se o site não pedir o dossiê (ex.: página
+//   antiga em cache), o gatilho de 5 min faz o mesmo serviço.
 //   6. Se o cliente informou e-mail, manda para ele o e-mail "SOLICITAÇÃO DE
 //      AGENDAMENTO ENVIADA - AGUARDE CONFIRMAÇÃO !" com o resumo do pedido
 //      (coluna emailClienteEnviadoEm guarda quando foi, ou o erro).
@@ -20,8 +27,8 @@
 //
 // DESTINATÁRIOS DOS E-MAILS (cadastro + dossiê):
 //   Cadastrados no ADM → aba "Destinatários" (nome, e-mail, função, ativo),
-//   gravados na aba DESTINATARIOS da planilha. Todos os ATIVOS recebem o
-//   e-mail do cadastro e, em seguida, o e-mail do dossiê.
+//   gravados na aba DESTINATARIOS da planilha. Todos os ATIVOS (e o corretor
+//   da vez) recebem o e-mail com o dossiê.
 //   Sem nenhum destinatário ativo, vai para EMAIL_GESTAO (Propriedades do
 //   script, aceita vários separados por vírgula) ou, sem ela, para a própria
 //   conta dona do script. Avisos técnicos (teste diário, falha da IA, prévias)
@@ -154,7 +161,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.16';
+var VERSAO_CODIGO = '2026-12-05.17';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -292,6 +299,11 @@ function doPost(e) {
     try { return json_(rotaRelatorio_(d)); }
     catch (err) { console.error('Falha no relatório: ' + (err && err.message || err)); return json_({ ok: false, erro: 'erro_interno' }); }
   }
+  // Site pede o dossiê logo depois do "ok" do cadastro (mesma chaveEnvio).
+  if (d.acao === 'dossie') {
+    try { return json_(dossieAgora_(d)); }
+    catch (err) { console.error('Falha no dossiê imediato: ' + (err && err.message || err)); return json_({ ok: false, erro: 'erro_interno' }); }
+  }
   if (d.acao !== 'cadastro') return json_({ ok: false, erro: 'acao_desconhecida' });
   // Campo-isca invisível: só robôs preenchem. Responde "ok" sem gravar nada.
   if (d.website) return json_({ ok: true });
@@ -308,7 +320,10 @@ function doPost(e) {
   }
   if (!reg.ok) return json_(reg); // inclui horario_indisponivel (+ agenda atualizada)
   if (!reg.duplicado) {
-    enviarEmailCadastro_(reg.idCadastro);
+    // A equipe recebe UM e-mail, já com o dossiê, pedido pelo site em seguida
+    // (acao "dossie"). Aqui só marca a fila; sem chave da OpenAI, vai o e-mail
+    // simples do cadastro na hora (reserva).
+    prepararDossie_(reg.idCadastro);
     enviarEmailCliente_(reg.idCadastro);
   }
   if (!reg.duplicado && dados.valores.comportamento && dados.valores.comportamento.visitante) {
@@ -563,7 +578,8 @@ function enviarEmailCadastro_(idCadastro) {
 
     var prova = localizarEmailEnviado_(c.idCadastro);
     atualizarCampos_(aba, linha, {
-      status: STATUS.PENDENTE_IA,
+      // Na reserva o cadastro já pode estar em ERRO_IA/DOSSIE_OK: não volta.
+      status: (c.status === STATUS.ERRO_IA || c.status === STATUS.DOSSIE_OK) ? c.status : STATUS.PENDENTE_IA,
       emailEnviadoEm: dataHora_(prova ? prova.data : new Date()),
       emailMessageId: prova ? prova.id : 'nao_localizado',
       tentativasEmail: tentativas,
@@ -705,7 +721,7 @@ function emailHtml_(c) {
           linhaTabela('Origem', origem) +
           (c.resumoComportamento ? linhaTabela('Navegação', c.resumoComportamento) : '') +
         '</table>' +
-        '<p style="font-size:12px;color:#94a3b8;margin:18px 0 0;">O dossiê da IA chegará em um e-mail separado.</p>' +
+        '<p style="font-size:12px;color:#94a3b8;margin:18px 0 0;">O dossiê do MAX não ficou pronto a tempo: ele chega em seguida, em outro e-mail.</p>' +
       '</div>' +
     '</div>';
 }
@@ -2135,10 +2151,57 @@ function montarEntradaIA_(c, portfolio) {
   };
 }
 
+// ── Dossiê imediato (um único e-mail para a equipe) ─────────────
+
+function semChaveIA_() { return !PropertiesService.getScriptProperties().getProperty('OPENAI_API_KEY'); }
+
+// Depois de gravar o cadastro: entra na fila do MAX (PENDENTE_IA).
+function prepararDossie_(idCadastro) {
+  var aba = abaCadastros_();
+  var linha = acharLinha_(aba, 'idCadastro', idCadastro);
+  if (!linha) return;
+  atualizarCampos_(aba, linha, { status: STATUS.PENDENTE_IA });
+  if (semChaveIA_()) enviarEmailCadastro_(idCadastro); // reserva: sem IA, a equipe não pode esperar
+}
+
+// acao "dossie": o site chama logo após o "ok" do cadastro. Só vale para o
+// cadastro daquela chaveEnvio e só na 1ª análise (não dá para disparar a IA
+// várias vezes pelo site).
+function dossieAgora_(d) {
+  var id = String(d.idCadastro || '').trim(), chave = String(d.chaveEnvio || '').trim();
+  if (!/^LDR-\d+$/.test(id) || !chave) return { ok: false, erro: 'dados_invalidos' };
+  var aba = abaCadastros_();
+  var linha = acharLinha_(aba, 'idCadastro', id);
+  if (!linha) return { ok: false, erro: 'nao_encontrado' };
+  var c = lerLinha_(aba, linha);
+  if (String(c.chaveEnvio) !== chave) return { ok: false, erro: 'nao_encontrado' };
+  if (c.status !== STATUS.PENDENTE_IA || Number(c.tentativasIA) > 0) return { ok: true, jaProcessado: true };
+  if (semChaveIA_()) return { ok: true, semIA: true };
+  gerarDossie_(id);
+  return { ok: true };
+}
+
+// Trava curta por cadastro: impede que o pedido do site, o gatilho de 5 min
+// e o refazerUltimoDossie analisem o mesmo cadastro ao mesmo tempo (e mandem
+// dois e-mails). Dura até a análise terminar (no máximo 6 min).
+function reservarAnalise_(idCadastro) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return false;
+  try {
+    var cache = CacheService.getScriptCache(), k = 'ia_' + idCadastro;
+    if (cache.get(k)) return false;
+    cache.put(k, '1', 360);
+    return true;
+  } finally {
+    lock.releaseLock();
+  }
+}
+function liberarAnalise_(idCadastro) { CacheService.getScriptCache().remove('ia_' + idCadastro); }
+
 // ── Processamento ───────────────────────────────────────────────
 
 function processarIA_(inicio) {
-  if (!PropertiesService.getScriptProperties().getProperty('OPENAI_API_KEY')) return;
+  if (semChaveIA_()) { reservaSemIA_(); return; }
   // Trava própria (não a do recebimento): a IA demora e não pode segurar
   // a fila de cadastros novos.
   var lock = LockService.getUserLock();
@@ -2163,6 +2226,18 @@ function processarIA_(inicio) {
   }
 }
 
+// Sem chave da OpenAI: quem está em PENDENTE_IA e ainda não teve e-mail
+// recebe o e-mail simples do cadastro (a equipe nunca fica sem o lead).
+function reservaSemIA_() {
+  var aba = abaCadastros_();
+  var ultima = aba.getLastRow();
+  if (ultima < 2) return;
+  var dados = aba.getRange(2, 1, ultima - 1, CAB_CADASTROS.length).getValues();
+  var iSt = coluna_('status') - 1, iId = coluna_('idCadastro') - 1, iEm = coluna_('emailEnviadoEm') - 1;
+  dados.filter(function (r) { return r[iSt] === STATUS.PENDENTE_IA && !r[iEm]; })
+       .forEach(function (r) { enviarEmailCadastro_(r[iId]); });
+}
+
 function gerarDossie_(idCadastro, portfolio) {
   portfolio = portfolio || portfolioParaIA_();
   var aba = abaCadastros_();
@@ -2170,13 +2245,25 @@ function gerarDossie_(idCadastro, portfolio) {
   if (!linha) return;
   var c = lerLinha_(aba, linha);
   if (c.status !== STATUS.PENDENTE_IA) return;
+  if (!reservarAnalise_(idCadastro)) return; // outra execução já está analisando
+  c = lerLinha_(aba, linha);                 // relê: pode ter acabado agora
+  if (c.status !== STATUS.PENDENTE_IA) { liberarAnalise_(idCadastro); return; }
   var tentativas = (parseInt(c.tentativasIA, 10) || 0) + 1;
+  var primeiroEmail = !c.emailEnviadoEm; // o dossiê é o e-mail que registra a captação
 
   try {
     var analise = normalizarPortfolioIA_(chamarOpenAI_(montarEntradaIA_(c, portfolio)), portfolio);
     var pdf = gerarPdfDossie_(c, analise);
     var arquivo = pastaDossies_().createFile(pdf);
     enviarEmailDossie_(c, analise, pdf, arquivo.getUrl());
+    if (primeiroEmail) {
+      var prova = localizarEmailEnviado_(c.idCadastro);
+      atualizarCampos_(aba, linha, {
+        emailEnviadoEm: dataHora_(prova ? prova.data : new Date()),
+        emailMessageId: prova ? prova.id : 'nao_localizado',
+        emailDestinatarios: paraCadastro_(c)
+      });
+    }
     atualizarCampos_(aba, linha, {
       status: STATUS.DOSSIE_OK,
       tentativasIA: tentativas,
@@ -2197,7 +2284,11 @@ function gerarDossie_(idCadastro, portfolio) {
       tentativasIA: tentativas,
       ultimoErro: dataHora_(new Date()) + ' · IA · ' + msg
     });
+    // Reserva: a equipe recebe o cadastro agora; o dossiê chega depois.
+    if (primeiroEmail) enviarEmailCadastro_(c.idCadastro);
     if (esgotou) avisarErroIA_(c, msg);
+  } finally {
+    liberarAnalise_(idCadastro);
   }
 }
 
@@ -2707,14 +2798,21 @@ function htmlPortfolio_(a) {
 
 function enviarEmailDossie_(c, a, pdf, urlPdf) {
   var e = escaparHtml_;
-  var assunto = '[' + c.idCadastro + '] ' + (a.painel && a.painel.notaGeral !== null ? 'MAX ' + a.painel.notaGeral + ' · ' + a.painel.temperatura + ' — ' : 'Insights do MAX — ') + c.nome + ' · ' + c.objetivo;
+  var assunto = '[' + c.idCadastro + '] ' + (a.painel && a.painel.notaGeral !== null ? 'MAX ' + a.painel.notaGeral + ' · ' + a.painel.temperatura + ' — ' : 'Insights do MAX — ') + c.nome + ' · ' + c.objetivo +
+    (c.visitaSolicitada ? ' · ' + c.visitaSolicitada : '');
   var html =
+    faixaCorretor_(c) +
     '<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1f2933;">' +
       '<div style="background:#0b1f3a;color:#fff;padding:16px 20px;border-radius:8px 8px 0 0;">' +
         '<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#f0c674;">Dossiê pronto · ' + e(c.idCadastro) + '</div>' +
         '<div style="font-size:18px;font-weight:bold;margin-top:2px;">' + e(c.nome) + '</div>' +
       '</div>' +
       '<div style="border:1px solid #e2e8f0;border-top:none;padding:20px;border-radius:0 0 8px 8px;">' +
+        '<div style="background:#eff4ff;border:1px solid #c7d7fe;border-radius:6px;padding:10px 14px;margin-bottom:12px;">' +
+          '<div style="font-size:16px;font-weight:bold;color:#1d4ed8;">' + e(c.telefone) + (c.email ? ' <span style="font-size:13px;color:#64748b;font-weight:normal;">· ' + e(c.email) + '</span>' : '') + '</div>' +
+          (c.visitaSolicitada ? '<div style="font-size:14px;margin-top:4px;"><b>Visita solicitada:</b> ' + e(c.visitaSolicitada) + ' <span style="color:#64748b;font-size:12px;">(confirme pelo WhatsApp e depois marque no ADM → Agenda)</span></div>' : '') +
+          '<div style="font-size:12px;color:#64748b;margin-top:4px;">Recebido em ' + e(c.recebidoEm) + (c.imovelOrigem ? ' · ' + e(c.imovelOrigem) : '') + '</div>' +
+        '</div>' +
         htmlPainel_(a, true) +
         '<p style="margin:0 0 4px;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;">Em poucas palavras · MAX</p>' +
         '<p style="margin:0 0 12px;color:#334155;">' + e(a.resumo) + '</p>' +
@@ -2797,6 +2895,7 @@ function configurar() {
 }
 
 function testarCadastro() {
+  var chave = Utilities.getUuid();
   var resp = doPost({ postData: { contents: JSON.stringify({
     acao: 'cadastro',
     nome: 'TESTE — pode apagar',
@@ -2807,9 +2906,12 @@ function testarCadastro() {
     pagina: 'editor do Apps Script',
     consentimentoLGPD: true,
     textoConsentimento: 'teste',
-    chaveEnvio: Utilities.getUuid()
+    chaveEnvio: chave
   }) } });
   Logger.log(resp.getContent());
+  // Faz o que o site faz logo depois do "ok": pede o dossiê (um único e-mail).
+  var r = JSON.parse(resp.getContent());
+  if (r.idCadastro) Logger.log('Dossiê: ' + JSON.stringify(dossieAgora_({ idCadastro: r.idCadastro, chaveEnvio: chave })));
 }
 
 // Manda para a GESTÃO (não para o cliente) uma prévia do e-mail que o
@@ -2847,8 +2949,8 @@ function refazerUltimoDossie() {
   var ultima = aba.getLastRow();
   if (ultima < 2) { Logger.log('Nenhum cadastro na planilha.'); return; }
   var c = lerLinha_(aba, ultima);
-  if (!c.emailEnviadoEm) {
-    Logger.log(c.idCadastro + ' ainda não teve o e-mail de captação confirmado (status ' + c.status + '). Nada feito.');
+  if ([STATUS.PENDENTE_IA, STATUS.ERRO_IA, STATUS.DOSSIE_OK].indexOf(c.status) < 0) {
+    Logger.log(c.idCadastro + ' está em ' + c.status + ' (e-mail do cadastro pendente). Nada feito.');
     return;
   }
   // Mesma trava do gatilho: evita gerar o mesmo dossiê duas vezes ao mesmo tempo.
