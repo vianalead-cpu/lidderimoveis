@@ -176,6 +176,11 @@
       color: #8a8a8a; font-size: .78rem; line-height: 1.55; text-align: center; }
     .empresa p { margin: 0 0 4px; }
     .empresa b { color: var(--muted, #666); }
+      /* ── Selecionado (pedido do Leo, 2026-12-05): botão clicado fica
+       com fundo laranja e letra branca. ── */
+    .chip[aria-pressed="true"], .prio[aria-pressed="true"], .choice input:checked + label, .quartos input:checked + label, .opt input:checked + label, .op .interesse[aria-pressed="true"] { background: var(--orange, #EF6236) !important; border-color: var(--orange, #EF6236) !important; color: #fff !important; }
+    .prio[aria-pressed="true"] *, .choice input:checked + label *, .quartos input:checked + label *, .opt input:checked + label * { color: #fff !important; }
+    .prio[aria-pressed="true"] .ord, .choice input:checked + label .ico { background: #fff !important; border-color: #fff !important; color: var(--orange, #EF6236) !important; }
   </style>
 </head>
 <body>
