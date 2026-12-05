@@ -46,6 +46,11 @@
     '.cz-reage button[data-r="gostei"][aria-pressed="true"]{background:#F28C00;border-color:#F28C00;color:#fff}',
     '.cz-reage button[data-r="nao"][aria-pressed="true"]{background:#5B6577;border-color:#5B6577;color:#fff}',
     '.cz-reage button{white-space:nowrap}.cz-reage.cz-op{left:8px;top:8px;bottom:auto;flex-wrap:nowrap}.cz-reage.cz-op button{font-size:.74rem;padding:4px 8px}.cz-reage.cz-op button svg{width:13px;height:13px}',
+    '.cz-oculto{display:none !important}',
+    '#cz-ver-video ~ #im-video-box > h2,#cz-ver-destaques ~ #im-dest-box > h2{display:none}',
+    '.cz-abrir{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px;padding:14px 16px;background:#fff;border:1.5px solid var(--orange-light,#F47A52);border-radius:14px;font:inherit;font-weight:700;font-size:1rem;color:var(--ink,#262626);cursor:pointer;text-align:left}',
+    '.cz-abrir .v{color:var(--orange-ink,#C2431B);font-size:.9rem;white-space:nowrap}.cz-abrir[aria-expanded="true"]{border-color:var(--orange-ink,#C2431B)}',
+    '.cz-abrir[aria-expanded="true"] + *{margin-top:4px}',
     '.cz-foto1{position:relative}.cz-foto1 img{display:block;width:100%}',
     '@media(max-width:979px){#im-galeria .cz-reage{bottom:56px;left:12px}}',
     '.cz-sim-abrir{background:#fff;border:1.5px solid var(--orange-light,#F47A52);border-radius:99px;padding:7px 14px;margin:6px 0 0;color:var(--orange-ink,#C2431B);font-weight:700;cursor:pointer;font-size:.9rem}',
@@ -252,7 +257,7 @@
       box.appendChild(b);
     });
     s.appendChild(box); s.appendChild(ok);
-    depois($('im-dest-box'), s);
+    depois($('cz-prio') || $('im-pronto-box'), s); // logo depois de "O que mais importa"
   }
 
   // ── 5. Este ou aquele? ────────────────────────────────
@@ -292,7 +297,7 @@
       });
     };
     s.appendChild(area); s.appendChild(prog);
-    depois($('im-lazer-box'), s);
+    depois($('cz-morar') || $('cz-prio') || $('im-pronto-box'), s); // logo depois de "Quem vai morar"
     desenhar();
   }
 
@@ -422,6 +427,36 @@
     document.querySelectorAll('[data-abrir-form]').forEach(function (b) { b.addEventListener('click', function () { formAberto = true; }); });
   }
 
+  // ── Vídeo e Destaques ficam fechados até o cliente pedir para ver ──
+  // "Destaques do imóvel" abre junto Lazer do condomínio e Localização.
+  var GRUPOS = [
+    { id: 'cz-ver-video', rotulo: 'Vídeo do imóvel', clique: 'ver_video', caixas: ['im-video-box'] },
+    { id: 'cz-ver-destaques', rotulo: 'Destaques do imóvel', clique: 'ver_destaques', caixas: ['im-dest-box', 'im-lazer-box', 'im-localizacao-box'] }
+  ];
+  function montarFechados() {
+    GRUPOS.forEach(function (g) {
+      var primeira = $(g.caixas[0]); if (!primeira) return;
+      var b = $(g.id);
+      if (!b) {
+        b = document.createElement('button');
+        b.type = 'button'; b.id = g.id; b.className = 'cz-abrir'; b.setAttribute('data-cz-clique', g.clique);
+        b.setAttribute('aria-expanded', 'false');
+        b.innerHTML = '<span>' + esc(g.rotulo) + '</span><span class="v">Ver <span aria-hidden="true">▾</span></span>';
+        primeira.parentNode.insertBefore(b, primeira);
+        g.caixas.forEach(function (id) { var c = $(id); if (c) c.classList.add('cz-oculto'); });
+        b.addEventListener('click', function () {
+          var abrir = b.getAttribute('aria-expanded') !== 'true';
+          b.setAttribute('aria-expanded', String(abrir));
+          b.querySelector('.v').innerHTML = abrir ? 'Ocultar <span aria-hidden="true">▴</span>' : 'Ver <span aria-hidden="true">▾</span>';
+          g.caixas.forEach(function (id) { var c = $(id); if (c) c.classList.toggle('cz-oculto', !abrir); });
+          if (abrir) CZ().marco('abriu_' + g.clique.replace(/^ver_/, ''));
+        });
+      }
+      // Some o botão quando o imóvel não tem nada para mostrar no grupo.
+      b.hidden = g.caixas.every(function (id) { var c = $(id); return !c || c.hidden; });
+    });
+  }
+
   // ── Ligação com a página ──────────────────────────────
   function montarTudo(im) {
     imovel = im || imovel;
@@ -432,6 +467,7 @@
     // montarSimulador(); — retirado a pedido do Leo (2026-12-05)
     montarMorar();
     montarEstOuAquele();
+    montarFechados();
     // montarTrabalho(); — retirado a pedido do Leo (2026-12-05)
     montarComparar();
   }
