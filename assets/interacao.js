@@ -48,10 +48,9 @@
     '.cz-reage button[data-r="nao"][aria-pressed="true"]{background:#5B6577;border-color:#5B6577;color:#fff}',
     '.cz-reage button{white-space:nowrap}.cz-reage.cz-op{left:8px;top:8px;bottom:auto;flex-wrap:nowrap}.cz-reage.cz-op button{font-size:.74rem;padding:4px 8px}.cz-reage.cz-op button svg{width:13px;height:13px}',
     '.cz-oculto{display:none !important}',
-    '#cz-ver-video ~ #im-video-box > h2,#cz-ver-destaques ~ #im-dest-box > h2{display:none}',
-    '.cz-abrir{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px;padding:14px 16px;background:#fff;border:1.5px solid var(--orange-light,#F47A52);border-radius:14px;font:inherit;font-weight:700;font-size:1rem;color:var(--ink,#262626);cursor:pointer;text-align:left}',
-    '.cz-abrir .v{color:var(--orange-ink,#C2431B);font-size:.9rem;white-space:nowrap}.cz-abrir[aria-expanded="true"]{border-color:var(--orange-ink,#C2431B)}',
-    '.cz-abrir[aria-expanded="true"] + *{margin-top:4px}',
+    // Vídeo/Destaques fechados: só um link de texto com "Ver" ao lado (pedido do Leo). Abriu, fica aberto.
+    '.cz-abrir{display:flex;align-items:baseline;gap:10px;margin:0 0 6px;padding:8px 0;background:none !important;border:0 !important;border-radius:0;font:inherit;font-weight:700;font-size:1.05rem;color:var(--ink,#262626);cursor:pointer;text-align:left}',
+    '.cz-abrir .v{color:var(--orange-ink,#C2431B);font-size:.95rem;font-weight:600;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.cz-abrir:hover .v{color:var(--orange,#EF6236)}',
     '.cz-foto1{position:relative}.cz-foto1 img{display:block;width:100%}',
     '@media(max-width:979px){#im-galeria .cz-reage{bottom:56px;left:12px}}',
     '.cz-sim-abrir{background:#fff;border:1.5px solid var(--orange-light,#F47A52);border-radius:99px;padding:7px 14px;margin:6px 0 0;color:var(--orange-ink,#C2431B);font-weight:700;cursor:pointer;font-size:.9rem}',
@@ -476,19 +475,20 @@
         b = document.createElement('button');
         b.type = 'button'; b.id = g.id; b.className = 'cz-abrir'; b.setAttribute('data-cz-clique', g.clique);
         b.setAttribute('aria-expanded', 'false');
-        b.innerHTML = '<span>' + esc(g.rotulo) + '</span><span class="v">Ver <span aria-hidden="true">▾</span></span>';
+        b.innerHTML = '<span>' + esc(g.rotulo) + '</span><span class="v">Ver <span aria-hidden="true">›</span></span>';
         primeira.parentNode.insertBefore(b, primeira);
         g.caixas.forEach(function (id) { var c = $(id); if (c) c.classList.add('cz-oculto'); });
         b.addEventListener('click', function () {
-          var abrir = b.getAttribute('aria-expanded') !== 'true';
-          b.setAttribute('aria-expanded', String(abrir));
-          b.querySelector('.v').innerHTML = abrir ? 'Ocultar <span aria-hidden="true">▴</span>' : 'Ver <span aria-hidden="true">▾</span>';
-          g.caixas.forEach(function (id) { var c = $(id); if (c) c.classList.toggle('cz-oculto', !abrir); });
-          if (abrir) CZ().marco('abriu_' + g.clique.replace(/^ver_/, ''));
+          if (b.getAttribute('aria-expanded') === 'true') return;
+          // Abriu, fica aberto: o link some e o título da própria seção aparece.
+          b.setAttribute('aria-expanded', 'true');
+          b.hidden = true;
+          g.caixas.forEach(function (id) { var c = $(id); if (c) c.classList.remove('cz-oculto'); });
+          CZ().marco('abriu_' + g.clique.replace(/^ver_/, ''));
         });
       }
       // Some o botão quando o imóvel não tem nada para mostrar no grupo.
-      b.hidden = g.caixas.every(function (id) { var c = $(id); return !c || c.hidden; });
+      b.hidden = b.getAttribute('aria-expanded') === 'true' || g.caixas.every(function (id) { var c = $(id); return !c || c.hidden; });
     });
   }
 

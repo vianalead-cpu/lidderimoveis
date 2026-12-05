@@ -251,8 +251,9 @@
   function ocultasNaPagina(cliques) {
     var o = {};
     document.querySelectorAll('[aria-expanded][data-cz-clique]').forEach(function (el) {
-      if (el.hidden) return;
       var k = el.getAttribute('data-cz-clique');
+      // Escondido sem ter sido aberto = não se aplica a este imóvel.
+      if (el.hidden && el.getAttribute('aria-expanded') !== 'true') return;
       o[k] = el.getAttribute('aria-expanded') === 'true' || !!cliques[k] ? 'abriu' : 'não abriu';
     });
     document.querySelectorAll('details > summary[data-cz-clique]').forEach(function (el) {
