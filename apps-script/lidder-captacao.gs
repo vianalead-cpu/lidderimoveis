@@ -131,7 +131,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.7';
+var VERSAO_CODIGO = '2026-12-05.8';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -1696,7 +1696,7 @@ var PROMPT_SISTEMA_ = [
   '',
   'COMPORTAMENTO NA PÁGINA ("comportamentoNaPagina"; null = não medido): como ele navegou no site antes de se cadastrar.',
   'j) "respostasNaPagina" são escolhas que ELE fez com um toque (o que mais importa, quem vai morar, este ou aquele, simulação de parcela,',
-  '   amei!/gostei/não curti nas fotos (do anúncio e das outras opções; "amei" é o sinal mais forte), o que faltou, trajeto até o trabalho, imóvel preferido na comparação): trate como DECLARADO, com peso parecido',
+  '   amei!/gostei/não curti nas fotos (do anúncio e das outras opções; "amei" é o sinal mais forte), se já conhece o condomínio e o bairro (não conhece o bairro → apresentar a região na visita; já visitou o condomínio → focar na unidade e no que mudou), o que faltou, trajeto até o trabalho, imóvel preferido na comparação): trate como DECLARADO, com peso parecido',
   '   ao do formulário, e use nos insights, no pré-atendimento e no roteiro. A simulação é ilustrativa: entrada e prazo indicam conforto, não renda.',
   'k) O resto (tempo por parte da página, fotos mais vistas, rolagem, voltou para rever, cliques, botões vistos e não clicados, número de visitas e',
   '   intervalo, horários, origem, aparelho, navegador, cidade aproximada) é COMPORTAMENTO: pista, nunca fato. Use quando reforça ou contradiz o que',
@@ -2713,6 +2713,8 @@ function textoRespostas_(r) {
   if (r.trabalho) p.push(r.trabalho.remoto ? 'Trabalha de casa' + (r.trabalho.local ? ' (' + r.trabalho.local + ')' : '') : r.trabalho.local ? 'Trabalho: ' + r.trabalho.local + (r.trabalho.abriuMapa ? ' (viu o trajeto)' : '') : '');
   if (r.comparou && r.comparou.length) p.push('Comparou: ' + r.comparou.join(', ') + (r.preferiuNaComparacao ? ' (preferiu ' + r.preferiuNaComparacao + ')' : ''));
   if (r.oQueFaltou) p.push('O que faltou: ' + r.oQueFaltou);
+  if (r.conheceCondominio && r.conheceCondominio.resposta) p.push('Conhece o condomínio: ' + r.conheceCondominio.resposta);
+  if (r.conheceBairro && r.conheceBairro.resposta) p.push('Conhece o bairro' + (r.conheceBairro.bairro ? ' ' + r.conheceBairro.bairro : '') + ': ' + r.conheceBairro.resposta);
   return p.filter(Boolean).join(' · ');
 }
 
@@ -2804,7 +2806,9 @@ function comportamentoParaIA_(c) {
       trabalho: r.trabalho ? { bairroOuLocal: r.trabalho.local || '', trabalhaDeCasa: !!r.trabalho.remoto, viuTrajeto: !!r.trabalho.abriuMapa } : null,
       comparou: r.comparou || [],
       preferiuNaComparacao: r.preferiuNaComparacao || '',
-      oQueFaltou: r.oQueFaltou || ''
+      oQueFaltou: r.oQueFaltou || '',
+      conheceOCondominio: r.conheceCondominio ? r.conheceCondominio.resposta : 'não respondeu',
+      conheceOBairro: r.conheceBairro ? (r.conheceBairro.bairro ? r.conheceBairro.bairro + ': ' : '') + r.conheceBairro.resposta : 'não respondeu'
     },
     visitasAoSite: Number(cz.visitas) || 1,
     diasEntrePrimeiraVisitaECadastro: Number(cz.diasDesdeAPrimeira) || 0,

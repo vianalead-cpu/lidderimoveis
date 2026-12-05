@@ -9,6 +9,7 @@
 //   5. "Este ou aquele?"                → estilo de vida e gosto
 //   6. Comparar lado a lado             → finalistas e critérios
 //   7. "O que faltou?" ao sair          → motivo de não avançar
+//   9. "Você já conhece?"              → condomínio e bairro: conhece ou não
 //   8. (Tempo até o trabalho: retirado do site a pedido do Leo em 2026-12-05)
 //
 // Depende de: /assets/comportamento.js (LIDDER_CZ) e /assets/mix.js (LIDDER_MIX).
@@ -427,6 +428,40 @@
     document.querySelectorAll('[data-abrir-form]').forEach(function (b) { b.addEventListener('click', function () { formAberto = true; }); });
   }
 
+  // ── Você já conhece? (o condomínio/empreendimento e o bairro) ──
+  function ehCondominio(im) {
+    var pg = im.pagina || {};
+    return (pg.lazer || []).length > 0 || /apto|apartamento|condom|residencial|edif[ií]cio|torre/i.test([im.titulo, pg.manchete, im.descricao].join(' '));
+  }
+  function montarConhece() {
+    if (!imovel) return;
+    var bairro = (MIX() && MIX().bairro && MIX().bairro()) || '';
+    var ant = $('cz-conhece'); if (ant && ant.dataset.chave === imovel.codigo + '|' + bairro) return;
+    if (ant) ant.remove();
+    var perguntas = [];
+    if (ehCondominio(imovel)) perguntas.push({ chave: 'conheceCondominio', titulo: 'Você já conhece este condomínio?',
+      opcoes: ['Já visitei', 'Conheço de nome', 'Não conheço'] });
+    perguntas.push({ chave: 'conheceBairro', titulo: bairro ? 'Você já conhece o bairro ' + bairro + '?' : 'Você já conhece o bairro?',
+      opcoes: ['Moro ou já morei', 'Conheço bem', 'Conheço pouco', 'Não conheço'] });
+    var s = secao('cz-conhece', 'conhece', 'Você já conhece a região?', 'Assim o especialista sabe o que mostrar com mais calma na visita.');
+    s.dataset.chave = imovel.codigo + '|' + bairro;
+    perguntas.forEach(function (q) {
+      var atual = (resp(q.chave) || {}).resposta || '';
+      var bloco = document.createElement('div'); bloco.style.margin = '8px 0 12px';
+      bloco.innerHTML = '<b style="display:block;margin:0 0 8px;font-size:.95rem">' + esc(q.titulo) + '</b><div class="cz-chips">' +
+        q.opcoes.map(function (o) { return '<button type="button" class="cz-chip" data-cz-clique="' + esc(q.chave + ': ' + o) + '" aria-pressed="' + (atual === o) + '">' + esc(o) + '</button>'; }).join('') + '</div>';
+      bloco.querySelectorAll('.cz-chip').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var marcar = b.getAttribute('aria-pressed') !== 'true';
+          bloco.querySelectorAll('.cz-chip').forEach(function (x) { x.setAttribute('aria-pressed', String(marcar && x === b)); });
+          CZ().resposta(q.chave, marcar ? { resposta: b.textContent, imovel: imovel.codigo, bairro: bairro } : null);
+        });
+      });
+      s.appendChild(bloco);
+    });
+    depois($('cz-eoa') || $('cz-morar') || $('cz-prio') || $('im-pronto-box'), s);
+  }
+
   // ── Vídeo e Destaques ficam fechados até o cliente pedir para ver ──
   // "Destaques do imóvel" abre junto Lazer do condomínio e Localização.
   var GRUPOS = [
@@ -467,6 +502,7 @@
     // montarSimulador(); — retirado a pedido do Leo (2026-12-05)
     montarMorar();
     montarEstOuAquele();
+    montarConhece();
     montarFechados();
     // montarTrabalho(); — retirado a pedido do Leo (2026-12-05)
     montarComparar();
