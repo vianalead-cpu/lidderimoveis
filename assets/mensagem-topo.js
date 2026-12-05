@@ -13,10 +13,11 @@
   if (!alvo) return;
 
   var css = '.topo-msg{flex:1;min-width:0;text-align:center;padding:0 4px;' +
-    'font-size:.78rem;line-height:1.25;color:rgba(255,255,255,.86);cursor:pointer;opacity:0;transition:opacity .6s ease;' +
+    'font-size:.88rem;line-height:1.18;color:rgba(255,255,255,.86);cursor:pointer;opacity:0;transition:opacity .6s ease;' +
     'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
     '.topo-msg.on{opacity:1}.topo-msg b{color:#FFB79C;font-weight:700}' +
-    '@media (min-width:700px){.topo-msg{font-size:.86rem}}@media (max-width:340px){.topo-msg{display:none}}';
+    '@media (max-width:560px){.topo-in{gap:8px !important;padding-left:10px !important;padding-right:10px !important}.brand{width:80px !important}.topo-cta{padding:7px 11px !important;font-size:.8rem !important;white-space:nowrap}}' +
+    '@media (min-width:700px){.topo-msg{font-size:1.02rem}}@media (max-width:340px){.topo-msg{display:none}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   var MIN_MS = 9000, ultimaTroca = 0, atual = '', ditas = {}, mostradas = [], pendente = null, timer = 0, fim = false;
@@ -40,37 +41,47 @@
       alvo.innerHTML = html;
       alvo.classList.add('on');
     }, atual && alvo.textContent ? 600 : 0);
-    mostradas.push(chave);
-    try { cz() && cz().marco('mensagem_topo', mostradas.join(', ')); } catch (e) {}
+    var tmp = document.createElement('div'); tmp.innerHTML = html; mostradas.push(tmp.textContent.trim());
+    try { cz() && cz().marco('mensagem_topo', mostradas.slice(-15)); } catch (e) {}
   }
 
-  // ── O que o cliente faz → frase ───────────────────────
+  // ── O que o cliente faz → frase (tom leve, de conversa, com emoji) ──
   var PRIORIDADE = {
-    'Espaço': '<b>Sinta o espaço</b> ao vivo',
-    'Segurança': 'Veja a <b>portaria</b> na visita',
-    'Localização': 'Conheça a <b>vizinhança</b>',
-    'Lazer': 'Conheça o <b>lazer</b> ao vivo',
-    'Acabamento': '<b>Acabamento</b> se vê ao vivo',
-    'Preço': 'Tire dúvidas de <b>pagamento</b>'
+    'Espaço': 'Espaço a gente <b>sente ao vivo</b> 🏠',
+    'Segurança': 'Bora ver a <b>portaria</b>? 🛡️',
+    'Localização': 'Vem conhecer a <b>vizinhança</b> 📍',
+    'Lazer': 'O <b>lazer</b> é ainda melhor ao vivo 🏊',
+    'Acabamento': '<b>Acabamento</b> se vê de pertinho ✨',
+    'Preço': 'Valores? A gente <b>conversa</b> 💬'
+  };
+  var MORAR = {
+    'Só eu': 'Seu <b>cantinho</b> te espera 🙂',
+    'Casal': 'Bora ver <b>a dois</b>? 💑',
+    'Filhos pequenos': 'Vem ver o <b>quarto da criançada</b> 🧸',
+    'Filhos adolescentes': 'Cada um no <b>seu canto</b> 🎧',
+    'Pais ou idosos': 'Vem ver os <b>acessos</b> 🤝',
+    'Pets': 'E o espaço do <b>pet</b>? 🐾',
+    'É para investir': '<b>Investimento</b>? Bora falar 📈'
   };
   function porClique(nome) {
     if (!nome) return;
     var m;
     if ((m = nome.match(/^prioridade_(.+)$/)) && PRIORIDADE[m[1]]) return mostrar('prio_' + m[1], PRIORIDADE[m[1]]);
-    if (nome === 'foto_amei') return mostrar('amei', 'Ao vivo é <b>ainda melhor</b>');
-    if (nome === 'foto_gostei') return mostrar('gostei', 'Que tal ver <b>pessoalmente</b>?');
-    if (/^morar_Filhos/.test(nome)) return mostrar('filhos', 'Veja os <b>quartos das crianças</b>');
-    if (nome === 'morar_Pets') return mostrar('pets', 'Veja o espaço do <b>seu pet</b>');
-    if (nome === 'morar_Pais ou idosos') return mostrar('idosos', 'Confira os <b>acessos</b> com calma');
-    if (nome === 'morar_É para investir') return mostrar('investir', 'Tire dúvidas de <b>investimento</b>');
+    if ((m = nome.match(/^morar_(.+)$/)) && MORAR[m[1]]) return mostrar('morar_' + m[1], MORAR[m[1]]);
+    if (nome === 'foto_amei') return mostrar('amei', 'Ao vivo é <b>ainda melhor</b> 😍');
+    if (nome === 'foto_gostei') return mostrar('gostei', 'Bora ver <b>de pertinho</b>? 👀');
+    if (nome === 'foto_nao_curti' && document.getElementById('opcoes')) return mostrar('naoCurti', 'Tem <b>mais opções</b> abaixo 👇');
+    if (/^este ou aquele: /.test(nome)) return mostrar('eoa', '<b>Anotado!</b> Boa escolha 👌');
     if (nome === 'conheceBairro: Não conheço' || nome === 'conheceBairro: Conheço pouco') {
-      var b = bairro(); return mostrar('bairro', 'Conheça ' + (b ? 'o <b>' + esc(b) + '</b>' : 'o <b>bairro</b>'));
+      var b = bairro(); return mostrar('bairro', (b ? (b.length > 14 ? 'Vem ver o <b>' : 'Vem conhecer o <b>') + esc(b) + '</b> 📍' : 'Vem conhecer o <b>bairro</b> 📍'));
     }
-    if (nome === 'conheceCondominio: Não conheço' || nome === 'conheceCondominio: Conheço de nome') return mostrar('condominio', 'Conheça o <b>condomínio</b> por dentro');
-    if (nome === 'conheceCondominio: Já visitei') return mostrar('jaVisitou', 'Agora, veja <b>esta unidade</b>');
-    if (nome === 'ver_video' || nome === 'video_play') return mostrar('video', 'Ao vivo é <b>outra coisa</b>');
-    if (nome === 'ver_destaques') return mostrar('destaques', 'Veja os destaques <b>de perto</b>');
-    if (nome === 'comparar' || /^interesse_/.test(nome)) return mostrar('opcoes', 'Visite <b>mais de uma</b> opção');
+    if (nome === 'conheceBairro: Moro ou já morei' || nome === 'conheceBairro: Conheço bem') return mostrar('bairroCasa', 'Bairro que você <b>já conhece</b> 😉');
+    if (nome === 'conheceCondominio: Não conheço' || nome === 'conheceCondominio: Conheço de nome') return mostrar('condominio', 'Vem ver o <b>condomínio</b> 🏢');
+    if (nome === 'conheceCondominio: Já visitei') return mostrar('jaVisitou', 'Agora é ver <b>esta unidade</b> 🔑');
+    if (nome === 'ver_video' || nome === 'video_play') return mostrar('video', 'Ao vivo é <b>outra coisa</b> 🎬');
+    if (nome === 'ver_destaques') return mostrar('destaques', 'Curtiu? Veja <b>de pertinho</b> ✨');
+    if (/^faq: /.test(nome)) return mostrar('faq', 'Dúvida? <b>Bora conversar</b> 💬');
+    if (nome === 'comparar' || /^interesse_/.test(nome)) return mostrar('opcoes', 'Dá pra visitar <b>mais de uma</b> 😉');
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
@@ -88,15 +99,15 @@
     try { var d = JSON.parse(localStorage.getItem('lidder_cz_v1') || '{}'); return (d.visitas || []).length > 1; } catch (e) { return false; }
   }
   setTimeout(function () {
-    if (voltou()) mostrar('voltou', 'Que bom te ver <b>de novo</b>!');
-    else mostrar('inicio', 'Visita <b>sem compromisso</b>');
+    if (voltou()) mostrar('voltou', 'Que bom te ver <b>de novo</b>! 😄');
+    else mostrar('inicio', Math.random() < .5 ? 'Oi! 👋 Fique <b>à vontade</b>' : 'Visita <b>sem compromisso</b> 😊');
   }, 6000);
-  setTimeout(function () { mostrar('confirma', 'Corretor confirma <b>no WhatsApp</b>'); }, 45000);
-  setTimeout(function () { mostrar('rapido', 'Agendar leva <b>menos de 1 min</b>'); }, 100000);
+  setTimeout(function () { mostrar('confirma', 'Confirmação <b>no WhatsApp</b> 📲'); }, 45000);
+  setTimeout(function () { mostrar('rapido', 'Agendar leva <b>1 minutinho</b> ⏱️'); }, 100000);
 
   // Depois do pedido enviado, a frase só confirma.
   var cta = document.querySelector('.topo-cta');
   if (cta && window.MutationObserver) new MutationObserver(function () {
-    if (/enviado/i.test(cta.textContent) && !fim) { ultimaTroca = 0; mostrar('enviado', 'Pedido recebido <b>✓</b>', true); }
+    if (/enviado/i.test(cta.textContent) && !fim) { ultimaTroca = 0; mostrar('enviado', '<b>Pedido recebido!</b> 🎉', true); }
   }).observe(cta, { childList: true, characterData: true, subtree: true });
 })();

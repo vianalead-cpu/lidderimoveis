@@ -1057,7 +1057,8 @@
       const f = r.funil, base = Math.max(1, f.visitas);
       const etapas = [
         ['Visitas', f.visitas], ['Ficaram 10 s ou mais', f.ativas10s], ['Rolaram metade da página', f.rolaram50],
-        ['Olharam as fotos', f.viramFotos], ['Tocaram em alguma pergunta', f.interagiram], ['Abriram o vídeo', f.abriramVideo || 0], ['Abriram os destaques', f.abriramDestaques || 0],
+        ['Olharam as fotos', f.viramFotos], ['Tocaram em alguma pergunta', f.interagiram], ['Reagiram às fotos (Amei!/Gostei/Não curti)', f.reagiramFotos || 0], ['Responderam se conhecem a região', f.responderamRegiao || 0],
+        ['Abriram o vídeo (Quero ver)', f.abriramVideo || 0], ['Abriram os destaques (Quero ver)', f.abriramDestaques || 0], ['Tocaram na frase do topo', f.tocaramFraseTopo || 0],
         ['Abriram o formulário', f.abriramFormulario], ['Enviaram o cadastro', f.enviaram]
       ];
       const lista = (titulo, itens, sufixo) => '<div class="fz-caixa"><h3>' + esc(titulo) + '</h3>' + (itens && itens.length
@@ -1073,6 +1074,8 @@
           lista('O que faltou (quem saiu)', r.oQueFaltou) + lista('Origem do acesso', r.origem) + lista('Aparelho', r.dispositivo) +
           lista('Cidade aproximada', r.cidade) + lista('O que mais importa', r.oQueImporta) + lista('Quem vai morar', r.quemVaiMorar) +
           lista('Este ou aquele', r.esteOuAquele) + lista('Tempo médio por parte da página', r.tempoMedioPorParte, ' s') +
+          lista('Já conhece o condomínio?', r.conheceCondominio) + lista('Já conhece o bairro?', r.conheceBairro) +
+          lista('Reações nas fotos', r.reacoesFotos) + lista('Frases do topo mais mostradas', r.frasesDoTopo) +
           lista('Botões vistos e não clicados', r.viuSemClicar) +
         '</div>';
     }

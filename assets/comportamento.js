@@ -353,6 +353,8 @@
         mapaDeInteracoes: mapaInteracoes(cliques, vistos),
         formularioCampos: campos,
         tentativasAnterioresDeCadastro: tentativas,
+        // Frases que o site mostrou no cabeçalho (mensagem-topo.js), em todas as visitas.
+        mensagensDoTopo: vs.reduce(function (l, v) { (Array.isArray(v.marcos.mensagem_topo) ? v.marcos.mensagem_topo : []).forEach(function (x) { if (l.indexOf(x) < 0 && l.length < 20) l.push(x); }); return l; }, []),
         respostas: dados.respostas
       };
     }

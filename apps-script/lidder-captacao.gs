@@ -131,7 +131,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.8';
+var VERSAO_CODIGO = '2026-12-05.9';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -1713,6 +1713,16 @@ var PROMPT_SISTEMA_ = [
   '   sobre financiamento → pagamento é tema; viu "Quero ver as opções" e não clicou → focado neste imóvel; não chegou a ver as perguntas →',
   '   leitura rápida. Inclua em "navegacao" pelo menos 1 leitura sobre o que ele NÃO fez, quando houver dado.',
   '',
+  'n) COMO A PÁGINA FUNCIONA HOJE (para ler o mapa certo): na ordem, fotos do anúncio (trocam sozinhas a cada 3 s, com "Amei!/Gostei/Não curti"),',
+  '   "O que mais importa para você?" (até 3 cartões, em ordem), "Quem vai morar com você?", "Este ou aquele?", "Você já conhece a região?"',
+  '   (condomínio e bairro), depois "Vídeo do imóvel" e "Destaques do imóvel" FECHADOS, cada um com um link "Quero ver ›" (destaques abre também',
+  '   lazer e localização; abriu, fica aberto), perguntas frequentes e "Quero ver as opções" (outras opções, com reações nas fotos, "Tenho',
+  '   interesse" e comparação). Abrir vídeo/destaques é escolha ATIVA de se aprofundar (vale mais que só rolar); não abrir nenhum dos dois e',
+  '   agendar = decidido ou quer ver ao vivo; abrir os dois e ficar muito tempo = está avaliando com cuidado (prepare detalhes).',
+  'o) "frasesDoCabecalhoQueViu" são frases curtas que O SITE mostrou no topo, reagindo aos cliques dele (ex.: escolheu "Espaço" → "Sinta o espaço ao',
+  '   vivo"). NÃO são fala nem escolha do cliente: não trate como declarado. "tocouNaFraseDoCabecalho" = tocou numa delas para abrir o agendamento',
+  '   (sinal de que a frase tocou num ponto dele; cruze com a última frase da lista).',
+  '',
   'TAMANHO: "resumo" com 2 a 3 frases. Seja denso: o corretor precisa ler tudo em 3 minutos antes de ligar. Profundidade está na precisão do insight, não no volume.'
 ].join('\n');
 
@@ -2638,7 +2648,7 @@ var SECOES_CZ_ = {
   video: 'Vídeo', destaques: 'Destaques', lazer: 'Lazer', localizacao: 'Localização', perguntas_frequentes: 'Perguntas frequentes',
   convite_outras_opcoes: 'Outras opções', outras_opcoes: 'Lista de outras opções', formulario: 'Formulário',
   prioridades_cartoes: 'O que mais importa', simulador: 'Simulador de parcela', quem_vai_morar: 'Quem vai morar',
-  este_ou_aquele: 'Este ou aquele', trajeto: 'Trajeto até o trabalho', comparacao: 'Comparação',
+  este_ou_aquele: 'Este ou aquele', trajeto: 'Trajeto até o trabalho', comparacao: 'Comparação', conhece: 'Você já conhece a região?',
   agendar_opcoes: 'Agendar: opções', agendar_horario: 'Agendar: horário', agendar_perfil: 'Agendar: perfil', agendar_contato: 'Agendar: contato'
 };
 var ROTULO_CAMPOS_CZ_ = { motivo: 'motivação', nome: 'nome', fone: 'WhatsApp', fone2: 'confirmação do WhatsApp', telefone: 'WhatsApp', email: 'e-mail' };
@@ -2682,12 +2692,14 @@ var CLIQUES_CZ_ = {
   simular_parcela: 'Simular parcela', comparar: 'Comparar lado a lado', ver_trajeto: 'Ver trajeto', trabalho_em_casa: 'Trabalho de casa',
   ver_video: 'Ver vídeo do imóvel', ver_destaques: 'Ver destaques, lazer e localização', revisar_opcoes: 'Revisar minhas opções',
   revisar_opcoes_barra: 'Revisar minhas opções (barra)', desmarcar_todas: 'Desmarcar todas', foto_seta_anterior: 'Seta: foto anterior',
-  foto_seta_proxima: 'Seta: próxima foto', foto_amei: 'Amei! (foto)', foto_gostei: 'Gostei (foto)', foto_nao_curti: 'Não curti (foto)'
+  foto_seta_proxima: 'Seta: próxima foto', foto_amei: 'Amei! (foto)', foto_gostei: 'Gostei (foto)', foto_nao_curti: 'Não curti (foto)',
+  mensagem_topo: 'Tocou na frase do cabeçalho (abre o agendamento)'
 };
 var rotClique_ = function (k) {
   if (CLIQUES_CZ_[k]) return CLIQUES_CZ_[k];
   return String(k).replace(/^interesse_/, 'Tenho interesse ').replace(/^prioridade_/, 'importa: ').replace(/^morar_/, 'mora: ')
-    .replace(/^eoa_/, 'este ou aquele ').replace(/_/g, ' ');
+    .replace(/^eoa_/, 'este ou aquele ').replace(/^conheceCondominio: /, 'conhece o condomínio: ').replace(/^conheceBairro: /, 'conhece o bairro: ')
+    .replace(/_/g, ' ');
 };
 
 // Respostas dos elementos da página em texto (é o que o cliente ESCOLHEU).
@@ -2834,6 +2846,9 @@ function comportamentoParaIA_(c) {
       partesOcultas: Object.keys(cz.mapaDeInteracoes.secoesOcultas || {}).map(function (k) { return rotClique_(k) + ': ' + cz.mapaDeInteracoes.secoesOcultas[k]; }),
       totalDeBotoesNaPagina: Number(cz.mapaDeInteracoes.totalDeBotoes) || 0
     } : null,
+    // Frases que o site mostrou no cabeçalho (geradas pelo próprio site a partir dos cliques; não são fala do cliente).
+    frasesDoCabecalhoQueViu: cz.mensagensDoTopo || [],
+    tocouNaFraseDoCabecalho: !!(cz.cliques || {}).mensagem_topo,
     tentativasAnterioresDeCadastro: Number(cz.tentativasAnterioresDeCadastro) || 0
   };
 }
@@ -2989,8 +3004,8 @@ function admFunil_(dias) {
   var ordenar = function (obj, n) {
     return Object.keys(obj).sort(function (a, b) { return obj[b] - obj[a]; }).slice(0, n || 8).map(function (k) { return { rotulo: k, n: obj[k] }; });
   };
-  var f = { visitas: 0, visitantes: 0, ativas10s: 0, rolaram50: 0, viramFotos: 0, interagiram: 0, simularam: 0, abriramVideo: 0, abriramDestaques: 0, abriramFormulario: 0, enviaram: 0 };
-  var origem = {}, disp = {}, cidade = {}, faltou = {}, importa = {}, morar = {}, eoa = {}, naoClicou = {}, secoes = {};
+  var f = { visitas: 0, visitantes: 0, ativas10s: 0, rolaram50: 0, viramFotos: 0, interagiram: 0, simularam: 0, abriramVideo: 0, abriramDestaques: 0, responderamRegiao: 0, reagiramFotos: 0, tocaramFraseTopo: 0, abriramFormulario: 0, enviaram: 0 };
+  var origem = {}, disp = {}, cidade = {}, faltou = {}, importa = {}, morar = {}, eoa = {}, naoClicou = {}, secoes = {}, condo = {}, bairro = {}, reacoes = {}, frases = {};
   var visitantes = {};
   var aba = planilha_().getSheetByName(ABA_VISITAS);
   if (aba && aba.getLastRow() > 1) {
@@ -3007,6 +3022,13 @@ function admFunil_(dias) {
       if (mk.abriu_simulador || mk.respondeu_simulacao) f.simularam++;
       if (mk.abriu_video) f.abriramVideo++;
       if (mk.abriu_destaques) f.abriramDestaques++;
+      if (mk.respondeu_conheceBairro || mk.respondeu_conheceCondominio) f.responderamRegiao++;
+      if (mk.respondeu_reacoesFotos || Object.keys(v.cliques || {}).some(function (k) { return /^foto_(amei|gostei|nao_curti)$/.test(k); })) f.reagiramFotos++;
+      if ((v.cliques || {}).mensagem_topo) f.tocaramFraseTopo++;
+      if (rs.conheceCondominio && rs.conheceCondominio.resposta) conta(condo, rs.conheceCondominio.resposta);
+      if (rs.conheceBairro && rs.conheceBairro.resposta) conta(bairro, rs.conheceBairro.resposta);
+      ['foto_amei', 'foto_gostei', 'foto_nao_curti'].forEach(function (k) { var n = Number((v.cliques || {})[k]) || 0; if (n) reacoes[rotClique_(k)] = (reacoes[rotClique_(k)] || 0) + n; });
+      (Array.isArray(mk.mensagem_topo) ? mk.mensagem_topo : []).forEach(function (x) { if (x) conta(frases, x); });
       if (mk.abriu_formulario) f.abriramFormulario++;
       if (mk.enviouCadastro || r[col('idCadastro')]) f.enviaram++;
       conta(origem, r[col('origem')] || 'Direto'); conta(disp, r[col('dispositivo')]); conta(cidade, r[col('cidadeAprox')]);
@@ -3033,7 +3055,8 @@ function admFunil_(dias) {
     ok: true, dias: dias, funil: f, cadastros: cad, cadastrosComNavegacao: cadComNav,
     origem: ordenar(origem), dispositivo: ordenar(disp), cidade: ordenar(cidade, 6), oQueFaltou: ordenar(faltou),
     oQueImporta: ordenar(importa), quemVaiMorar: ordenar(morar), esteOuAquele: ordenar(eoa, 10),
-    viuSemClicar: ordenar(naoClicou, 8), tempoMedioPorParte: ordenar(mediaSeg, 10)
+    viuSemClicar: ordenar(naoClicou, 8), tempoMedioPorParte: ordenar(mediaSeg, 10),
+    conheceCondominio: ordenar(condo), conheceBairro: ordenar(bairro), reacoesFotos: ordenar(reacoes), frasesDoTopo: ordenar(frases, 10)
   };
 }
 
