@@ -49,8 +49,15 @@
     '.cz-reage button{white-space:nowrap}.cz-reage.cz-op{left:8px;top:8px;bottom:auto;flex-wrap:nowrap}.cz-reage.cz-op button{font-size:.74rem;padding:4px 8px}.cz-reage.cz-op button svg{width:13px;height:13px}',
     '.cz-oculto{display:none !important}',
     // Vídeo/Destaques fechados: só um link de texto com "Ver" ao lado (pedido do Leo). Abriu, fica aberto.
-    '.cz-abrir{display:flex;align-items:baseline;gap:10px;margin:0 0 6px;padding:8px 0;background:none !important;border:0 !important;border-radius:0;font:inherit;font-weight:700;font-size:1.05rem;color:var(--ink,#262626);cursor:pointer;text-align:left}',
-    '.cz-abrir .v{color:var(--orange-ink,#C2431B);font-size:.95rem;font-weight:600;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.cz-abrir:hover .v{color:var(--orange,#EF6236)}',
+    '.cz-abrir{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center;width:100%;margin:6px 0 14px;padding:6px 0;background:none !important;border:0 !important;border-radius:0;font:inherit;color:var(--ink,#262626);cursor:pointer;text-align:left}',
+    '.cz-abrir .ic{grid-row:1 / span 3;position:relative;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#F47A52,#EF6236 55%,#C2431B);box-shadow:0 6px 16px rgba(239,98,54,.35)}',
+    '.cz-abrir .ic svg{width:24px;height:24px}',
+    '.cz-abrir .ic:after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid rgba(239,98,54,.55);animation:cz-anel 2.4s ease-out infinite}',
+    '@keyframes cz-anel{0%{transform:scale(.85);opacity:.9}80%,100%{transform:scale(1.35);opacity:0}}',
+    '.cz-abrir .t{font-weight:800;font-size:1.15rem;line-height:1.2}',
+    '.cz-abrir .d{color:var(--muted,#6b6b6b);font-size:.9rem;line-height:1.35;margin-top:2px}',
+    '.cz-abrir .v{justify-self:start;margin-top:4px;color:var(--orange-ink,#C2431B);font-size:1rem;font-weight:800;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;white-space:nowrap}.cz-abrir:hover .v{color:var(--orange,#EF6236)}',
+    '@media (prefers-reduced-motion: reduce){.cz-abrir .ic:after{animation:none;opacity:0}}',
     '.cz-foto1{position:relative}.cz-foto1 img{display:block;width:100%}',
     '@media(max-width:979px){#im-galeria .cz-reage{bottom:56px;left:12px}}',
     '.cz-sim-abrir{background:#fff;border:1.5px solid var(--orange-light,#F47A52);border-radius:99px;padding:7px 14px;margin:6px 0 0;color:var(--orange-ink,#C2431B);font-weight:700;cursor:pointer;font-size:.9rem}',
@@ -464,8 +471,22 @@
   // ── Vídeo e Destaques ficam fechados até o cliente pedir para ver ──
   // "Destaques do imóvel" abre junto Lazer do condomínio e Localização.
   var GRUPOS = [
-    { id: 'cz-ver-video', rotulo: 'Vídeo do imóvel', clique: 'ver_video', caixas: ['im-video-box'] },
-    { id: 'cz-ver-destaques', rotulo: 'Destaques do imóvel', clique: 'ver_destaques', caixas: ['im-dest-box', 'im-lazer-box', 'im-localizacao-box'] }
+    { id: 'cz-ver-video', rotulo: 'Vídeo do imóvel', clique: 'ver_video', caixas: ['im-video-box'],
+      ic: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
+      chamada: function () { return 'Faça um passeio rápido pelo imóvel, como se já estivesse lá dentro.'; } },
+    { id: 'cz-ver-destaques', rotulo: 'Destaques do imóvel', clique: 'ver_destaques', caixas: ['im-dest-box', 'im-lazer-box', 'im-localizacao-box'],
+      ic: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.75 5.57 6.15.9-4.45 4.33 1.05 6.12L12 16.83l-5.5 2.89 1.05-6.12L3.1 9.27l6.15-.9z"/></svg>',
+      chamada: function () {
+        // Mostra o que tem lá dentro para dar vontade de abrir: 2 destaques + lazer + localização.
+        var p = [];
+        document.querySelectorAll('#im-dest-box .dest b').forEach(function (x) { var t = x.textContent.trim(); if (p.length < 2 && t) p.push(p.length ? t.charAt(0).toLowerCase() + t.slice(1) : t); });
+        var lz = $('im-lazer-box'), lc = $('im-localizacao-box');
+        if (lz && !lz.hidden) p.push('lazer do condomínio');
+        if (lc && !lc.hidden) p.push('localização');
+        if (!p.length) return 'Tudo o que faz deste imóvel uma boa escolha.';
+        var ult = p.pop();
+        return (p.length ? p.join(', ') + ' e ' + ult : ult).replace(/^./, function (c) { return c.toUpperCase(); }) + '.';
+      } }
   ];
   function montarFechados() {
     GRUPOS.forEach(function (g) {
@@ -475,7 +496,7 @@
         b = document.createElement('button');
         b.type = 'button'; b.id = g.id; b.className = 'cz-abrir'; b.setAttribute('data-cz-clique', g.clique);
         b.setAttribute('aria-expanded', 'false');
-        b.innerHTML = '<span>' + esc(g.rotulo) + '</span><span class="v">Ver <span aria-hidden="true">›</span></span>';
+        b.innerHTML = '<span class="ic">' + g.ic + '</span><span class="t">' + esc(g.rotulo) + '</span><span class="d"></span><span class="v">Quero ver <span aria-hidden="true">›</span></span>';
         primeira.parentNode.insertBefore(b, primeira);
         g.caixas.forEach(function (id) { var c = $(id); if (c) c.classList.add('cz-oculto'); });
         b.addEventListener('click', function () {
@@ -487,6 +508,7 @@
           CZ().marco('abriu_' + g.clique.replace(/^ver_/, ''));
         });
       }
+      b.querySelector('.d').textContent = g.chamada();
       // Some o botão quando o imóvel não tem nada para mostrar no grupo.
       b.hidden = b.getAttribute('aria-expanded') === 'true' || g.caixas.every(function (id) { var c = $(id); return !c || c.hidden; });
     });
