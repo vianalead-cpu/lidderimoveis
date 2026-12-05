@@ -196,6 +196,12 @@
     .sub-aba[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--orange-ink); }
     .sub-aba .n { font-size: .75rem; background: #f0f0f0; border-radius: 99px; padding: 1px 7px; margin-left: 4px; }
     .agd.passado .quando b { color: var(--muted); }
+    .agd-acoes .b-rel { background: var(--orange); color: #fff; border: 1.5px solid var(--orange); text-decoration: none; font-weight: 800; letter-spacing: .02em; }
+    .agd-acoes .b-rel:hover { background: var(--orange-ink); border-color: var(--orange-ink); }
+    .agd-acoes.rel-box { flex-direction: column; align-items: flex-end; margin-top: 6px; }
+    @media (max-width: 640px) { .agd-acoes.rel-box { align-items: flex-start; } .agd-acoes.rel-box .rel-st { text-align: left; } }
+    .agd-acoes .rel-st { max-width: 230px; text-align: right; color: var(--ok); font-size: .76rem; font-weight: 600; }
+    .agd-acoes .rel-st.erro { color: var(--danger); }
     /* Destinatários */
     .dest-cab, .dest { display: grid; grid-template-columns: 1.2fr 1.5fr 1fr 74px 96px; gap: 8px; align-items: center; }
     .dest-cab { font-size: .76rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 0 0 6px; }
@@ -267,7 +273,8 @@
 
       <div class="ag-card">
         <h2>Histórico de agendamentos</h2>
-        <p class="sub">Visitas já marcadas. Nada é apagado: tudo continua também na planilha, aba AGENDAMENTOS.</p>
+        <p class="sub">Visitas já marcadas. Nada é apagado: tudo continua também na planilha, aba AGENDAMENTOS.
+          Nas <b>Realizadas</b>, o corretor abre o <b>RELATÓRIO DA VISITA</b>, conta como foi e o MAX manda a análise por e-mail.</p>
         <div class="sub-abas" role="tablist" id="hist-abas">
           <button type="button" class="sub-aba" role="tab" data-st="REALIZADO" aria-selected="true">Realizadas<span class="n" id="n-REALIZADO">0</span></button>
           <button type="button" class="sub-aba" role="tab" data-st="CONFIRMADO" aria-selected="false">Confirmadas<span class="n" id="n-CONFIRMADO">0</span></button>
@@ -491,6 +498,8 @@
     // ── Painel ──────────────────────────────────────────
     async function abrirPainel() {
       $('tela-login').hidden = true; $('tela-painel').hidden = false; $('sair').hidden = false;
+      // Volta da página do relatório da visita: abre direto a Agenda.
+      if (location.hash === '#agenda') { document.querySelector('.aba[data-aba="agenda"]').click(); history.replaceState(null, '', location.pathname); }
       carregarAgenda(); // já mostra na aba quantos agendamentos estão pendentes
       $('lista').innerHTML = '<div class="carregando">Carregando…</div>';
       try {
@@ -950,6 +959,17 @@
       desenharHistorico();
     }
 
+    // Visita realizada: o corretor registra como foi e o MAX analisa (página /adm/relatorio/).
+    const ST_REL = { PENDENTE_IA: 'análise do MAX em preparo', ANALISE_OK: 'análise enviada por e-mail', ERRO_IA: 'falha na análise: salve de novo' };
+    function botaoRelatorio(a) {
+      const r = a.relatorio;
+      return '<div class="agd-acoes rel-box">' +
+        '<a class="btn b-rel" data-cz-clique="relatorio_visita" href="/adm/relatorio/?ag=' + encodeURIComponent(a.idAgendamento) + '">📝 ' +
+          (r ? 'Ver relatório da visita' : 'RELATÓRIO DA VISITA') + '</a>' +
+        (r ? '<small class="rel-st' + (r.status === 'ERRO_IA' ? ' erro' : '') + '">Salvo em ' + esc(r.salvoEm) + ' · ' + esc(ST_REL[r.status] || r.status) + '</small>' : '') +
+      '</div>';
+    }
+
     function desenharHistorico() {
       const hist = agendaDados.agendamentos.filter(a => a.status !== 'SOLICITADO');
       Object.keys(ST_AG).forEach(st => { $('n-' + st).textContent = hist.filter(a => a.status === st).length; });
@@ -960,6 +980,7 @@
         ? lista.map(a => linhaAgd(a,
             '<div class="agd-acoes"><span class="st ' + info.classe + '">' + info.icone + ' ' + info.rotulo +
               (a.statusEm || a.canceladoEm ? ' em ' + esc(a.statusEm || a.canceladoEm) : '') + '</span></div>' +
+            (a.status === 'REALIZADO' ? botaoRelatorio(a) : '') +
             (a.status === 'CONFIRMADO' ? botoesStatus(a, ['REALIZADO', 'CANCELADO']).replace('Cancelada</button>', 'Cliente desistiu</button>') : ''))).join('')
         : '<div class="vazio"><b>Nenhuma visita aqui</b>As visitas marcadas como "' + info.rotulo.toLowerCase() + '" aparecem nesta aba.</div>';
     }
