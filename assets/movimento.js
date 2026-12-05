@@ -36,9 +36,8 @@
     // Entrar ao rolar
     '.mv{opacity:0;transform:translateY(22px);transition:opacity .55s ease,transform .6s cubic-bezier(.2,.8,.2,1)}',
     '.mv.mv-in{opacity:1;transform:none}',
-    // Fotos: leve aproximação ao aparecer
-    '@keyframes mv-zoom{from{transform:scale(1.06)}to{transform:scale(1)}}',
-    '#im-galeria img{animation:mv-zoom 1.4s ease-out both}'
+    // (zoom das fotos do imóvel fica no próprio index.html)
+    ''
   ].join('\n');
 
   if (reduzir) return;
