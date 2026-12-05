@@ -9,6 +9,7 @@
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <script src="/config.js"></script>
   <script src="/assets/rastreio.js"></script>
+  <script src="/assets/comportamento.js"></script>
   <style>
     /* Identidade visual Lidder: grafite #404040, laranja #EF6236, faixa #565658, branco. */
     :root {
@@ -281,7 +282,7 @@
             <div class="field">
               <label class="consent">
                 <input type="checkbox" id="consentimento" name="consentimento">
-                <span id="texto-consentimento">Autorizo a Lídder Imobiliária a usar estes dados para entrar em contato comigo e apresentar imóveis compatíveis com o que procuro, conforme a <a href="https://www.lidderimobiliaria.com.br/politica-de-privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span>
+                <span id="texto-consentimento">Autorizo a Lídder Imobiliária a usar estes dados, e as informações de como navego neste site (como tempo, imóveis e fotos vistos), para entrar em contato comigo, preparar meu atendimento e apresentar imóveis compatíveis com o que procuro, conforme a <a href="https://www.lidderimobiliaria.com.br/politica-de-privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span>
               </label>
               <div class="error">É preciso autorizar o contato para enviar.</div>
             </div>
@@ -518,7 +519,9 @@
         pagina: location.href.slice(0, 300),
         userAgent: navigator.userAgent,
         chaveEnvio,
-        ...rastreio
+        ...rastreio,
+        // Como navegou no site: /assets/comportamento.js
+        comportamento: window.LIDDER_CZ ? LIDDER_CZ.resumo() : null
       };
 
       botao.disabled = true;
@@ -526,6 +529,7 @@
       $('avancar-texto').textContent = 'Enviando…';
       try {
         const r = await enviar(dados);
+        if (r.ok && window.LIDDER_CZ) LIDDER_CZ.cadastrou(r.idCadastro);
         if (r.ok) {
           const primeiroNome = dados.nome.split(/\s+/)[0];
           $('sucesso-titulo').textContent = 'Recebemos seu cadastro, ' + primeiroNome + '!';

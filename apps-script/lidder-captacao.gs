@@ -113,10 +113,25 @@
 //   YouTube" no ADM (só imóvel ISCA, em "Página do anúncio"). Aceita link de
 //   Shorts, youtu.be, watch?v= ou embed. O site mostra o vídeo em formato
 //   vertical (9:16) com a capa do YouTube; só toca quando o cliente clica.
+//
+// COMPORTAMENTO NA PÁGINA (site: /assets/comportamento.js e interacao.js):
+//   O site mede como o visitante navega (tempo em cada parte, fotos, rolagem,
+//   cliques e botões vistos sem clicar, retornos, origem, aparelho, cidade
+//   aproximada) e as respostas dos elementos de interação (o que mais importa,
+//   gostei/não curti nas fotos, simulador de parcela, quem vai morar, este ou
+//   aquele, comparar, o que faltou, trajeto até o trabalho).
+//   • Com o cadastro: resumo em colunas novas no fim de CADASTROS (visitante …
+//     comportamentoJson) → o MAX recebe "comportamentoNaPagina" e o dossiê
+//     ganha "O que ele mostrou navegando"; o e-mail da equipe ganha a linha
+//     "Navegação".
+//   • Sem cadastro (só quem clicou em "Aceitar" no aviso de cookies): resumo
+//     anônimo da visita na aba VISITAS (ação "visita"), base do painel
+//     ADM → Funil. Linhas com mais de 90 dias são apagadas no teste diário.
+//   Nunca é guardado: IP, GPS, texto digitado, gravação de tela.
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.2';
+var VERSAO_CODIGO = '2026-12-05.3';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -155,7 +170,12 @@ var CAB_CADASTROS = [
   'faixaInvestimento', 'prazoCompra', 'visitaSolicitada', 'idAgendamento',
   'emailClienteEnviadoEm',
   'emailDestinatarios',
-  'codImobziInteresse'
+  'codImobziInteresse',
+  // Comportamento na página (resumo de /assets/comportamento.js)
+  'visitante', 'dispositivo', 'navegador', 'cidadeAprox', 'origemAcesso',
+  'visitasAoSite', 'tempoNoSiteSeg', 'rolagemMaxPct', 'secoesMaisVistas',
+  'fotosMaisVistas', 'respostasInterativas', 'viuSemClicar', 'resumoComportamento',
+  'comportamentoJson'
 ];
 
 var OBJETIVOS = { moradia: 'Moradia', investimento: 'Investimento' };
@@ -220,6 +240,11 @@ function doPost(e) {
       return json_({ ok: false, erro: 'erro_interno' });
     }
   }
+  // Resumo anônimo da visita (aviso de cookies aceito), enviado pelo site ao sair.
+  if (d.acao === 'visita') {
+    try { return json_(registrarVisita_(d)); }
+    catch (err) { console.error('Falha ao gravar visita: ' + (err && err.message || err)); return json_({ ok: false, erro: 'erro_interno' }); }
+  }
   if (d.acao !== 'cadastro') return json_({ ok: false, erro: 'acao_desconhecida' });
   // Campo-isca invisível: só robôs preenchem. Responde "ok" sem gravar nada.
   if (d.website) return json_({ ok: true });
@@ -238,6 +263,9 @@ function doPost(e) {
   if (!reg.duplicado) {
     enviarEmailCadastro_(reg.idCadastro);
     enviarEmailCliente_(reg.idCadastro);
+  }
+  if (!reg.duplicado && dados.valores.comportamento && dados.valores.comportamento.visitante) {
+    try { ligarVisitasAoCadastro_(dados.valores.comportamento.visitante, reg.idCadastro); } catch (err) { console.error('VISITAS: ' + err); }
   }
   return json_({ ok: true, idCadastro: reg.idCadastro });
 }
@@ -312,7 +340,8 @@ function validar_(d) {
       prazoCompra: prazo,
       visitaData: visitaData,
       visitaHora: visitaHora,
-      visitaSolicitada: visitaData ? rotuloVisita_(visitaData, visitaHora) : (d.visitaCombinar === true ? 'A combinar pelo WhatsApp' : '')
+      visitaSolicitada: visitaData ? rotuloVisita_(visitaData, visitaHora) : (d.visitaCombinar === true ? 'A combinar pelo WhatsApp' : ''),
+      comportamento: limparComportamento_(d.comportamento)
     }
   };
 }
@@ -355,6 +384,8 @@ function registrarCadastro_(v) {
     registro.tentativasEmail = 0;
     registro.tentativasIA = 0;
     registro.codImobziInteresse = codImobziInteresse_(v);
+    var cz = colunasComportamento_(v.comportamento);
+    Object.keys(cz).forEach(function (k) { registro[k] = cz[k]; });
     if (v.visitaData) registro.idAgendamento = reservarHorario_(v, registro.idCadastro);
 
     aba.appendRow(CAB_CADASTROS.map(function (col) {
@@ -575,6 +606,7 @@ function emailTexto_(c) {
     'Motivo da compra: ' + c.motivo,
     'Imóvel de origem: ' + (c.imovelOrigem || '-'),
     'Campanha: ' + (c.utm_campaign || '-'),
+    'Navegação: ' + (c.resumoComportamento || '-'),
     'WhatsApp: ' + linkWhatsApp_(c)
   ].join('\n');
 }
@@ -619,6 +651,7 @@ function emailHtml_(c) {
           linhaTabela('Imóvel de origem', c.imovelOrigem) +
           linhaTabela('Campanha', c.utm_campaign) +
           linhaTabela('Origem', origem) +
+          (c.resumoComportamento ? linhaTabela('Navegação', c.resumoComportamento) : '') +
         '</table>' +
         '<p style="font-size:12px;color:#94a3b8;margin:18px 0 0;">O dossiê da IA chegará em um e-mail separado.</p>' +
       '</div>' +
@@ -814,6 +847,7 @@ function rotaAdm_(d) {
   if (d.acao === 'adm_destinatarios') return admDestinatarios_();
   if (d.acao === 'adm_destinatarios_salvar') return admSalvarDestinatarios_(d.destinatarios);
   if (d.acao === 'adm_destinatarios_testar') return admTestarDestinatarios_();
+  if (d.acao === 'adm_funil') return admFunil_(d.dias);
   if (d.acao === 'adm_sair') {
     CacheService.getScriptCache().remove('adm_' + d.token);
     return { ok: true };
@@ -1455,6 +1489,7 @@ function admTestarDestinatarios_() {
 // fila de cadastros. Só manda e-mail se encontrar problema ou aviso.
 
 function testeDiario() {
+  try { limparVisitasAntigas_(); } catch (err) { console.error('Limpeza VISITAS: ' + err); }
   var r = verificarSistema_();
   PropertiesService.getScriptProperties().setProperty('ULTIMO_TESTE',
     dataHora_(new Date()) + ' · ' + r.problemas.length + ' problema(s), ' + r.avisos.length + ' aviso(s)');
@@ -1649,6 +1684,20 @@ var PROMPT_SISTEMA_ = [
   '   DESCRITAS, cada uma ligada a algo do cliente), "objecoesProvaveis" (até 3, com "comoTratar" verdadeiro, inclusive outro imóvel do mix) e',
   '   "sinaisDeInteresse" (até 3).',
   '',
+  'COMPORTAMENTO NA PÁGINA ("comportamentoNaPagina"; null = não medido): como ele navegou no site antes de se cadastrar.',
+  'j) "respostasNaPagina" são escolhas que ELE fez com um toque (o que mais importa, quem vai morar, este ou aquele, simulação de parcela,',
+  '   gostei/não curti nas fotos, o que faltou, trajeto até o trabalho, imóvel preferido na comparação): trate como DECLARADO, com peso parecido',
+  '   ao do formulário, e use nos insights, no pré-atendimento e no roteiro. A simulação é ilustrativa: entrada e prazo indicam conforto, não renda.',
+  'k) O resto (tempo por parte da página, fotos mais vistas, rolagem, voltou para rever, cliques, botões vistos e não clicados, número de visitas e',
+  '   intervalo, horários, origem, aparelho, navegador, cidade aproximada) é COMPORTAMENTO: pista, nunca fato. Use quando reforça ou contradiz o que',
+  '   ele escreveu (ex.: passou muito tempo no preço e hesitou na faixa → preço é ponto sensível; voltou 3 vezes em 5 dias → interesse maduro;',
+  '   cidade fora de Goiânia → pode estar se mudando; acesso à noite e no fim de semana → decide com a família). Confiança baixa ou média, salvo',
+  '   quando várias pistas apontam o mesmo. NUNCA conclua renda, classe social, idade, gênero ou qualquer dado sensível a partir do aparelho,',
+  '   navegador, cidade ou horário. O corretor nunca deve dizer ao cliente que viu como ele navegou.',
+  'l) "navegacao": de 0 a 5 leituras do comportamento e das respostas na página, da mais à menos útil: "sinal" (o dado concreto, ex.: "3 visitas',
+  '   em 2 dias, 40 s nas fotos da varanda"), "leitura" (hipótese curta), "comoUsar" (ação no pré-atendimento ou na visita) e "confianca".',
+  '   Sem "comportamentoNaPagina": lista vazia.',
+  '',
   'TAMANHO: "resumo" com 2 a 3 frases. Seja denso: o corretor precisa ler tudo em 3 minutos antes de ligar. Profundidade está na precisão do insight, não no volume.'
 ].join('\n');
 
@@ -1667,7 +1716,7 @@ var SCHEMA_ETAPA_ = {
 var SCHEMA_DOSSIE_ = {
   type: 'object',
   additionalProperties: false,
-  required: ['resumo', 'necessidadeCentral', 'palavrasDoCliente', 'insightsChave', 'preAtendimento', 'visita',
+  required: ['resumo', 'necessidadeCentral', 'palavrasDoCliente', 'insightsChave', 'navegacao', 'preAtendimento', 'visita',
              'etapas', 'rankingImoveis', 'apresentacao', 'roteiroVisita', 'proximoPasso', 'alertas'],
   properties: {
     resumo: { type: 'string', description: 'Quem é o cliente e o que busca, em 2 a 3 frases humanas.' },
@@ -1683,6 +1732,20 @@ var SCHEMA_DOSSIE_ = {
           titulo: { type: 'string', description: 'O insight em poucas palavras.' },
           oQueEleMostra: { type: 'string', description: 'A pista concreta (palavra, ordem, escolha, tensão).' },
           oQueIssoRevela: { type: 'string', description: 'A necessidade não dita, como hipótese.' },
+          comoUsar: { type: 'string', description: 'Ação prática no pré-atendimento ou na visita.' },
+          confianca: { type: 'string', enum: ['alta', 'media', 'baixa'] }
+        }
+      }
+    },
+    navegacao: {
+      type: 'array',
+      description: '0 a 5 leituras do comportamento e das respostas na página. Vazio sem comportamentoNaPagina.',
+      items: {
+        type: 'object', additionalProperties: false,
+        required: ['sinal', 'leitura', 'comoUsar', 'confianca'],
+        properties: {
+          sinal: { type: 'string', description: 'O dado concreto medido ou tocado na página.' },
+          leitura: { type: 'string', description: 'Hipótese curta.' },
           comoUsar: { type: 'string', description: 'Ação prática no pré-atendimento ou na visita.' },
           confianca: { type: 'string', enum: ['alta', 'media', 'baixa'] }
         }
@@ -1899,6 +1962,8 @@ function montarEntradaIA_(c, portfolio) {
     imovelDeOrigem: c.imovelOrigem || '',
     campanha: c.utm_campaign || '',
     canal: [c.utm_source, c.utm_medium].filter(String).join(' / '),
+    // Como navegou no site e o que respondeu nos elementos da página (ou null).
+    comportamentoNaPagina: comportamentoParaIA_(c),
     contato: {
       telefone: mascararTelefone_(c.telefone),
       email: c.email ? mascararEmail_(c.email) : ''
@@ -2034,6 +2099,9 @@ function normalizarPortfolioIA_(a, portfolio) {
     return { titulo: txt(x.titulo), oQueEleMostra: txt(x.oQueEleMostra), oQueIssoRevela: txt(x.oQueIssoRevela),
              comoUsar: txt(x.comoUsar), confianca: x.confianca || 'baixa' };
   });
+  a.navegacao = (a.navegacao || []).filter(function (x) { return x && txt(x.sinal) && txt(x.leitura); }).slice(0, 5).map(function (x) {
+    return { sinal: txt(x.sinal), leitura: txt(x.leitura), comoUsar: txt(x.comoUsar), confianca: x.confianca || 'baixa' };
+  });
   var pa = a.preAtendimento || {};
   a.preAtendimento = { mensagem: txt(pa.mensagem), perguntaChave: txt(pa.perguntaChave), porQue: txt(pa.porQue),
                        naoFazer: curta(pa.naoFazer, 3) };
@@ -2132,7 +2200,7 @@ function gerarPdfDossie_(c, a) {
   };
   var secao = function (n, titulo, selo, corpo, longa) {
     return '<div class="secao' + (longa ? ' longa' : '') + '"><h2><span class="num">' + n + '</span> ' + titulo +
-      (selo ? ' <span class="selo ' + selo + '">' + (selo === 'ia' ? 'Leitura do MAX' : 'Declarado') + '</span>' : '') +
+      (selo ? ' <span class="selo ' + selo + '">' + (selo === 'ia' ? 'Leitura do MAX' : selo === 'site' ? 'Medido no site + leitura do MAX' : 'Declarado') + '</span>' : '') +
       '</h2>' + corpo + '</div>';
   };
   var linhaTab = function (rot, val) {
@@ -2157,7 +2225,7 @@ function gerarPdfDossie_(c, a) {
     'h2{font-size:12.5pt;margin:0 0 8px;padding-bottom:5px;border-bottom:1.5px solid #dfe5ee;color:#0b1f3a;page-break-after:avoid;}' +
     '.num{display:inline-block;background:#0b1f3a;color:#fff;border-radius:4px;padding:0 6px;font-size:10pt;}' +
     '.selo{font-size:8pt;font-weight:normal;border-radius:3px;padding:1px 6px;vertical-align:middle;}' +
-    '.selo.ia{background:#eaf1ff;color:#1f5fd6;}.selo.decl{background:#e7f6ee;color:#1f7a4d;}' +
+    '.selo.ia{background:#eaf1ff;color:#1f5fd6;}.selo.decl{background:#e7f6ee;color:#1f7a4d;}.selo.site{background:#fff4e0;color:#8a6420;}' +
     'table{width:100%;border-collapse:collapse;}td{padding:5px 8px;border-bottom:1px solid #eef1f6;vertical-align:top;font-size:10.5pt;}' +
     'td.rot{width:32%;color:#5b6b82;}' +
     '.citacao{background:#f4f6fa;border-left:3px solid #c8963e;padding:8px 12px;margin:4px 0;}' +
@@ -2207,11 +2275,12 @@ function gerarPdfDossie_(c, a) {
           a.palavrasDoCliente.map(function (p) { return '<span class="palavra">“' + e(p) + '”</span>'; }).join('')
         : '')) +
     secao(2, 'Insights-chave', 'ia', htmlInsights_(a), true) +
-    secao(3, 'Pré-atendimento: confirmar a visita', 'ia', htmlPreAtendimento_(a, c)) +
-    secao(4, 'Na visita: como fazer a diferença', 'ia', htmlVisita_(a) + htmlRoteiro_(a), true) +
-    secao(5, 'As 4 etapas, para conduzir a conversa na visita', 'ia', htmlEtapas_(a), true) +
-    secao(6, 'Imóveis para ele', 'ia', htmlPortfolio_(a), true) +
-    secao(7, 'O que o cliente nos disse', 'decl', '<table>' +
+    secao(3, 'O que ele mostrou navegando', 'site', htmlNavegacao_(a, c), true) +
+    secao(4, 'Pré-atendimento: confirmar a visita', 'ia', htmlPreAtendimento_(a, c)) +
+    secao(5, 'Na visita: como fazer a diferença', 'ia', htmlVisita_(a) + htmlRoteiro_(a), true) +
+    secao(6, 'As 4 etapas, para conduzir a conversa na visita', 'ia', htmlEtapas_(a), true) +
+    secao(7, 'Imóveis para ele', 'ia', htmlPortfolio_(a), true) +
+    secao(8, 'O que o cliente nos disse', 'decl', '<table>' +
         linhaTab('Finalidade', c.objetivo) +
         linhaTab('Quartos desejados', c.quartos || 'não informado') +
         linhaTab('Prioridades (na ordem)', prio.length ? prio.map(function (p, i) { return (i + 1) + '. ' + p; }).join('  ·  ') : 'não marcou') +
@@ -2220,10 +2289,11 @@ function gerarPdfDossie_(c, a) {
         linhaTab('Quer visitar primeiro', interessePdf.primeiro || 'não escolheu') +
         linhaTab('Também tem interesse', interessePdf.outros.join(' | ') || '—') +
         linhaTab('Visita solicitada', c.visitaSolicitada || 'não escolheu horário') +
+        (c.respostasInterativas ? linhaTab('Respostas na página', c.respostasInterativas) : '') +
         linhaTab('Veio por', [c.imovelOrigem, c.utm_campaign, origem].filter(String).join(' · ')) + '</table>' +
       '<div style="margin-top:6px;"><b>Motivação, nas palavras dele</b></div>' +
       '<div class="citacao">“' + e(c.motivo) + '”</div>') +
-    secao(8, 'Próximo passo', 'ia',
+    secao(9, 'Próximo passo', 'ia',
       '<div class="destaque"><b>' + e(a.proximoPasso.acao) + '</b><br>' + e(a.proximoPasso.justificativa) + '</div>' +
       (a.alertas.length ? '<div class="sub7">Pontos de atenção</div>' + lista(a.alertas) : '')) +
     '<div class="rodape">Documento interno de apoio ao atendimento. O MAX é o analista de IA da Lidder: as partes marcadas “Leitura do MAX” são hipóteses a partir do que o comprador declarou — confirme tudo na conversa. ' +
@@ -2391,6 +2461,10 @@ function enviarEmailDossie_(c, a, pdf, urlPdf) {
           ? '<p style="margin:0 0 4px;"><b>Mensagem para confirmar a visita</b></p>' +
             '<p style="margin:0 0 12px;background:#e7f6ee;border-left:3px solid #1f7a4d;padding:8px 10px;color:#1f2933;">' + e(comNome_(a.preAtendimento.mensagem, c)) + '</p>'
           : '') +
+        (a.navegacao && a.navegacao.length
+          ? '<p style="margin:0 0 4px;"><b>Navegando, ele mostrou</b></p><ul style="margin:0 0 12px 18px;padding:0;color:#334155;">' +
+              a.navegacao.slice(0, 2).map(function (x) { return '<li style="margin-bottom:4px;">' + e(x.sinal) + ' — ' + e(x.leitura) + '</li>'; }).join('') + '</ul>'
+          : '') +
         '<p style="margin:0 0 12px;"><b>Próximo passo:</b> ' + e(a.proximoPasso && a.proximoPasso.acao) + '</p>' +
         (a.rankingImoveis && a.rankingImoveis.length
           ? '<p style="margin:0 0 6px;"><b>Imóveis mais compatíveis</b>' +
@@ -2538,6 +2612,376 @@ function testarIA() {
       (c.ultimoErro ? ' · ' + c.ultimoErro : ''));
   }
 }
+
+// ═══════════════════════════════════════════════════════════════
+// COMPORTAMENTO NA PÁGINA (site: /assets/comportamento.js + interacao.js)
+// ═══════════════════════════════════════════════════════════════
+
+// Nomes das partes da página (data-cz no site) → rótulo legível.
+var SECOES_CZ_ = {
+  fotos: 'Fotos', preco: 'Preço', caracteristicas: 'Características', pronto_para_visitar: 'Pronto para visitar',
+  video: 'Vídeo', destaques: 'Destaques', lazer: 'Lazer', localizacao: 'Localização', perguntas_frequentes: 'Perguntas frequentes',
+  convite_outras_opcoes: 'Outras opções', outras_opcoes: 'Lista de outras opções', formulario: 'Formulário',
+  prioridades_cartoes: 'O que mais importa', simulador: 'Simulador de parcela', quem_vai_morar: 'Quem vai morar',
+  este_ou_aquele: 'Este ou aquele', trajeto: 'Trajeto até o trabalho', comparacao: 'Comparação',
+  agendar_opcoes: 'Agendar: opções', agendar_horario: 'Agendar: horário', agendar_perfil: 'Agendar: perfil', agendar_contato: 'Agendar: contato'
+};
+var ROTULO_CAMPOS_CZ_ = { motivo: 'motivação', nome: 'nome', fone: 'WhatsApp', fone2: 'confirmação do WhatsApp', telefone: 'WhatsApp', email: 'e-mail' };
+
+// Limpa o que veio do navegador: só objetos/listas/textos/números, curtos e rasos.
+function limparJsonCz_(v, nivel) {
+  if (v == null) return null;
+  if (typeof v === 'number') return isFinite(v) ? Math.round(v * 100) / 100 : null;
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'string') return v.slice(0, 160);
+  if (nivel >= 4) return null;
+  if (Array.isArray(v)) return v.slice(0, 20).map(function (x) { return limparJsonCz_(x, nivel + 1); });
+  if (typeof v === 'object') {
+    var o = {};
+    Object.keys(v).slice(0, 40).forEach(function (k) {
+      var x = limparJsonCz_(v[k], nivel + 1);
+      if (x !== null && x !== undefined) o[String(k).slice(0, 50)] = x;
+    });
+    return o;
+  }
+  return null;
+}
+function limparComportamento_(cz) {
+  if (!cz || typeof cz !== 'object' || Array.isArray(cz) || cz.semConsentimento) return null;
+  var o = limparJsonCz_(cz, 0);
+  if (o && !/^v-[a-z0-9]{6,20}$/.test(String(o.visitante || ''))) o.visitante = '';
+  if (JSON.stringify(o).length > 30000) { delete o.cliques; delete o.formularioCampos; }
+  return o;
+}
+
+var seg_ = function (s) { s = Math.round(Number(s) || 0); return s >= 60 ? Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + (s % 60) + ' s' : '') : s + ' s'; };
+function topoCz_(obj, n, rot) {
+  return Object.keys(obj || {}).filter(function (k) { return Number(obj[k]) > 0; })
+    .sort(function (a, b) { return obj[b] - obj[a]; }).slice(0, n)
+    .map(function (k) { return (rot ? rot(k) : k) + ' ' + seg_(obj[k]); });
+}
+var rotSecao_ = function (k) { return SECOES_CZ_[k] || String(k).replace(/_/g, ' '); };
+var rotFoto_ = function (k) { var m = String(k).match(/^(.*)#(\d+)$/); return m ? 'foto ' + m[2] + ' (' + m[1] + ')' : k; };
+var CLIQUES_CZ_ = {
+  ver_outras_opcoes: 'Quero ver as opções', video_play: 'Assistir ao vídeo', agendar_topo: 'Agendar (topo)', agendar_barra: 'Agendar (barra)',
+  simular_parcela: 'Simular parcela', comparar: 'Comparar lado a lado', ver_trajeto: 'Ver trajeto', trabalho_em_casa: 'Trabalho de casa',
+  foto_gostei: 'Gostei (foto)', foto_nao_curti: 'Não curti (foto)'
+};
+var rotClique_ = function (k) {
+  if (CLIQUES_CZ_[k]) return CLIQUES_CZ_[k];
+  return String(k).replace(/^interesse_/, 'Tenho interesse ').replace(/^prioridade_/, 'importa: ').replace(/^morar_/, 'mora: ')
+    .replace(/^eoa_/, 'este ou aquele ').replace(/_/g, ' ');
+};
+
+// Respostas dos elementos da página em texto (é o que o cliente ESCOLHEU).
+function textoRespostas_(r) {
+  r = r || {};
+  var p = [];
+  if (r.prioridadesCartoes && r.prioridadesCartoes.length) p.push('Mais importa: ' + r.prioridadesCartoes.join(' > '));
+  if (r.quemVaiMorar && r.quemVaiMorar.length) p.push('Quem vai morar: ' + r.quemVaiMorar.join(', '));
+  var s = r.simulacao;
+  if (s && (s.forma || s.ajustes)) {
+    p.push('Simulou' + (s.imovel ? ' (' + s.imovel + ')' : '') + ': ' + [s.forma,
+      s.forma === 'À vista' ? '' : 'entrada ' + s.entradaPct + '% (R$ ' + Number(s.entradaValor || 0).toLocaleString('pt-BR') + '), ' + s.prazoAnos + ' anos ≈ R$ ' + Number(s.parcela || 0).toLocaleString('pt-BR') + '/mês'
+    ].filter(Boolean).join(', '));
+  }
+  if (r.esteOuAquele) { var e = Object.keys(r.esteOuAquele).map(function (k) { return r.esteOuAquele[k]; }).filter(Boolean); if (e.length) p.push('Prefere: ' + e.join(' · ')); }
+  if (r.reacoesFotos) {
+    var g = [], n = [];
+    Object.keys(r.reacoesFotos).forEach(function (k) { (r.reacoesFotos[k] === 'gostei' ? g : n).push(rotFoto_(k)); });
+    if (g.length) p.push('Gostou: ' + g.join(', '));
+    if (n.length) p.push('Não curtiu: ' + n.join(', '));
+  }
+  if (r.trabalho) p.push(r.trabalho.remoto ? 'Trabalha de casa' + (r.trabalho.local ? ' (' + r.trabalho.local + ')' : '') : r.trabalho.local ? 'Trabalho: ' + r.trabalho.local + (r.trabalho.abriuMapa ? ' (viu o trajeto)' : '') : '');
+  if (r.comparou && r.comparou.length) p.push('Comparou: ' + r.comparou.join(', ') + (r.preferiuNaComparacao ? ' (preferiu ' + r.preferiuNaComparacao + ')' : ''));
+  if (r.oQueFaltou) p.push('O que faltou: ' + r.oQueFaltou);
+  return p.filter(Boolean).join(' · ');
+}
+
+function textoLocal_(l) {
+  if (!l || !l.cidade) return '';
+  return l.cidade + (l.uf ? '-' + l.uf : '') + (l.pais && l.pais !== 'BR' ? ' (' + l.pais + ')' : '');
+}
+
+// Colunas novas de CADASTROS a partir do resumo do site.
+function colunasComportamento_(cz) {
+  if (!cz) return {};
+  var d = cz.dispositivo || {};
+  var secoes = topoCz_(cz.secoesSeg, 5, rotSecao_);
+  var fotos = topoCz_(cz.fotosSeg, 3, rotFoto_);
+  var reviu = Object.keys(cz.voltouPara || {}).map(function (k) { return rotSecao_(k) + ' ' + cz.voltouPara[k] + 'x'; });
+  var naoClicou = (cz.viuSemClicar || []).map(rotClique_);
+  var resp = textoRespostas_(cz.respostas);
+  var visitas = Number(cz.visitas) || 1;
+  var linha = [
+    (d.tipo || 'Aparelho') + ([d.sistema, d.navegador].filter(Boolean).length ? ' (' + [d.sistema, d.navegador].filter(Boolean).join(' · ') + ')' : ''),
+    textoLocal_(cz.local),
+    (cz.origens || []).length ? 'veio de ' + cz.origens.join(' | ') : '',
+    visitas > 1 ? visitas + ' visitas em ' + ((Number(cz.diasDesdeAPrimeira) || 0) + 1) + ' dia(s)' : '1ª visita',
+    cz.tempoAtivoSeg ? seg_(cz.tempoAtivoSeg) + ' ativo no site' : '',
+    cz.rolagemMaxPct ? 'rolou ' + cz.rolagemMaxPct + '%' : '',
+    secoes.length ? 'mais tempo em ' + secoes.slice(0, 3).join(', ') : '',
+    reviu.length ? 'voltou para rever ' + reviu.join(', ') : '',
+    Number(cz.tentativasAnterioresDeCadastro) ? cz.tentativasAnterioresDeCadastro + ' tentativa(s) anterior(es) de cadastro' : '',
+    resp
+  ].filter(Boolean).join(' · ');
+  return {
+    visitante: cz.visitante || '',
+    dispositivo: [d.tipo, d.sistema].filter(Boolean).join(' · '),
+    navegador: d.navegador || '',
+    cidadeAprox: textoLocal_(cz.local),
+    origemAcesso: (cz.origens || []).join(' | '),
+    visitasAoSite: visitas,
+    tempoNoSiteSeg: Number(cz.tempoAtivoSeg) || 0,
+    rolagemMaxPct: Number(cz.rolagemMaxPct) || 0,
+    secoesMaisVistas: secoes.join(' · '),
+    fotosMaisVistas: fotos.join(' · '),
+    respostasInterativas: resp,
+    viuSemClicar: naoClicou.join(' · '),
+    resumoComportamento: linha.slice(0, 1500),
+    comportamentoJson: JSON.stringify(cz).slice(0, 40000)
+  };
+}
+
+// O que vai para o MAX: legível, sem o identificador do visitante.
+function comportamentoParaIA_(c) {
+  var cz;
+  try { cz = JSON.parse(c.comportamentoJson || 'null'); } catch (e) { cz = null; }
+  if (!cz) return null;
+  var d = cz.dispositivo || {};
+  var campos = {};
+  Object.keys(cz.formularioCampos || {}).forEach(function (k) {
+    var x = cz.formularioCampos[k];
+    campos[ROTULO_CAMPOS_CZ_[k] || k] = seg_(x.seg) + (x.correcoes ? ', ' + x.correcoes + ' correções' : '');
+  });
+  var r = cz.respostas || {};
+  return {
+    respostasNaPagina: {
+      oQueMaisImporta: r.prioridadesCartoes || [],
+      quemVaiMorar: r.quemVaiMorar || [],
+      esteOuAquele: r.esteOuAquele || {},
+      simulacaoDeParcela: r.simulacao || null,
+      reacoesNasFotos: r.reacoesFotos ? Object.keys(r.reacoesFotos).map(function (k) { return rotFoto_(k) + ': ' + (r.reacoesFotos[k] === 'gostei' ? 'gostei' : 'não curti'); }) : [],
+      trabalho: r.trabalho ? { bairroOuLocal: r.trabalho.local || '', trabalhaDeCasa: !!r.trabalho.remoto, viuTrajeto: !!r.trabalho.abriuMapa } : null,
+      comparou: r.comparou || [],
+      preferiuNaComparacao: r.preferiuNaComparacao || '',
+      oQueFaltou: r.oQueFaltou || ''
+    },
+    visitasAoSite: Number(cz.visitas) || 1,
+    diasEntrePrimeiraVisitaECadastro: Number(cz.diasDesdeAPrimeira) || 0,
+    horariosDosAcessos: cz.horarios || [],
+    origens: cz.origens || [],
+    aparelho: [d.tipo, d.sistema, d.navegador].filter(Boolean).join(' · '),
+    cidadeAproximada: textoLocal_(cz.local) || 'não identificada',
+    tempoAtivoNoSite: seg_(cz.tempoAtivoSeg),
+    tempoAtivoNaVisitaDoCadastro: seg_(cz.tempoAtivoNestaVisitaSeg),
+    imoveisVistos: cz.imoveisVistos || [],
+    tempoPorParteDaPagina: topoCz_(cz.secoesSeg, 10, rotSecao_),
+    fotosMaisVistas: topoCz_(cz.fotosSeg, 5, rotFoto_),
+    rolagemMaxima: (Number(cz.rolagemMaxPct) || 0) + '%',
+    voltouParaRever: Object.keys(cz.voltouPara || {}).map(function (k) { return rotSecao_(k) + ' (' + cz.voltouPara[k] + 'x)'; }),
+    cliques: Object.keys(cz.cliques || {}).slice(0, 15).map(function (k) { return rotClique_(k) + (cz.cliques[k] > 1 ? ' (' + cz.cliques[k] + 'x)' : ''); }),
+    botoesVistosENaoClicados: (cz.viuSemClicar || []).map(rotClique_),
+    camposDoFormularioComHesitacao: campos,
+    tentativasAnterioresDeCadastro: Number(cz.tentativasAnterioresDeCadastro) || 0
+  };
+}
+
+// Seção 3 do dossiê: o que foi medido + as leituras do MAX.
+function htmlNavegacao_(a, c) {
+  var e = escaparHtml_;
+  if (!c.resumoComportamento && !(a.navegacao || []).length) {
+    return '<p class="vazio">Sem dados de navegação para este cadastro (formulário antigo ou visitante recusou os cookies).</p>';
+  }
+  var linha = function (rot, val) { return val ? '<tr><td class="rot">' + rot + '</td><td>' + e(val) + '</td></tr>' : ''; };
+  var visitas = Number(c.visitasAoSite) || 0;
+  var leituras = (a.navegacao || []).map(function (x) {
+    return '<div class="insight"><div class="t">' + e(x.sinal) + ' <span class="conf ' + e(x.confianca) + '">' + (ROTULO_CONF_[x.confianca] || '') + '</span></div>' +
+      '<div class="l"><b>Leitura:</b> ' + e(x.leitura) + '</div>' +
+      (x.comoUsar ? '<div class="u"><b>Como usar:</b> ' + e(x.comoUsar) + '</div>' : '') + '</div>';
+  }).join('');
+  return leituras +
+    '<table style="margin-top:6px;">' +
+      linha('Respostas na página', c.respostasInterativas) +
+      linha('Aparelho', [c.dispositivo, c.navegador].filter(Boolean).join(' · ')) +
+      linha('Cidade aproximada', c.cidadeAprox) +
+      linha('Origem', c.origemAcesso) +
+      linha('Visitas ao site', visitas ? visitas + (visitas > 1 ? ' visitas' : ' visita') : '') +
+      linha('Tempo ativo', c.tempoNoSiteSeg ? seg_(c.tempoNoSiteSeg) + (c.rolagemMaxPct ? ' · rolou ' + c.rolagemMaxPct + '% da página' : '') : '') +
+      linha('Onde ficou mais tempo', c.secoesMaisVistas) +
+      linha('Fotos mais vistas', c.fotosMaisVistas) +
+      linha('Viu e não clicou', c.viuSemClicar) +
+    '</table>' +
+    '<p class="vazio" style="margin-top:6px;">Navegação é pista, não fato. Use para preparar a conversa; nunca diga ao cliente que viu como ele navegou.</p>';
+}
+
+
+// ── Aba VISITAS (sem cadastro; só com "Aceitar" no aviso de cookies) ──
+
+var ABA_VISITAS = 'VISITAS';
+var CAB_VISITAS = ['chave', 'visitante', 'visita', 'inicio', 'atualizadoEm', 'numeroDaVisita', 'idCadastro',
+  'dispositivo', 'navegador', 'cidadeAprox', 'origem', 'campanha', 'imoveis', 'tempoAtivoSeg', 'rolagemMaxPct',
+  'secoes', 'fotos', 'cliques', 'viuSemClicar', 'abriuFormulario', 'passoMax', 'enviouCadastro',
+  'oQueFaltou', 'respostas', 'json', 'atualizadoTs'];
+var VISITAS_DIAS_GUARDAR = 90;
+
+function abaVisitas_() {
+  var ss = planilha_();
+  var aba = ss.getSheetByName(ABA_VISITAS);
+  if (!aba) {
+    aba = ss.insertSheet(ABA_VISITAS);
+    aba.getRange(1, 1, 1, CAB_VISITAS.length).setValues([CAB_VISITAS])
+      .setFontWeight('bold').setBackground('#7c3aed').setFontColor('#ffffff');
+    aba.setFrozenRows(1);
+  } else if (aba.getLastColumn() < CAB_VISITAS.length) {
+    if (aba.getMaxColumns() < CAB_VISITAS.length) aba.insertColumnsAfter(aba.getMaxColumns(), CAB_VISITAS.length - aba.getMaxColumns());
+    aba.getRange(1, 1, 1, CAB_VISITAS.length).setValues([CAB_VISITAS]);
+  }
+  return aba;
+}
+
+function registrarVisita_(d) {
+  var visitante = String(d.visitante || '');
+  var v = limparJsonCz_(d.visita, 0) || {};
+  if (!/^v-[a-z0-9]{6,20}$/.test(visitante) || !/^s-[a-z0-9]{6,20}$/.test(String(v.id || ''))) return { ok: false, erro: 'dados_invalidos' };
+  // Freio contra abuso: no máximo 1 gravação a cada 10 s por visitante.
+  var cache = CacheService.getScriptCache(), ck = 'vz_' + visitante;
+  if (cache.get(ck)) return { ok: true, ignorado: true };
+  cache.put(ck, '1', 10);
+
+  var disp = limparJsonCz_(d.dispositivo, 0) || {};
+  var local = limparJsonCz_(d.local, 0);
+  var resp = limparJsonCz_(d.respostas, 0) || {};
+  var marcos = v.marcos || {};
+  var o = v.origem || {};
+  var agora = new Date();
+  var reg = {
+    chave: visitante + '|' + v.id,
+    visitante: visitante,
+    visita: v.id,
+    inicio: texto_(v.inicio, 30),
+    atualizadoEm: dataHora_(agora),
+    numeroDaVisita: Number(d.numeroDaVisita) || 1,
+    idCadastro: /^LDR-\d+$/.test(String(d.idCadastro || '')) ? d.idCadastro : '',
+    dispositivo: [disp.tipo, disp.sistema].filter(Boolean).join(' · '),
+    navegador: disp.navegador || '',
+    cidadeAprox: textoLocal_(local),
+    origem: o.site || '',
+    campanha: o.utm_campaign || '',
+    imoveis: (v.imoveis || []).join(', '),
+    tempoAtivoSeg: Number(v.ativoSeg) || 0,
+    rolagemMaxPct: Number(v.rolagemPct) || 0,
+    secoes: topoCz_(v.secoesSeg, 6, rotSecao_).join(' · '),
+    fotos: topoCz_(v.fotosSeg, 3, rotFoto_).join(' · '),
+    cliques: Object.keys(v.cliques || {}).slice(0, 15).map(rotClique_).join(' · '),
+    viuSemClicar: (v.viuSemClicar || []).map(rotClique_).join(' · '),
+    abriuFormulario: marcos.abriu_formulario ? 'SIM' : '',
+    passoMax: Number(marcos.passoMax) || '',
+    enviouCadastro: marcos.enviouCadastro ? 'SIM' : '',
+    oQueFaltou: resp.oQueFaltou || '',
+    respostas: textoRespostas_(resp),
+    json: JSON.stringify({ visita: v, dispositivo: disp, local: local, respostas: resp }).slice(0, 30000),
+    atualizadoTs: agora.getTime()
+  };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return { ok: false, erro: 'servidor_ocupado' };
+  try {
+    var aba = abaVisitas_();
+    var linha = 0;
+    if (aba.getLastRow() > 1) {
+      var achou = aba.getRange(2, 1, aba.getLastRow() - 1, 1).createTextFinder(reg.chave).matchEntireCell(true).findNext();
+      if (achou) linha = achou.getRow();
+    }
+    var valores = [CAB_VISITAS.map(function (c) { return celulaSegura_(reg[c]); })];
+    if (linha) aba.getRange(linha, 1, 1, CAB_VISITAS.length).setValues(valores);
+    else aba.appendRow(valores[0]);
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true };
+}
+
+// Cadastro novo: marca as visitas anteriores do mesmo aparelho com o ID.
+function ligarVisitasAoCadastro_(visitante, idCadastro) {
+  if (!/^v-[a-z0-9]{6,20}$/.test(String(visitante || ''))) return;
+  var aba = planilha_().getSheetByName(ABA_VISITAS);
+  if (!aba || aba.getLastRow() < 2) return;
+  var n = aba.getLastRow() - 1;
+  var iVis = CAB_VISITAS.indexOf('visitante'), iId = CAB_VISITAS.indexOf('idCadastro');
+  var col = aba.getRange(2, iVis + 1, n, 1).getValues();
+  var ids = aba.getRange(2, iId + 1, n, 1).getValues();
+  var mudou = false;
+  for (var i = 0; i < n; i++) if (col[i][0] === visitante && !ids[i][0]) { ids[i][0] = idCadastro; mudou = true; }
+  if (mudou) aba.getRange(2, iId + 1, n, 1).setValues(ids);
+}
+
+// LGPD: visitas sem cadastro somem depois de 90 dias (roda no teste diário).
+function limparVisitasAntigas_() {
+  var aba = planilha_().getSheetByName(ABA_VISITAS);
+  if (!aba || aba.getLastRow() < 2) return 0;
+  var iTs = CAB_VISITAS.indexOf('atualizadoTs'), iId = CAB_VISITAS.indexOf('idCadastro');
+  var dados = aba.getRange(2, 1, aba.getLastRow() - 1, CAB_VISITAS.length).getValues();
+  var limite = Date.now() - VISITAS_DIAS_GUARDAR * 864e5, apagadas = 0;
+  for (var i = dados.length - 1; i >= 0; i--) {
+    if (!dados[i][iId] && Number(dados[i][iTs]) && Number(dados[i][iTs]) < limite) { aba.deleteRow(i + 2); apagadas++; }
+  }
+  return apagadas;
+}
+
+// ADM → Funil: números das visitas (aba VISITAS) e dos cadastros no período.
+function admFunil_(dias) {
+  dias = [7, 30, 90].indexOf(Number(dias)) >= 0 ? Number(dias) : 30;
+  var desde = Date.now() - dias * 864e5;
+  var conta = function (obj, k) { if (k) obj[k] = (obj[k] || 0) + 1; };
+  var ordenar = function (obj, n) {
+    return Object.keys(obj).sort(function (a, b) { return obj[b] - obj[a]; }).slice(0, n || 8).map(function (k) { return { rotulo: k, n: obj[k] }; });
+  };
+  var f = { visitas: 0, visitantes: 0, ativas10s: 0, rolaram50: 0, viramFotos: 0, interagiram: 0, simularam: 0, abriramFormulario: 0, enviaram: 0 };
+  var origem = {}, disp = {}, cidade = {}, faltou = {}, importa = {}, morar = {}, eoa = {}, naoClicou = {}, secoes = {};
+  var visitantes = {};
+  var aba = planilha_().getSheetByName(ABA_VISITAS);
+  if (aba && aba.getLastRow() > 1) {
+    var col = function (n) { return CAB_VISITAS.indexOf(n); };
+    aba.getRange(2, 1, aba.getLastRow() - 1, CAB_VISITAS.length).getValues().forEach(function (r) {
+      if (Number(r[col('atualizadoTs')]) < desde) return;
+      var j; try { j = JSON.parse(r[col('json')] || '{}'); } catch (e) { j = {}; }
+      var v = j.visita || {}, rs = j.respostas || {}, mk = v.marcos || {};
+      f.visitas++; visitantes[r[col('visitante')]] = 1;
+      if (Number(r[col('tempoAtivoSeg')]) >= 10) f.ativas10s++;
+      if (Number(r[col('rolagemMaxPct')]) >= 50) f.rolaram50++;
+      if ((v.secoesSeg || {}).fotos >= 3) f.viramFotos++;
+      if (Object.keys(mk).some(function (k) { return k.indexOf('respondeu_') === 0; })) f.interagiram++;
+      if (mk.abriu_simulador || mk.respondeu_simulacao) f.simularam++;
+      if (mk.abriu_formulario) f.abriramFormulario++;
+      if (mk.enviouCadastro || r[col('idCadastro')]) f.enviaram++;
+      conta(origem, r[col('origem')] || 'Direto'); conta(disp, r[col('dispositivo')]); conta(cidade, r[col('cidadeAprox')]);
+      if (mk.respondeu_oQueFaltou) conta(faltou, rs.oQueFaltou);
+      if (mk.respondeu_prioridadesCartoes) (rs.prioridadesCartoes || []).forEach(function (x) { conta(importa, x); });
+      if (mk.respondeu_quemVaiMorar) (rs.quemVaiMorar || []).forEach(function (x) { conta(morar, x); });
+      if (mk.respondeu_esteOuAquele) Object.keys(rs.esteOuAquele || {}).forEach(function (k) { conta(eoa, rs.esteOuAquele[k]); });
+      (v.viuSemClicar || []).forEach(function (x) { conta(naoClicou, rotClique_(x)); });
+      Object.keys(v.secoesSeg || {}).forEach(function (k) { secoes[rotSecao_(k)] = (secoes[rotSecao_(k)] || 0) + Number(v.secoesSeg[k] || 0); });
+    });
+  }
+  f.visitantes = Object.keys(visitantes).length;
+  // Cadastros do período (todos, inclusive de quem recusou os cookies).
+  var cad = 0, cadComNav = 0, abaC = abaCadastros_();
+  if (abaC.getLastRow() > 1) {
+    var iTs = coluna_('recebidoTimestamp') - 1, iJ = coluna_('comportamentoJson') - 1;
+    abaC.getRange(2, 1, abaC.getLastRow() - 1, CAB_CADASTROS.length).getValues().forEach(function (r) {
+      if (Number(r[iTs]) >= desde) { cad++; if (r[iJ]) cadComNav++; }
+    });
+  }
+  var mediaSeg = {};
+  Object.keys(secoes).forEach(function (k) { mediaSeg[k] = f.visitas ? Math.round(secoes[k] / f.visitas) : 0; });
+  return {
+    ok: true, dias: dias, funil: f, cadastros: cad, cadastrosComNavegacao: cadComNav,
+    origem: ordenar(origem), dispositivo: ordenar(disp), cidade: ordenar(cidade, 6), oQueFaltou: ordenar(faltou),
+    oQueImporta: ordenar(importa), quemVaiMorar: ordenar(morar), esteOuAquele: ordenar(eoa, 10),
+    viuSemClicar: ordenar(naoClicou, 8), tempoMedioPorParte: ordenar(mediaSeg, 10)
+  };
+}
+
 
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
