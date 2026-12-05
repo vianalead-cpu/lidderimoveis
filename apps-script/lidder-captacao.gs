@@ -161,7 +161,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.21';
+var VERSAO_CODIGO = '2026-12-05.22';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -1749,7 +1749,7 @@ var PROMPT_SISTEMA_ = [
   '  vão junto (hipótese a confirmar). Nunca deduza profissão, renda ou rotina de trabalho pelo horário.',
   '',
   '"necessidadeCentral": UMA frase que diga o que ele está realmente buscando além do imóvel (ex.: "Não é só um 3 quartos: é chegar com o bebê',
-  'num lugar que seja da família."). "insightsChave": de 3 a 5, do mais ao menos importante. Cada um com:',
+  'num lugar que seja da família."). "insightsChave": de 3 a 4, do mais ao menos importante. Cada um com:',
   '"oQueEleMostra" (a pista concreta: palavra, ordem, escolha ou tensão), "oQueIssoRevela" (a necessidade não dita, como hipótese),',
   '"comoUsar" (COMO AGIR: uma ação concreta, no imperativo, para o pré-atendimento ou a visita) e a "confianca". Um insight sem pista',
   'concreta não entra. Em "oQueIssoRevela" ensine COMO PENSAR: a leitura e o porquê dela, em 1 ou 2 frases.',
@@ -1768,7 +1768,7 @@ var PROMPT_SISTEMA_ = [
   'NA VISITA ("visita") — onde o corretor faz a diferença:',
   '- "postura": em 1 ou 2 frases, o papel que o corretor deve assumir para ESTE cliente (ex.: o parceiro que ajuda a imaginar a vida com o bebê, e não o',
   '  vendedor de metragem) e o que ele deve sentir ao sair da visita.',
-  '- "momentosDeDiferenca": até 4 gestos concretos e possíveis NO IMÓVEL descrito, cada um ligado a um insight: "momento" (onde ou quando),',
+  '- "momentosDeDiferenca": até 3 gestos concretos e possíveis NO IMÓVEL descrito, cada um ligado a um insight: "momento" (onde ou quando),',
   '  "oQueFazer" (a ação ou a frase) e "porque" (o insight que ele atende). São atitudes que mostram que o corretor entendeu, sem dizer "eu analisei você".',
   '',
   'AS 4 ETAPAS DA VENDA CONSULTIVA ("etapas"), para conduzir a conversa NA VISITA:',
@@ -1798,8 +1798,8 @@ var PROMPT_SISTEMA_ = [
   'h) "imoveisComInteresseDeclarado" (onde ele clicou) e "querVisitarPrimeiro" são o sinal mais forte. "apresentacao.abrirCom" e "roteiroVisita.imovel"',
   '   devem ser o "querVisitarPrimeiro", salvo contradição clara com o declarado (explique em "justificativa"). Imóvel fora das escolhas claramente',
   '   mais compatível vai em "apresentacao.alternativas" (até 3). Lista vazia: ranking vazio e "abrirCom" vazio explicando que não há portfólio ativo.',
-  'i) "roteiroVisita" (sobre o imóvel da visita): "comecePor" (por onde começar e por quê, ligado ao insight nº 1), "mostrar" (até 4 características',
-  '   DESCRITAS, cada uma ligada a algo do cliente), "objecoesProvaveis" (até 3, com "comoTratar" verdadeiro, inclusive outro imóvel do mix) e',
+  'i) "roteiroVisita" (sobre o imóvel da visita): "comecePor" (por onde começar e por quê, ligado ao insight nº 1, citando característica',
+  '   DESCRITA do imóvel), "objecoesProvaveis" (até 2, com "comoTratar" verdadeiro, inclusive outro imóvel do mix) e',
   '   "sinaisDeInteresse" (até 3).',
   '',
   'COMPORTAMENTO NA PÁGINA ("comportamentoNaPagina"; null = não medido): como ele navegou no site antes de se cadastrar.',
@@ -1812,7 +1812,7 @@ var PROMPT_SISTEMA_ = [
   '   cidade fora de Goiânia → pode estar se mudando; acesso à noite e no fim de semana → decide com a família). Confiança baixa ou média, salvo',
   '   quando várias pistas apontam o mesmo. NUNCA conclua renda, classe social, idade, gênero ou qualquer dado sensível a partir do aparelho,',
   '   navegador, cidade ou horário. O corretor nunca deve dizer ao cliente que viu como ele navegou.',
-  'l) "navegacao": de 0 a 6 leituras do comportamento e das respostas na página, da mais à menos útil: "sinal" (o dado concreto, ex.: "3 visitas',
+  'l) "navegacao": de 0 a 3 leituras do comportamento e das respostas na página, da mais à menos útil: "sinal" (o dado concreto, ex.: "3 visitas',
   '   em 2 dias, 40 s nas fotos da varanda"), "leitura" (hipótese curta), "comoUsar" (ação no pré-atendimento ou na visita) e "confianca".',
   '   Sem "comportamentoNaPagina": lista vazia.',
   'm) "mapaDeInteracoes" é IMPORTANTE: mostra cada botão e cada parte oculta da página (vídeo, destaques/lazer/localização, outras opções,',
@@ -1854,7 +1854,9 @@ var PROMPT_SISTEMA_ = [
   '   (plural, "quem vai morar", visita no fim de semana), ex.: "Casal (a confirmar)"; sem pista: "A confirmar".',
   '   "estagio": "explorando" (ainda conhecendo opções), "comparando" (entre poucas opções) ou "decidido" (sabe o que quer e quer ver).',
   '',
-  'TAMANHO: "resumo" com 2 a 3 frases. Seja denso: o corretor precisa ler tudo em 3 minutos antes de ligar. Profundidade está na precisão do insight, não no volume.'
+  'TAMANHO: o dossiê tem no máximo 4 páginas e o corretor lê em 3 minutos. "resumo" com 2 a 3 frases; cada campo em 1 frase curta (2 no',
+  '   máximo); nada de repetir em uma seção o que já disse em outra (cada ideia aparece uma vez, no lugar onde o corretor vai usá-la).',
+  '   Profundidade está na precisão do insight, não no volume.'
 ].join('\n');
 
 // Etapa do método consultivo (mesma forma nas 4).
@@ -1919,7 +1921,7 @@ var SCHEMA_DOSSIE_ = {
     palavrasDoCliente: { type: 'array', items: { type: 'string' }, description: 'Até 4 expressões exatas do cliente para retomar.' },
     insightsChave: {
       type: 'array',
-      description: '3 a 5, do mais ao menos importante.',
+      description: '3 a 4, do mais ao menos importante.',
       items: {
         type: 'object', additionalProperties: false,
         required: ['titulo', 'oQueEleMostra', 'oQueIssoRevela', 'comoUsar', 'confianca'],
@@ -1934,7 +1936,7 @@ var SCHEMA_DOSSIE_ = {
     },
     navegacao: {
       type: 'array',
-      description: '0 a 6 leituras do comportamento, das respostas e do mapa de interações (inclusive o que ele não clicou/abriu). Vazio sem comportamentoNaPagina.',
+      description: '0 a 3 leituras do comportamento, das respostas e do mapa de interações (inclusive o que ele não clicou/abriu). Vazio sem comportamentoNaPagina.',
       items: {
         type: 'object', additionalProperties: false,
         required: ['sinal', 'leitura', 'comoUsar', 'confianca'],
@@ -2007,20 +2009,10 @@ var SCHEMA_DOSSIE_ = {
     },
     roteiroVisita: {
       type: 'object', additionalProperties: false,
-      required: ['imovel', 'comecePor', 'mostrar', 'objecoesProvaveis', 'sinaisDeInteresse'],
+      required: ['imovel', 'comecePor', 'objecoesProvaveis', 'sinaisDeInteresse'],
       properties: {
         imovel: { type: 'string', description: 'Código do imóvel da visita (o mesmo de apresentacao.abrirCom).' },
         comecePor: { type: 'string' },
-        mostrar: {
-          type: 'array',
-          items: {
-            type: 'object', additionalProperties: false, required: ['paraOCliente', 'noImovel'],
-            properties: {
-              paraOCliente: { type: 'string', description: 'Prioridade, dor ou insight do cliente.' },
-              noImovel: { type: 'string', description: 'Característica descrita do imóvel que responde a ela.' }
-            }
-          }
-        },
         objecoesProvaveis: {
           type: 'array',
           items: {
@@ -2370,11 +2362,11 @@ function normalizarPortfolioIA_(a, portfolio) {
   // Insights-chave: só os que trazem a pista concreta (regra do MAX).
   a.insightsChave = (a.insightsChave || []).filter(function (x) {
     return x && txt(x.titulo) && txt(x.oQueEleMostra);
-  }).slice(0, 5).map(function (x) {
+  }).slice(0, 4).map(function (x) {
     return { titulo: txt(x.titulo), oQueEleMostra: txt(x.oQueEleMostra), oQueIssoRevela: txt(x.oQueIssoRevela),
              comoUsar: txt(x.comoUsar), confianca: x.confianca || 'baixa' };
   });
-  a.navegacao = (a.navegacao || []).filter(function (x) { return x && txt(x.sinal) && txt(x.leitura); }).slice(0, 6).map(function (x) {
+  a.navegacao = (a.navegacao || []).filter(function (x) { return x && txt(x.sinal) && txt(x.leitura); }).slice(0, 3).map(function (x) {
     return { sinal: txt(x.sinal), leitura: txt(x.leitura), comoUsar: txt(x.comoUsar), confianca: x.confianca || 'baixa' };
   });
   var pa = a.preAtendimento || {};
@@ -2383,7 +2375,7 @@ function normalizarPortfolioIA_(a, portfolio) {
   var vi = a.visita || {};
   a.visita = {
     postura: txt(vi.postura),
-    momentosDeDiferenca: (vi.momentosDeDiferenca || []).filter(function (x) { return x && txt(x.oQueFazer); }).slice(0, 4)
+    momentosDeDiferenca: (vi.momentosDeDiferenca || []).filter(function (x) { return x && txt(x.oQueFazer); }).slice(0, 3)
   };
 
   // Roteiro da visita: só imóvel que existe no mix (senão, o de abrirCom).
@@ -2392,8 +2384,7 @@ function normalizarPortfolioIA_(a, portfolio) {
   a.roteiroVisita = {
     imovel: mapa[codRv] ? codRv : abrir,
     comecePor: txt(rv.comecePor),
-    mostrar: (rv.mostrar || []).filter(function (x) { return x && x.noImovel; }).slice(0, 4),
-    objecoesProvaveis: (rv.objecoesProvaveis || []).filter(function (x) { return x && x.objecao; }).slice(0, 3),
+    objecoesProvaveis: (rv.objecoesProvaveis || []).filter(function (x) { return x && x.objecao; }).slice(0, 2),
     sinaisDeInteresse: curta(rv.sinaisDeInteresse, 3)
   };
   a.proximoPasso = a.proximoPasso || { acao: '', justificativa: '' };
@@ -2577,112 +2568,82 @@ function htmlPainel_(a, compacto) {
 }
 
 function gerarPdfDossie_(c, a) {
+  // Dossiê para estudar em 3 minutos: no máximo 4 páginas. Ordem: painel →
+  // como pensar → insights (com pistas da navegação) → confirmar a visita →
+  // na visita → 4 etapas → imóveis → ficha do cadastro.
   var e = escaparHtml_;
-  var lista = function (itens) {
-    if (!itens || !itens.length) return '<p class="vazio">Nada a registrar.</p>';
-    return '<ul>' + itens.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul>';
+  var secao = function (n, titulo, corpo) {
+    return '<div class="secao"><h2><span class="num">' + n + '</span> ' + titulo + '</h2>' + corpo + '</div>';
   };
-  var secao = function (n, titulo, selo, corpo, longa) {
-    return '<div class="secao' + (longa ? ' longa' : '') + '"><h2><span class="num">' + n + '</span> ' + titulo +
-      (selo ? ' <span class="selo ' + selo + '">' + (selo === 'ia' ? 'Leitura do MAX' : selo === 'site' ? 'Medido no site + leitura do MAX' : 'Declarado') + '</span>' : '') +
-      '</h2>' + corpo + '</div>';
-  };
-  var linhaTab = function (rot, val) {
-    return '<tr><td class="rot">' + rot + '</td><td>' + e(val || '—') + '</td></tr>';
-  };
-  var origem = [c.utm_source, c.utm_medium].filter(String).join(' / ');
   var interessePdf = textoInteresse_(c);
   var prio = prioridadesDe_(c);
 
   var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' +
-    'body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;background:#fff;font-size:11pt;line-height:1.45;margin:0;}' +
+    'body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;background:#fff;font-size:9.5pt;line-height:1.32;margin:0;}' +
     // Faixa da marca em tabela com bgcolor (o conversor de PDF do Google
-    // respeita melhor que fundo em div). O nome do cliente fica FORA da faixa,
-    // em texto escuro: aparece mesmo se o fundo não for impresso.
-    '.faixa td{padding:14px 28px;border:0;color:#f0c674;font-size:9pt;letter-spacing:2px;font-weight:bold;}' +
-    '.cliente{padding:18px 28px 4px;}' +
-    '.cliente .rotulo{color:#5b6b82;font-size:9pt;letter-spacing:1px;text-transform:uppercase;}' +
-    '.cliente .nome{font-size:21pt;font-weight:bold;color:#0b1f3a;margin:2px 0 4px;}' +
-    '.cliente .sub{color:#5b6b82;font-size:10pt;padding-bottom:10px;border-bottom:2px solid #c8963e;}' +
-    '.corpo{padding:18px 28px;}' +
-    '.secao{margin:0 0 16px;page-break-inside:avoid;}.secao.longa{page-break-inside:auto;}' +
-    'h2{font-size:12.5pt;margin:0 0 8px;padding-bottom:5px;border-bottom:1.5px solid #dfe5ee;color:#0b1f3a;page-break-after:avoid;}' +
-    '.num{display:inline-block;background:#0b1f3a;color:#fff;border-radius:4px;padding:0 6px;font-size:10pt;}' +
-    '.selo{font-size:8pt;font-weight:normal;border-radius:3px;padding:1px 6px;vertical-align:middle;}' +
-    '.selo.ia{background:#eaf1ff;color:#1f5fd6;}.selo.decl{background:#e7f6ee;color:#1f7a4d;}.selo.site{background:#fff4e0;color:#8a6420;}' +
-    'table{width:100%;border-collapse:collapse;}td{padding:5px 8px;border-bottom:1px solid #eef1f6;vertical-align:top;font-size:10.5pt;}' +
-    'td.rot{width:32%;color:#5b6b82;}' +
-    '.citacao{background:#f4f6fa;border-left:3px solid #c8963e;padding:8px 12px;margin:4px 0;}' +
-    'ul,ol{margin:4px 0 0 18px;padding:0;}li{margin:0 0 4px;}' +
+    // respeita melhor que fundo em div). O nome do cliente fica FORA da faixa.
+    '.faixa td{padding:8px 22px;border:0;color:#f0c674;font-size:8pt;letter-spacing:2px;font-weight:bold;}' +
+    '.cliente{padding:10px 22px 0;}' +
+    '.cliente .nome{font-size:16pt;font-weight:bold;color:#0b1f3a;margin:0;}' +
+    '.cliente .sub{color:#5b6b82;font-size:8.5pt;padding:2px 0 7px;border-bottom:2px solid #c8963e;}' +
+    '.corpo{padding:10px 22px;}' +
+    '.secao{margin:0 0 10px;}' +
+    'h2{font-size:10.5pt;margin:0 0 5px;padding-bottom:3px;border-bottom:1.2px solid #dfe5ee;color:#0b1f3a;page-break-after:avoid;}' +
+    '.num{display:inline-block;background:#0b1f3a;color:#fff;border-radius:3px;padding:0 5px;font-size:8.5pt;}' +
+    'table{width:100%;border-collapse:collapse;}td{padding:3px 6px;border-bottom:1px solid #eef1f6;vertical-align:top;font-size:9pt;}' +
+    'td.rot{width:28%;color:#5b6b82;}tr{page-break-inside:avoid;}' +
+    'ul{margin:2px 0 0 15px;padding:0;}li{margin:0 0 2px;}' +
     '.vazio{color:#8a97a9;font-style:italic;margin:0;}' +
-    '.destaque{background:#eaf1ff;padding:10px 12px;border-radius:4px;}' +
-    '.fala{background:#e7f6ee;border-left:3px solid #1f7a4d;padding:10px 12px;margin:0 0 6px;font-size:11pt;}' +
-    '.resumo{font-size:11.5pt;margin:0 0 8px;}' +
-    '.central{background:#0b1f3a;color:#fff;padding:10px 14px;border-radius:4px;font-size:12pt;font-weight:bold;page-break-inside:avoid;}' +
+    '.k{color:#5b6b82;font-size:7.5pt;text-transform:uppercase;letter-spacing:.5px;}' +
+    '.central{background:#0b1f3a;color:#fff;padding:7px 11px;border-radius:3px;font-size:10.5pt;font-weight:bold;page-break-inside:avoid;}' +
     '.central .k{color:#f0c674;}' +
-    '.insight{border:1px solid #dfe5ee;border-left:4px solid #c8963e;padding:8px 12px;margin:0 0 8px;page-break-inside:avoid;}' +
-    '.insight .t{font-weight:bold;color:#0b1f3a;font-size:11pt;}' +
-    '.insight .l{margin-top:3px;font-size:10pt;}.insight .l b{color:#5b6b82;font-weight:normal;}' +
-    '.insight .u{margin-top:4px;background:#e7f6ee;padding:4px 8px;font-size:10pt;}' +
-    '.chave{background:#fffaf0;border:1px solid #f1d9a8;padding:8px 12px;margin:6px 0;}' +
-    '.palavra{display:inline-block;background:#fffaf0;border:1px solid #f1d9a8;border-radius:12px;padding:1px 9px;margin:0 4px 4px 0;font-size:9.5pt;}' +
-    '.rodape{color:#8a97a9;font-size:8.5pt;border-top:1px solid #dfe5ee;padding-top:8px;margin-top:6px;}' +
-    '.sub7{font-weight:bold;color:#0b1f3a;margin:10px 0 4px;font-size:10.5pt;}' +
-    'table.etapas tr{page-break-inside:avoid;}table.etapas td.et{width:26%;}' +
-    '.et-t{font-weight:bold;color:#0b1f3a;}.et-s{color:#5b6b82;font-size:9pt;}' +
-    '.k{color:#5b6b82;font-size:9pt;text-transform:uppercase;letter-spacing:.5px;}' +
-    '.ainda{color:#8a6420;font-style:italic;}' +
+    '.chave{background:#fffaf0;border:1px solid #f1d9a8;padding:6px 10px;margin:5px 0 0;page-break-inside:avoid;}' +
+    '.fala{background:#e7f6ee;border-left:3px solid #1f7a4d;padding:6px 10px;margin:2px 0 5px;}' +
+    '.citacao{background:#f4f6fa;border-left:3px solid #c8963e;padding:5px 10px;margin:4px 0 0;}' +
+    '.palavra{display:inline-block;background:#fffaf0;border:1px solid #f1d9a8;border-radius:10px;padding:0 7px;margin:0 3px 3px 0;font-size:8.5pt;}' +
+    '.insight{border:1px solid #dfe5ee;border-left:3px solid #c8963e;padding:5px 9px;margin:0 0 5px;page-break-inside:avoid;}' +
+    '.insight .t{font-weight:bold;color:#0b1f3a;}.insight .l{font-size:9pt;margin-top:1px;}.insight .l b{color:#5b6b82;font-weight:normal;}' +
+    '.insight .u{font-size:9pt;margin-top:3px;background:#e7f6ee;padding:2px 6px;}' +
+    '.pista{font-size:9pt;margin:0 0 3px;}' +
+    '.sub7{font-weight:bold;color:#0b1f3a;margin:6px 0 2px;font-size:9.5pt;page-break-after:avoid;}' +
     '.cod{font-weight:bold;color:#0b1f3a;}' +
-    '.papel{font-size:7.5pt;font-weight:bold;padding:0 4px;border-radius:3px;background:#f4f6fa;color:#5b6b82;}' +
-    '.papel.ISCA{background:#c8963e;color:#fff;}' +
-    '.compat{font-size:8pt;font-weight:bold;padding:1px 5px;border-radius:3px;white-space:nowrap;}' +
+    '.papel{font-size:7pt;font-weight:bold;padding:0 3px;border-radius:2px;background:#f4f6fa;color:#5b6b82;}.papel.ISCA{background:#c8963e;color:#fff;}' +
+    '.compat{font-size:7.5pt;font-weight:bold;padding:0 4px;border-radius:2px;white-space:nowrap;}' +
     '.compat.alta{background:#e7f6ee;color:#1f7a4d;}.compat.media{background:#fff4e0;color:#8a6420;}' +
     '.compat.baixa{background:#fdecea;color:#a3342a;}.compat.indeterminada{background:#eef1f6;color:#5b6b82;}' +
-    'table.rank td{font-size:9.5pt;}table.rank tr{page-break-inside:avoid;}' +
-    'table.rank th{font-size:8.5pt;text-align:left;color:#5b6b82;padding:4px 8px;border-bottom:1.5px solid #dfe5ee;}' +
-    'td.pos{width:22px;font-weight:bold;color:#0b1f3a;}td.nota{width:70px;text-align:center;}' +
-    '.nota-n{font-size:13pt;font-weight:bold;color:#0b1f3a;display:block;}' +
-    '.conf{font-size:7.5pt;font-weight:normal;padding:0 5px;border-radius:3px;white-space:nowrap;background:#eef1f6;color:#5b6b82;}' +
+    'table.rank th{font-size:7.5pt;text-align:left;color:#5b6b82;padding:2px 6px;border-bottom:1.2px solid #dfe5ee;}' +
+    'td.nota{width:46px;text-align:center;}.nota-n{font-size:11pt;font-weight:bold;color:#0b1f3a;display:block;}' +
+    '.conf{font-size:7pt;font-weight:normal;padding:0 4px;border-radius:2px;white-space:nowrap;background:#eef1f6;color:#5b6b82;}' +
     '.conf.alta{background:#e7f6ee;color:#1f7a4d;}.conf.baixa{background:#fff4e0;color:#8a6420;}' +
+    '.ainda{color:#8a6420;font-style:italic;}' +
+    '.rodape{color:#8a97a9;font-size:7.5pt;border-top:1px solid #dfe5ee;padding-top:5px;margin-top:4px;}' +
     '</style></head><body>' +
-    '<table class="faixa" bgcolor="#0b1f3a" style="background:#0b1f3a;"><tr><td bgcolor="#0b1f3a">LIDDER IMÓVEIS · DOSSIÊ DO COMPRADOR · INSIGHTS DO MAX</td></tr></table>' +
-    '<div class="cliente"><div class="rotulo">Cliente</div>' +
-      '<div class="nome">' + e(c.nome) + '</div>' +
-      '<div class="sub">Protocolo ' + e(c.idCadastro) + ' · Captação oficial ' + e(c.emailEnviadoEm || c.recebidoEm) +
-        ' · WhatsApp ' + e(c.telefone || '—') + (c.email ? ' · ' + e(c.email) : '') + '</div></div>' +
+    '<table class="faixa" bgcolor="#0b1f3a" style="background:#0b1f3a;"><tr><td bgcolor="#0b1f3a">LIDDER IMÓVEIS · DOSSIÊ PARA ATENDIMENTO · MAX</td></tr></table>' +
+    '<div class="cliente"><div class="nome">' + e(c.nome) + '</div>' +
+      '<div class="sub">' + e(c.idCadastro) + ' · captação ' + e(c.emailEnviadoEm || c.recebidoEm) + ' · WhatsApp ' + e(c.telefone || '—') +
+        (c.visitaSolicitada ? ' · visita ' + e(c.visitaSolicitada) : '') + '</div></div>' +
     '<div class="corpo">' + htmlPainel_(a, false) +
-    secao(1, 'Em poucas palavras', 'ia',
-      '<p class="resumo">' + e(a.resumo) + '</p>' +
+    secao(1, 'Como pensar este atendimento',
+      '<p style="margin:0 0 5px;">' + e(a.resumo) + '</p>' +
       (a.necessidadeCentral ? '<div class="central"><span class="k">O que ele realmente busca</span><br>' + e(a.necessidadeCentral) + '</div>' : '') +
-      (a.comoPensar ? '<div class="chave" style="margin-top:8px;"><span class="k">Como pensar este atendimento</span><br>' + e(a.comoPensar) + '</div>' : '') +
-      (a.palavrasDoCliente.length
-        ? '<div class="k" style="margin-top:8px;">Palavras dele para retomar</div>' +
-          a.palavrasDoCliente.map(function (p) { return '<span class="palavra">“' + e(p) + '”</span>'; }).join('')
-        : '')) +
-    secao(2, 'Insights-chave', 'ia', htmlInsights_(a), true) +
-    secao(3, 'O que a navegação ensina', 'ia', htmlNavegacao_(a, c), true) +
-    secao(4, 'Pré-atendimento: confirmar a visita', 'ia', htmlPreAtendimento_(a, c)) +
-    secao(5, 'Na visita: como fazer a diferença', 'ia', htmlVisita_(a) + htmlRoteiro_(a), true) +
-    secao(6, 'As 4 etapas, para conduzir a conversa na visita', 'ia', htmlEtapas_(a), true) +
-    secao(7, 'Imóveis para ele', 'ia', htmlPortfolio_(a), true) +
-    secao(8, 'O que o cliente nos disse', 'decl', '<table>' +
-        linhaTab('Finalidade', c.objetivo) +
-        linhaTab('Quartos desejados', c.quartos || 'não informado') +
-        linhaTab('Prioridades (na ordem)', prio.length ? prio.map(function (p, i) { return (i + 1) + '. ' + p; }).join('  ·  ') : 'não marcou') +
-        linhaTab('Faixa de investimento', c.faixaInvestimento || 'não informou') +
-        linhaTab('Prazo para comprar', c.prazoCompra || 'não informou') +
-        linhaTab('Quer visitar primeiro', interessePdf.primeiro || 'não escolheu') +
-        linhaTab('Também tem interesse', interessePdf.outros.join(' | ') || '—') +
-        linhaTab('Visita solicitada', c.visitaSolicitada || 'não escolheu horário') +
-        (c.respostasInterativas ? linhaTab('Respostas na página', c.respostasInterativas) : '') +
-        linhaTab('Veio por', [c.imovelOrigem, c.utm_campaign, origem].filter(String).join(' · ')) + '</table>' +
-      '<div style="margin-top:6px;"><b>Motivação, nas palavras dele</b></div>' +
-      '<div class="citacao">“' + e(c.motivo) + '”</div>') +
-    secao(9, 'Próximo passo', 'ia',
-      '<div class="destaque"><b>' + e(a.proximoPasso.acao) + '</b><br>' + e(a.proximoPasso.justificativa) + '</div>' +
-      (a.alertas.length ? '<div class="sub7">Pontos de atenção</div>' + lista(a.alertas) : '')) +
-    '<div class="rodape">Documento interno de apoio ao atendimento. O MAX é o analista de IA da Lidder: as partes marcadas “Leitura do MAX” são hipóteses a partir do que o comprador declarou — confirme tudo na conversa. ' +
-      'Não é avaliação definitiva nem decisão automatizada sobre o comprador. Gerado em ' + e(dataHora_(new Date())) + '.</div>' +
+      (a.comoPensar ? '<div class="chave"><span class="k">O raciocínio do MAX</span><br>' + e(a.comoPensar) + '</div>' : '') +
+      (a.palavrasDoCliente.length ? '<div style="margin-top:5px;"><span class="k">Palavras dele para retomar</span> ' +
+        a.palavrasDoCliente.map(function (p) { return '<span class="palavra">“' + e(p) + '”</span>'; }).join('') + '</div>' : '') +
+      (a.alertas.length ? '<div style="margin-top:3px;font-size:9pt;"><b style="color:#a3342a;">Atenção:</b> ' + e(a.alertas.join(' · ')) + '</div>' : '')) +
+    secao(2, 'O que ele mostra e não diz', htmlInsights_(a) + htmlNavegacao_(a, c)) +
+    secao(3, 'Antes da visita: só confirmar', htmlPreAtendimento_(a, c)) +
+    secao(4, 'Na visita: como fazer a diferença', htmlVisita_(a)) +
+    secao(5, 'Conduza a conversa pelas 4 etapas', htmlEtapas_(a)) +
+    secao(6, 'Imóveis para ele', htmlPortfolio_(a)) +
+    secao(7, 'O que ele respondeu no cadastro', '<table>' +
+      '<tr><td class="rot">Finalidade · quartos</td><td>' + e(c.objetivo) + ' · ' + e(c.quartos || 'não informou') + '</td>' +
+        '<td class="rot">Faixa · prazo</td><td>' + e(c.faixaInvestimento || 'não informou') + ' · ' + e(c.prazoCompra || 'não informou') + '</td></tr>' +
+      '<tr><td class="rot">Prioridades</td><td colspan="3">' + e(prio.length ? prio.map(function (p, i) { return (i + 1) + '. ' + p; }).join('  ') : 'não marcou') + '</td></tr>' +
+      '<tr><td class="rot">Imóveis escolhidos</td><td colspan="3">' + e([interessePdf.primeiro ? '1ª visita: ' + interessePdf.primeiro : ''].concat(interessePdf.outros).filter(String).join(' | ') || '—') + '</td></tr>' +
+      '</table>' +
+      (c.motivo ? '<div class="citacao">“' + e(c.motivo) + '”</div>' : '')) +
+    '<div class="rodape">Documento interno. O MAX é o analista de IA da Lidder: tudo aqui são hipóteses a partir do que o cliente declarou e de como navegou — confirme na conversa e nunca diga ao cliente que ele foi analisado. ' +
+      'Gerado em ' + e(dataHora_(new Date())) + '.</div>' +
     '</div></body></html>';
 
   return Utilities.newBlob(html, 'text/html', 'dossie.html')
@@ -2712,126 +2673,87 @@ function mensagemConfirmacao_(a, c) {
 var ROTULO_COMPAT_ = { alta: 'Alta', media: 'Média', baixa: 'Baixa', indeterminada: 'Indeterminada' };
 var ROTULO_CONF_ = { alta: 'confiança alta', media: 'confiança média', baixa: 'confiança baixa' };
 
-// Seção 2: insights-chave — o que o cliente mostra e não diz.
+// Insights-chave (também usado no relatório da visita).
 function htmlInsights_(a) {
   var e = escaparHtml_;
-  if (!a.insightsChave.length) return '<p class="vazio">O MAX não encontrou pistas suficientes no cadastro: descubra no pré-atendimento.</p>';
+  if (!a.insightsChave || !a.insightsChave.length) return '<p class="vazio">Sem pistas suficientes no cadastro: descubra na confirmação da visita.</p>';
   return a.insightsChave.map(function (x, i) {
     return '<div class="insight"><div class="t">' + (i + 1) + '. ' + e(x.titulo) +
       ' <span class="conf ' + e(x.confianca) + '">' + (ROTULO_CONF_[x.confianca] || '') + '</span></div>' +
-      '<div class="l"><b>O que ele trouxe:</b> ' + e(x.oQueEleMostra) + '</div>' +
-      '<div class="l"><b>Como pensar:</b> ' + e(x.oQueIssoRevela) + '</div>' +
-      (x.comoUsar ? '<div class="u"><b>Como agir:</b> ' + e(x.comoUsar) + '</div>' : '') + '</div>';
-  }).join('') +
-  '<p class="vazio">São hipóteses para confirmar: mostre que entendeu pelas atitudes, nunca dizendo ao cliente o que “percebeu” dele.</p>';
+      '<div class="l"><b>Ele trouxe:</b> ' + e(x.oQueEleMostra) + '</div>' +
+      '<div class="l"><b>Pense:</b> ' + e(x.oQueIssoRevela) + '</div>' +
+      (x.comoUsar ? '<div class="u"><b>Faça:</b> ' + e(x.comoUsar) + '</div>' : '') + '</div>';
+  }).join('');
 }
 
-// Seção 3: mensagem curta para confirmar a visita + a pergunta-chave.
+// Confirmar a visita em poucas mensagens: o texto pronto + a pergunta-chave.
 function htmlPreAtendimento_(a, c) {
   var e = escaparHtml_;
   var p = a.preAtendimento;
-  return (p.mensagem ? '<div class="k">Mensagem para o WhatsApp</div><div class="fala">' + e(mensagemConfirmacao_(a, c)) + '</div>' : '') +
-    (p.perguntaChave ? '<div class="chave"><b>Pergunta-chave:</b> ' + e(p.perguntaChave) +
-      (p.porQue ? '<br><span style="color:#5b6b82;font-size:10pt;">Por quê: ' + e(p.porQue) + '</span>' : '') + '</div>' : '') +
-    (p.naoFazer.length ? '<div class="sub7">Não fazer antes da visita</div><ul>' +
-      p.naoFazer.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul>' : '') +
-    '<p class="vazio" style="margin-top:6px;">Objetivo: confirmar a visita em poucas mensagens. A conversa profunda acontece no imóvel.</p>';
+  var msg = mensagemConfirmacao_(a, c);
+  return (msg ? '<div class="k">Mensagem para o WhatsApp (é a mesma do botão do e-mail)</div><div class="fala">' + e(msg) + '</div>' : '') +
+    (p.perguntaChave ? '<div style="font-size:9pt;"><b>Pergunta-chave:</b> ' + e(p.perguntaChave) +
+      (p.porQue ? ' <span style="color:#5b6b82;">— ' + e(p.porQue) + '</span>' : '') + '</div>' : '') +
+    (p.naoFazer.length ? '<div style="font-size:9pt;margin-top:2px;"><b style="color:#a3342a;">Não faça:</b> ' + e(p.naoFazer.join(' · ')) + '</div>' : '');
 }
 
-// Seção 4 (início): postura e momentos que fazem a diferença na visita.
+// Na visita: papel do corretor, momentos que fazem diferença e roteiro curto.
 function htmlVisita_(a) {
   var e = escaparHtml_;
-  var v = a.visita;
-  return (v.postura ? '<div class="central" style="font-weight:normal;font-size:11pt;"><span class="k">Seu papel nesta visita</span><br>' + e(v.postura) + '</div>' : '') +
+  var v = a.visita, r = a.roteiroVisita;
+  var item = r.imovel ? a.rankingImoveis.filter(function (x) { return x.codigo === r.imovel; })[0] : null;
+  return (v.postura ? '<div class="central" style="font-weight:normal;font-size:9.5pt;"><span class="k">Seu papel nesta visita</span><br>' + e(v.postura) + '</div>' : '') +
+    (r.imovel ? '<div style="font-size:9pt;margin-top:5px;"><b>Imóvel:</b> <span class="cod">' + e(r.imovel) + '</span>' + (item ? ' — ' + e(item.titulo) : '') +
+      (r.comecePor ? '<br><b>Comece por:</b> ' + e(r.comecePor) : '') + '</div>' : '') +
     (v.momentosDeDiferenca.length
       ? '<div class="sub7">Momentos que fazem a diferença</div><table>' + v.momentosDeDiferenca.map(function (x) {
           return '<tr><td class="rot"><b style="color:#0b1f3a;">' + e(x.momento) + '</b></td><td>' + e(x.oQueFazer) +
-            (x.porque ? '<br><span style="color:#5b6b82;font-size:9.5pt;">Porque: ' + e(x.porque) + '</span>' : '') + '</td></tr>';
+            (x.porque ? ' <span style="color:#5b6b82;font-size:8.5pt;">(' + e(x.porque) + ')</span>' : '') + '</td></tr>';
         }).join('') + '</table>'
-      : '');
-}
-
-// Seção 5: as 4 etapas da venda consultiva — o que já sabemos, a leitura do
-// MAX e o que perguntar (perguntas naturais, não questionário).
-function htmlEtapas_(a) {
-  var e = escaparHtml_;
-  var linhas = ETAPAS_MAX_.map(function (d) {
-    var x = a.etapas[d.chave];
-    var ainda = /^ainda não sabemos/i.test(x.jaSabemos);
-    return '<tr><td class="et"><div class="et-t">' + e(d.titulo) + '</div><div class="et-s">' + e(d.sub) + '</div></td><td>' +
-      '<div><span class="k">Já sabemos</span><br>' + (ainda ? '<span class="ainda">' + e(x.jaSabemos) + '</span>' : e(x.jaSabemos)) + '</div>' +
-      (x.leitura ? '<div style="margin-top:4px;"><span class="k">Leitura</span> <span class="conf ' + e(x.confianca) + '">' +
-        (ROTULO_CONF_[x.confianca] || '') + '</span><br>' + e(x.leitura) + '</div>' : '') +
-      (x.perguntas.length ? '<div style="margin-top:4px;"><span class="k">Pergunte na visita</span><ul>' +
-        x.perguntas.map(function (p) { return '<li>' + e(p) + '</li>'; }).join('') + '</ul></div>' : '') +
-      '</td></tr>';
-  }).join('');
-  return '<table class="etapas">' + linhas + '</table>' +
-    '<p class="vazio" style="margin-top:6px;">Não é um questionário: deixe as perguntas surgirem do que o cliente for contando, retome as palavras dele e entenda o problema antes de oferecer imóvel.</p>';
-}
-
-// Seção 4 (fim): roteiro no imóvel da visita.
-function htmlRoteiro_(a) {
-  var e = escaparHtml_;
-  var r = a.roteiroVisita;
-  if (!r.imovel) return '<p class="vazio">Sem imóvel recomendado para visita (portfólio vazio ou sem compatibilidade).</p>';
-  var item = a.rankingImoveis.filter(function (x) { return x.codigo === r.imovel; })[0];
-  var lista = function (itens) {
-    if (!itens || !itens.length) return '<p class="vazio">Nada a registrar.</p>';
-    return '<ul>' + itens.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul>';
-  };
-  return '<div class="sub7">Roteiro no imóvel</div><div class="destaque"><b>Imóvel:</b> <span class="cod">' + e(r.imovel) + '</span>' + (item ? ' — ' + e(item.titulo) : '') +
-      (r.comecePor ? '<br><b>Comece por:</b> ' + e(r.comecePor) : '') + '</div>' +
-    '<div class="sub7">Mostre</div>' +
-    (r.mostrar.length
-      ? '<table>' + r.mostrar.map(function (x) {
-          return '<tr><td class="rot">' + e(x.paraOCliente) + '</td><td>' + e(x.noImovel) + '</td></tr>';
-        }).join('') + '</table>'
-      : '<p class="vazio">Nada a registrar.</p>') +
-    '<div class="sub7">Se ele disser…</div>' +
+      : '') +
     (r.objecoesProvaveis.length
-      ? '<table>' + r.objecoesProvaveis.map(function (x) {
+      ? '<div class="sub7">Se ele disser…</div><table>' + r.objecoesProvaveis.map(function (x) {
           return '<tr><td class="rot">“' + e(x.objecao) + '”</td><td>' + e(x.comoTratar) + '</td></tr>';
         }).join('') + '</table>'
-      : '<p class="vazio">Nada a registrar.</p>') +
-    '<div class="sub7">Sinais de que está fazendo sentido</div>' + lista(r.sinaisDeInteresse);
+      : '') +
+    (r.sinaisDeInteresse.length ? '<div style="font-size:9pt;margin-top:4px;"><b style="color:#1f7a4d;">Está fazendo sentido quando:</b> ' + e(r.sinaisDeInteresse.join(' · ')) + '</div>' : '');
 }
 
-// Seção 6: com qual imóvel abrir e ranking do mix.
+// As 4 etapas, em uma linha cada: o que já sabemos e a pergunta para a visita.
+function htmlEtapas_(a) {
+  var e = escaparHtml_;
+  return '<table><tr><th style="width:22%"></th><th style="text-align:left;font-size:7.5pt;color:#5b6b82;">Já sabemos</th><th style="text-align:left;font-size:7.5pt;color:#5b6b82;">Pergunte na visita</th></tr>' +
+    ETAPAS_MAX_.map(function (d) {
+      var x = a.etapas[d.chave];
+      var ainda = /^ainda não sabemos/i.test(x.jaSabemos);
+      return '<tr><td class="rot"><b style="color:#0b1f3a;">' + e(d.titulo) + '</b></td>' +
+        '<td style="width:39%;">' + (ainda ? '<span class="ainda">Ainda não sabemos.</span>' : e(x.jaSabemos)) + '</td>' +
+        '<td>' + e(x.perguntas[0] || '—') + '</td></tr>';
+    }).join('') + '</table>' +
+    '<p class="vazio" style="margin-top:3px;font-size:8.5pt;">Não é questionário: deixe as perguntas surgirem do que ele contar e entenda antes de oferecer.</p>';
+}
+
+// Imóveis: com qual abrir e os mais compatíveis (os demais em uma linha).
 function htmlPortfolio_(a) {
   var e = escaparHtml_;
-  if (!a.portfolioAnalisado) {
-    return '<p class="vazio">Nenhum imóvel ativo na aba PORTFOLIO no momento da análise. ' +
-      'Cadastre o mix em lidderimoveis.com/adm e use “refazerUltimoDossie” para gerar de novo.</p>';
-  }
+  if (!a.portfolioAnalisado) return '<p class="vazio">Nenhum imóvel ativo no ADM no momento da análise.</p>';
   var compat = function (c) { return '<span class="compat ' + e(c) + '">' + (ROTULO_COMPAT_[c] || e(c)) + '</span>'; };
-  var nomeImovel = function (cod) {
-    var r = a.rankingImoveis.filter(function (x) { return x.codigo === cod; })[0];
-    return '<span class="cod">' + e(cod) + '</span>' + (r ? ' — ' + e(r.titulo) : '');
-  };
-  var h = '';
   var ap = a.apresentacao;
-  if (ap.abrirCom) {
-    h += '<div class="destaque"><b>Abra a conversa com:</b> ' + nomeImovel(ap.abrirCom) +
-      (ap.alternativas.length ? '<br><b>Tenha prontas:</b> ' + ap.alternativas.map(function (c) { return '<span class="cod">' + e(c) + '</span>'; }).join(', ') : '') +
-      (ap.justificativa ? '<br>' + e(ap.justificativa) : '') + '</div>';
-  }
-  h += '<div class="sub7">Compatibilidade (' + a.rankingImoveis.length + ' de ' + a.portfolioAnalisado + ' imóveis ativos)</div>';
-  if (!a.rankingImoveis.length) {
-    h += '<p class="vazio">O MAX não devolveu ranking válido para este cadastro.</p>';
-  } else {
-    h += '<table class="rank"><tr><th>#</th><th>Imóvel</th><th>Nota</th><th>Por que combina</th><th>Atenção</th></tr>' +
-      a.rankingImoveis.map(function (x) {
-        return '<tr><td class="pos">' + x.posicao + '</td>' +
-          '<td><span class="cod">' + e(x.codigo) + '</span> <span class="papel ' + e(x.papel) + '">' + e(x.papel) + '</span><br>' + e(x.titulo) + '</td>' +
-          '<td class="nota"><span class="nota-n">' + x.nota + '</span>' + compat(x.compatibilidade) + '</td>' +
-          '<td>' + e(x.porQueCombina || '—') + '</td>' +
-          '<td>' + e(x.atencao || '—') + '</td></tr>';
-      }).join('') + '</table>';
-  }
-  h += '<p class="vazio" style="margin-top:6px;">Notas de 0 a 100 comparam o que o comprador declarou com a ficha de cada imóvel no ADM. ' +
-    'Não são chance de venda: confirme os pontos de atenção antes de agendar.</p>';
-  return h;
+  var topo = a.rankingImoveis.slice(0, 4), resto = a.rankingImoveis.slice(4);
+  return (ap.abrirCom ? '<div style="font-size:9pt;margin-bottom:4px;"><b>Abra com:</b> <span class="cod">' + e(ap.abrirCom) + '</span>' +
+      (ap.alternativas.length ? ' · <b>tenha prontas:</b> ' + e(ap.alternativas.join(', ')) : '') +
+      (ap.justificativa ? '<br><span style="color:#5b6b82;">' + e(ap.justificativa) + '</span>' : '') + '</div>' : '') +
+    (topo.length
+      ? '<table class="rank"><tr><th>Imóvel</th><th>Nota</th><th>Por que combina</th><th>Atenção</th></tr>' +
+        topo.map(function (x) {
+          return '<tr><td style="width:30%;"><span class="cod">' + e(x.codigo) + '</span> <span class="papel ' + e(x.papel) + '">' + e(x.papel) + '</span><br>' +
+            '<span style="font-size:8.5pt;">' + e(x.titulo) + '</span></td>' +
+            '<td class="nota"><span class="nota-n">' + x.nota + '</span>' + compat(x.compatibilidade) + '</td>' +
+            '<td>' + e(x.porQueCombina || '—') + '</td><td>' + e(x.atencao || '—') + '</td></tr>';
+        }).join('') + '</table>'
+      : '<p class="vazio">O MAX não devolveu ranking válido.</p>') +
+    (resto.length ? '<div style="font-size:8.5pt;color:#5b6b82;margin-top:3px;">Menos compatíveis: ' +
+      resto.map(function (x) { return e(x.codigo) + ' (' + x.nota + ')'; }).join(' · ') + '</div>' : '');
 }
 
 // ── E-mails da Fase 2 ───────────────────────────────────────────
@@ -3225,16 +3147,14 @@ function comportamentoParaIA_(c) {
 
 // Seção 3 do dossiê: o que foi medido + as leituras do MAX.
 function htmlNavegacao_(a, c) {
-  // Só as leituras do MAX. Os dados brutos (respostas, aparelho, tempos,
-  // cliques, mapa de interações) ficam na planilha e vão só para o MAX.
+  // Só as leituras do MAX, em uma linha cada. Os dados brutos (respostas,
+  // aparelho, tempos, cliques, mapa de interações) ficam só na planilha e no MAX.
   var e = escaparHtml_;
-  if (!(a.navegacao || []).length) return '<p class="vazio">Sem leituras de navegação para este cadastro.</p>';
-  return (a.navegacao || []).map(function (x) {
-    return '<div class="insight"><div class="t">' + e(x.sinal) + ' <span class="conf ' + e(x.confianca) + '">' + (ROTULO_CONF_[x.confianca] || '') + '</span></div>' +
-      '<div class="l"><b>Como pensar:</b> ' + e(x.leitura) + '</div>' +
-      (x.comoUsar ? '<div class="u"><b>Como agir:</b> ' + e(x.comoUsar) + '</div>' : '') + '</div>';
-  }).join('') +
-  '<p class="vazio" style="margin-top:6px;">Nunca diga ao cliente que viu como ele navegou: mostre que entendeu pelas atitudes.</p>';
+  if (!(a.navegacao || []).length) return '';
+  return '<div class="sub7">Pistas da navegação</div>' + (a.navegacao || []).map(function (x) {
+    return '<div class="pista">• <b>' + e(x.sinal) + '</b> → ' + e(x.leitura) +
+      (x.comoUsar ? ' <span style="color:#1f7a4d;"><b>Faça:</b> ' + e(x.comoUsar) + '</span>' : '') + '</div>';
+  }).join('');
 }
 
 
