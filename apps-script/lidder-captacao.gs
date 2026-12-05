@@ -161,7 +161,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.17';
+var VERSAO_CODIGO = '2026-12-05.18';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -726,9 +726,11 @@ function emailHtml_(c) {
     '</div>';
 }
 
-function linkWhatsApp_(c) {
+function linkWhatsApp_(c, texto) {
   var tel = String(c.telefone || '').replace(/\D/g, '');
   if (tel.length === 10 || tel.length === 11) tel = '55' + tel;
+  // Mensagem pronta do MAX (ex.: "Mensagem para confirmar a visita" do dossiê).
+  if (texto) return 'https://wa.me/' + tel + '?text=' + encodeURIComponent(texto);
   // A mensagem vai para o CLIENTE: nada de código interno de imóvel.
   var doAnuncio = c.imovelOrigem && ['home', 'cadastro', 'teste'].indexOf(String(c.imovelOrigem)) < 0;
   var msg = 'Olá ' + String(c.nome || '').split(/\s+/)[0] + '! Aqui é da Lídder Imobiliária. Recebemos o seu cadastro' +
@@ -1743,7 +1745,7 @@ var PROMPT_SISTEMA_ = [
   '"comoUsar" (uma ação prática para o pré-atendimento ou a visita) e a "confianca". Um insight sem pista concreta não entra.',
   '',
   'PRÉ-ATENDIMENTO ("preAtendimento") — objetivo: CONFIRMAR A VISITA, não fazer a venda pelo WhatsApp:',
-  '- "mensagem": a mensagem de WhatsApp, curta (no máximo 3 frases e 1 pergunta): cumprimenta usando "[nome]" (você não recebe o nome),',
+  '- "mensagem": a mensagem de WhatsApp, curta (no máximo 3 frases e 1 pergunta): começa EXATAMENTE com "Olá, [nome]!" (você não recebe o nome),',
   '  mostra em poucas palavras que o corretor leu o que ele escreveu (retome 1 expressão dele), confirma o dia e o horário pedidos',
   '  (ou propõe marcar, se ele não escolheu) e faz a pergunta-chave.',
   '- "perguntaChave": UMA pergunta curta que confirma o insight mais importante e prepara a visita (ex.: quem mais vai junto, o que não pode faltar).',
@@ -2669,6 +2671,19 @@ function comNome_(texto, c) {
   return String(texto || '').replace(/\[nome\]/gi, primeiro);
 }
 
+// "Mensagem para confirmar a visita": sempre começa com "Olá, <primeiro nome>!"
+// (troca a saudação que o MAX tiver escrito). É o mesmo texto que aparece no
+// dossiê e que vai pronto no botão do WhatsApp do e-mail.
+function mensagemConfirmacao_(a, c) {
+  var msg = String(a && a.preAtendimento && a.preAtendimento.mensagem || '').trim();
+  if (!msg) return '';
+  var primeiro = String(c && c.nome || '').trim().split(/\s+/)[0];
+  msg = msg.replace(/^(oi|olá|ola|oie|bom dia|boa tarde|boa noite)(?=[\s,!.]|$)[\s,!.]*(\[nome\])?[\s,!.]*/i, '')
+           .replace(/^\[nome\][\s,!.]*/i, '');
+  msg = msg.charAt(0).toUpperCase() + msg.slice(1);
+  return comNome_((primeiro ? 'Olá, ' + primeiro + '! ' : 'Olá! ') + msg, c);
+}
+
 var ROTULO_COMPAT_ = { alta: 'Alta', media: 'Média', baixa: 'Baixa', indeterminada: 'Indeterminada' };
 var ROTULO_CONF_ = { alta: 'confiança alta', media: 'confiança média', baixa: 'confiança baixa' };
 
@@ -2690,7 +2705,7 @@ function htmlInsights_(a) {
 function htmlPreAtendimento_(a, c) {
   var e = escaparHtml_;
   var p = a.preAtendimento;
-  return (p.mensagem ? '<div class="k">Mensagem para o WhatsApp</div><div class="fala">' + e(comNome_(p.mensagem, c)) + '</div>' : '') +
+  return (p.mensagem ? '<div class="k">Mensagem para o WhatsApp</div><div class="fala">' + e(mensagemConfirmacao_(a, c)) + '</div>' : '') +
     (p.perguntaChave ? '<div class="chave"><b>Pergunta-chave:</b> ' + e(p.perguntaChave) +
       (p.porQue ? '<br><span style="color:#5b6b82;font-size:10pt;">Por quê: ' + e(p.porQue) + '</span>' : '') + '</div>' : '') +
     (p.naoFazer.length ? '<div class="sub7">Não fazer antes da visita</div><ul>' +
@@ -2825,7 +2840,7 @@ function enviarEmailDossie_(c, a, pdf, urlPdf) {
           : '') +
         (a.preAtendimento.mensagem
           ? '<p style="margin:0 0 4px;"><b>Mensagem para confirmar a visita</b></p>' +
-            '<p style="margin:0 0 12px;background:#e7f6ee;border-left:3px solid #1f7a4d;padding:8px 10px;color:#1f2933;">' + e(comNome_(a.preAtendimento.mensagem, c)) + '</p>'
+            '<p style="margin:0 0 12px;background:#e7f6ee;border-left:3px solid #1f7a4d;padding:8px 10px;color:#1f2933;">' + e(mensagemConfirmacao_(a, c)) + '</p>'
           : '') +
         (a.navegacao && a.navegacao.length
           ? '<p style="margin:0 0 4px;"><b>Navegando, ele mostrou</b></p><ul style="margin:0 0 12px 18px;padding:0;color:#334155;">' +
@@ -2840,7 +2855,9 @@ function enviarEmailDossie_(c, a, pdf, urlPdf) {
                 return '<li style="margin-bottom:4px;"><b>' + e(x.codigo) + '</b> (' + x.nota + ') — ' + e(x.titulo) + '</li>';
               }).join('') + '</ol>'
           : '') +
-        '<a href="' + linkWhatsApp_(c) + '" style="display:block;text-align:center;background:#25D366;color:#fff;font-weight:bold;text-decoration:none;padding:12px;border-radius:6px;margin-bottom:10px;">Falar com ' + e(c.nome) + ' no WhatsApp</a>' +
+        '<a href="' + linkWhatsApp_(c, mensagemConfirmacao_(a, c)) + '" style="display:block;text-align:center;background:#25D366;color:#fff;font-weight:bold;text-decoration:none;padding:12px;border-radius:6px;margin-bottom:10px;">' +
+          (mensagemConfirmacao_(a, c) ? 'Confirmar a visita com ' : 'Falar com ') + e(c.nome) + ' no WhatsApp</a>' +
+        (mensagemConfirmacao_(a, c) ? '<p style="font-size:12px;color:#64748b;margin:-4px 0 10px;text-align:center;">O botão já abre o WhatsApp com a mensagem acima pronta.</p>' : '') +
         '<p style="font-size:12px;color:#94a3b8;margin:12px 0 0;">O dossiê completo está em PDF, anexo. Cópia no Drive: <a href="' + e(urlPdf) + '">abrir</a>.</p>' +
       '</div>' +
     '</div>';
