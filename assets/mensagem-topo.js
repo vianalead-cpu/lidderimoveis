@@ -1,4 +1,4 @@
-/* Lídder — mensagem discreta no cabeçalho, entre a logo e "Agendar visita"
+/* Lídder — mensagem discreta no cabeçalho, ao lado da logo
    (pedido do Leo, 2026-12-05). Muda conforme o que o cliente faz na página,
    sempre com frases verdadeiras e ligadas ao que ele mesmo escolheu. Regra do
    estudo de inteligência comercial: nada de pressão, escassez ou urgência
@@ -16,7 +16,6 @@
     'font-size:.88rem;line-height:1.18;color:rgba(255,255,255,.86);cursor:pointer;opacity:0;transition:opacity .6s ease;' +
     'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
     '.topo-msg.on{opacity:1}.topo-msg b{color:#FFB79C;font-weight:700}' +
-    '@media (max-width:560px){.topo-in{gap:8px !important;padding-left:10px !important;padding-right:10px !important}.brand{width:80px !important}.topo-cta{padding:7px 11px !important;font-size:.8rem !important;white-space:nowrap}}' +
     '@media (min-width:700px){.topo-msg{font-size:1.02rem}}@media (max-width:340px){.topo-msg{display:none}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -91,7 +90,7 @@
   }, true);
 
   alvo.addEventListener('click', function () {
-    var b = document.querySelector('.topo-cta'); if (b) b.click();
+    var b = document.getElementById('barra-agendar') || document.querySelector('[data-abrir-form]'); if (b) b.click();
   });
 
   // ── Tempo na página e volta do cliente ─────────────────
@@ -106,7 +105,8 @@
   setTimeout(function () { mostrar('rapido', 'Agendar leva <b>1 minutinho</b> ⏱️'); }, 100000);
 
   // Depois do pedido enviado, a frase só confirma.
-  var cta = document.querySelector('.topo-cta');
+  // (o botão "Agendar visita" do topo foi retirado a pedido do Leo; a barra de baixo segue)
+  var cta = document.getElementById('barra-agendar');
   if (cta && window.MutationObserver) new MutationObserver(function () {
     if (/enviado/i.test(cta.textContent) && !fim) { ultimaTroca = 0; mostrar('enviado', '<b>Pedido recebido!</b> 🎉', true); }
   }).observe(cta, { childList: true, characterData: true, subtree: true });
