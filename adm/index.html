@@ -176,7 +176,7 @@
     .agd .quando b { display: block; font-size: 1rem; }
     .agd .quando small, .agd .quem small { color: var(--muted); font-size: .8rem; }
     .agd .quem b { margin-right: 8px; }
-    .agd .quem a { color: #1a7f4b; font-weight: 600; font-size: .9rem; }
+    .agd .quem .tel { color: var(--muted); font-weight: 600; font-size: .9rem; }
     .agd .st { font-size: .8rem; font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
     .agd .st.ok { color: var(--ok); }
     .agd .st.conf { color: #2563eb; }
@@ -260,7 +260,7 @@
     <section id="painel-agenda" hidden>
       <div class="ag-card">
         <h2>Agendamentos solicitados</h2>
-        <p class="sub">Pedidos feitos pelo site. Fale com o cliente pelo WhatsApp e marque o resultado: <b>Realizada</b> ou <b>Confirmada</b> (o horário continua reservado),
+        <p class="sub">Pedidos feitos pelo site (aqui aparecem só o primeiro nome e o final do celular; os dados completos estão na planilha e no e-mail da equipe). Marque o resultado: <b>Realizada</b> ou <b>Confirmada</b> (o horário continua reservado),
           <b>Cancelada</b> ou <b>Erro no cadastro</b> (o horário volta a aparecer no site na hora). Depois de marcada, a visita vai para o histórico abaixo.</p>
         <div id="lista-agd"><div class="carregando">Carregando…</div></div>
       </div>
@@ -925,12 +925,10 @@
     let abaHist = 'REALIZADO';
 
     function linhaAgd(a, acoes) {
-      const tel = String(a.telefone || '').replace(/\D/g, '');
-      const wa = 'https://wa.me/' + (tel.length <= 11 ? '55' : '') + tel;
       const passado = a.data < agendaDados.hoje;
       return '<div class="agd' + (passado ? ' passado' : '') + '">' +
         '<div class="quando"><b>' + esc(semanaDe(a.data) + ' ' + brData(a.data)) + '</b><small>' + esc(a.hora) + ' · 45 min</small></div>' +
-        '<div class="quem"><b>' + esc(a.nome) + '</b><a href="' + wa + '" target="_blank" rel="noopener">' + esc(a.telefone) + '</a><br>' +
+        '<div class="quem"><b>' + esc(a.nome) + '</b><span class="tel">Celular ' + esc(a.telefone) + '</span><br>' +
           '<small>Imóvel ' + esc(a.imovel || '—') + (a.codImobzi ? ' (Imobzi ' + esc(a.codImobzi) + ')' : '') + ' · ' + esc(a.idCadastro) + ' · pedido em ' + esc(a.criadoEm) + '</small>' +
           (passado && a.status === 'SOLICITADO' ? '<br><small class="atraso">A data já passou: marque o resultado.</small>' : '') + '</div>' +
         '<div>' + acoes + '</div>' +
