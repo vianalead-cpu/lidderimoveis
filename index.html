@@ -425,8 +425,8 @@
       <div id="imovel" hidden>
       <div class="foto" id="im-galeria" data-cz="fotos">
         <div class="trilho" id="im-trilho" tabindex="0" role="region" aria-roledescription="carrossel" aria-label="Fotos do imóvel"></div>
-        <button type="button" class="seta ant" id="foto-ant" aria-label="Foto anterior" hidden>‹</button>
-        <button type="button" class="seta prox" id="foto-prox" aria-label="Próxima foto" hidden>›</button>
+        <button type="button" class="seta ant" id="foto-ant" data-cz-clique="foto_seta_anterior" aria-label="Foto anterior" hidden>‹</button>
+        <button type="button" class="seta prox" id="foto-prox" data-cz-clique="foto_seta_proxima" aria-label="Próxima foto" hidden>›</button>
         <div class="pontos" id="im-pontos" aria-hidden="true"></div>
         <span class="contador" id="im-contador" hidden></span>
         <div class="selos" id="im-selos"></div>
@@ -492,8 +492,8 @@
           <div class="opcoes" id="lista-opcoes"></div>
           <div class="revisar" id="revisar-box" hidden>
             <p class="aviso-wa" data-aviso></p>
-            <button type="button" class="btn btn-amarelo btn-revisar" data-revisar>Revisar minhas opções <span class="cont" data-cont></span></button>
-            <button type="button" class="btn-link desmarcar" id="desmarcar-todas">Desmarcar todas</button>
+            <button type="button" class="btn btn-amarelo btn-revisar" data-revisar data-cz-clique="revisar_opcoes">Revisar minhas opções <span class="cont" data-cont></span></button>
+            <button type="button" class="btn-link desmarcar" id="desmarcar-todas" data-cz-clique="desmarcar_todas">Desmarcar todas</button>
           </div>
         </section>
 
@@ -667,7 +667,7 @@
   <div class="barra">
     <div class="pv"><small id="barra-resumo"></small><b id="barra-preco"></b></div>
     <button type="button" class="btn btn-laranja" data-abrir-form id="barra-agendar" data-cz-clique="agendar_barra">Agendar visita</button>
-    <button type="button" class="btn btn-amarelo" data-revisar id="barra-revisar" hidden>Revisar minhas opções <span class="cont" data-cont></span></button>
+    <button type="button" class="btn btn-amarelo" data-revisar id="barra-revisar" data-cz-clique="revisar_opcoes_barra" hidden>Revisar minhas opções <span class="cont" data-cont></span></button>
   </div>
 
   <footer class="empresa">

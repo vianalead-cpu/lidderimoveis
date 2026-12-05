@@ -238,12 +238,48 @@
     return Object.keys(obj || {}).sort(function (a, b) { return obj[b] - obj[a]; }).slice(0, n)
       .reduce(function (o, k) { o[k] = obj[k]; return o; }, {});
   }
+  // Mapa de TODOS os botões e partes que abrem/fecham na página: o que foi
+  // clicado, o que foi visto e não clicado e o que nem chegou a aparecer.
+  // A falta de interação também é sinal (pedido do Leo).
+  function nomesNaPagina() {
+    var n = [];
+    document.querySelectorAll('[data-cz-clique]').forEach(function (el) {
+      var k = el.getAttribute('data-cz-clique'); if (k && n.indexOf(k) < 0 && n.length < 80) n.push(k);
+    });
+    return n;
+  }
+  function ocultasNaPagina(cliques) {
+    var o = {};
+    document.querySelectorAll('[aria-expanded][data-cz-clique]').forEach(function (el) {
+      if (el.hidden) return;
+      var k = el.getAttribute('data-cz-clique');
+      o[k] = el.getAttribute('aria-expanded') === 'true' || !!cliques[k] ? 'abriu' : 'não abriu';
+    });
+    document.querySelectorAll('details > summary[data-cz-clique]').forEach(function (el) {
+      var k = el.getAttribute('data-cz-clique');
+      o[k] = el.parentNode.open || !!cliques[k] ? 'abriu' : 'não abriu';
+    });
+    return o;
+  }
+  function mapaInteracoes(cliques, vistos) {
+    var todos = nomesNaPagina(), m = { clicou: [], viuENaoClicou: [], naoChegouAVer: [] };
+    Object.keys(cliques).forEach(function (k) { if (/^[a-z_]|^faq: /.test(k) || todos.indexOf(k) >= 0) m.clicou.push(k + (cliques[k] > 1 ? ' (' + cliques[k] + 'x)' : '')); });
+    todos.forEach(function (k) {
+      if (cliques[k]) return;
+      (vistos[k] ? m.viuENaoClicou : m.naoChegouAVer).push(k);
+    });
+    m.secoesOcultas = ocultasNaPagina(cliques);
+    m.totalDeBotoes = todos.length;
+    return m;
+  }
+
   function visitaCompacta(v) {
     return {
       id: v.id, inicio: new Date(v.ini).toISOString(), quando: quando(v.ini), ativoSeg: Math.round(v.ativoMs / 1000),
       origem: v.origem, paginas: v.paginas, imoveis: v.imoveis, secoesSeg: topo(v.secoes, 12), rolagemPct: v.rolagem,
       voltouPara: v.reviu, cliques: topo(v.cliques, 20), viuSemClicar: Object.keys(v.vistos).filter(function (k) { return !v.cliques[k]; }).slice(0, 15),
-      fotosSeg: topo(v.fotos, 8), marcos: v.marcos
+      fotosSeg: topo(v.fotos, 8), marcos: v.marcos,
+      interacoes: v === visita ? mapaInteracoes(v.cliques, v.vistos) : undefined
     };
   }
   function somar(campo) {
@@ -311,8 +347,9 @@
         rolagemMaxPct: Math.max.apply(null, vs.map(function (v) { return v.rolagem || 0; })),
         voltouPara: somar('reviu'),
         fotosSeg: topo(somar('fotos'), 8),
-        cliques: topo(cliques, 20),
-        viuSemClicar: Object.keys(vistos).filter(function (k) { return !cliques[k]; }).slice(0, 15),
+        cliques: topo(cliques, 40),
+        viuSemClicar: Object.keys(vistos).filter(function (k) { return !cliques[k]; }).slice(0, 30),
+        mapaDeInteracoes: mapaInteracoes(cliques, vistos),
         formularioCampos: campos,
         tentativasAnterioresDeCadastro: tentativas,
         respostas: dados.respostas
