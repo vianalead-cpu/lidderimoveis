@@ -228,6 +228,21 @@
     .dest-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
     .linha-op { display: flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--muted); margin-bottom: 6px; cursor: pointer; }
       /* Funil do site */
+    .cz-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+    .cz-card { border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+    .cz-card.inativo { opacity: .7; }
+    .cz-top { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .cz-pos { font-weight: 800; color: var(--orange-ink); font-size: 1rem; min-width: 26px; }
+    .cz-nome { flex: 1; min-width: 0; } .cz-nome b { display: block; font-size: 1.02rem; } .cz-nome small { color: var(--muted); font-size: .78rem; overflow-wrap: anywhere; }
+    .cz-nota { width: 62px; height: 62px; flex: none; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; font-size: 1.3rem; color: #fff; background: var(--muted); line-height: 1; }
+    .cz-nota small { font-size: .5rem; font-weight: 700; letter-spacing: .05em; margin-top: 3px; }
+    .cz-nota.alta { background: var(--ok); } .cz-nota.media { background: var(--warn); } .cz-nota.baixa { background: var(--danger); } .cz-nota.sem { background: #bdbdbd; font-size: .72rem; text-align: center; }
+    .cz-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+    .cz-nums div { background: #f7f7f7; border-radius: 8px; padding: 6px 4px; text-align: center; font-size: .7rem; color: var(--muted); line-height: 1.25; }
+    .cz-nums b { display: block; font-size: 1.1rem; color: var(--ink); }
+    .cz-barra { display: grid; grid-template-columns: 150px 1fr 40px; gap: 8px; align-items: center; font-size: .8rem; margin: 3px 0; }
+    .cz-barra .fz-barra { height: 10px; } .cz-barra b { text-align: right; }
+    .cz-extra { font-size: .8rem; color: var(--muted); margin-top: 8px; line-height: 1.5; } .cz-extra b { color: var(--ink); font-weight: 600; }
     .fz-per { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 10px 0 14px; }
     .fz-etapas { display: grid; gap: 6px; margin-bottom: 18px; }
     .fz-et { display: grid; grid-template-columns: 210px 1fr 90px; gap: 10px; align-items: center; font-size: .9rem; }
@@ -272,6 +287,7 @@
       <button type="button" class="aba" role="tab" data-aba="agenda" aria-selected="false">Agenda de visitas<span class="bolha" id="n-agd" hidden></span></button>
       <button type="button" class="aba" role="tab" data-aba="horarios" aria-selected="false">Horários disponíveis</button>
       <button type="button" class="aba" role="tab" data-aba="destinatarios" aria-selected="false">Destinatários dos e-mails</button>
+      <button type="button" class="aba" role="tab" data-aba="corretores" aria-selected="false">Corretores</button>
       <button type="button" class="aba" role="tab" data-aba="funil" aria-selected="false">Funil do site</button>
     </div>
 
@@ -316,16 +332,16 @@
 
     <section id="painel-destinatarios" hidden>
       <div class="ag-card">
-        <h2>Quem recebe o cadastro e o dossiê</h2>
-        <p class="sub">Cada pessoa <b>ativa</b> desta lista recebe por e-mail o <b>cadastro do cliente</b> assim que ele é enviado pelo site
-          e, em seguida, o <b>dossiê</b> em PDF gerado pela IA. Desative quem não deve receber por um tempo, sem apagar.</p>
+        <h2>Gestores de Venda</h2>
+        <p class="sub">Cada gestor <b>ativo</b> desta lista recebe por e-mail o <b>cadastro</b> e o <b>dossiê</b> em PDF de <b>todos</b> os clientes captados.
+          Os corretores do rodízio (abaixo) recebem só os clientes da vez deles. Desative quem não deve receber por um tempo, sem apagar.</p>
         <div class="dest-cab"><span>Nome</span><span>E-mail</span><span>Função</span><span>Recebe</span><span></span></div>
         <div id="lista-dest"><div class="carregando">Carregando…</div></div>
         <datalist id="funcoes">
           <option value="Corretor(a)"><option value="Gerente comercial"><option value="Diretor(a)">
           <option value="Gestor(a) de tráfego"><option value="Secretária / atendimento"><option value="Sócio(a)">
         </datalist>
-        <div class="dest-acoes"><button type="button" class="btn btn-soft" id="add-dest">+ Adicionar pessoa</button></div>
+        <div class="dest-acoes"><button type="button" class="btn btn-soft" id="add-dest">+ Adicionar gestor</button></div>
         <div class="imovel-foot"><span class="estado" id="dest-estado"></span><span class="sp"></span>
           <button type="button" class="btn btn-ghost" id="testar-dest">Enviar e-mail de teste</button>
           <button type="button" class="btn btn-primary" id="salvar-dest">Salvar destinatários</button></div>
@@ -334,15 +350,31 @@
 
       <div class="ag-card">
         <h2>Rodízio de atendimento</h2>
-        <p class="sub">Corretores que atendem os clientes captados. Cada visita agendada pelo site vai para o <b>próximo corretor ativo</b> desta lista, em ordem
-          (depois do último, volta ao primeiro). Na Agenda dá para trocar o corretor de uma visita. Quando a visita é marcada como <b>Realizada</b>,
-          o corretor recebe por e-mail o link do <b>RELATÓRIO DA VISITA</b>.</p>
+        <p class="sub">Corretores que atendem os clientes captados. Cada cadastro novo vai para o <b>corretor da vez</b>: o próximo ativo desta lista,
+          em ordem (depois do último, volta ao primeiro). Só ele recebe o <b>cadastro</b>, o <b>dossiê</b> e a <b>visita</b> daquele cliente.
+          Na Agenda dá para trocar o corretor de uma visita. Depois da visita, ele confirma se foi realizada e faz o <b>RELATÓRIO DA VISITA</b> pelo link do e-mail.</p>
         <div class="rod-cab"><span></span><span>Nome</span><span>Celular (WhatsApp)</span><span>E-mail</span><span>Na vez</span><span></span></div>
         <div id="lista-rod"><div class="carregando">Carregando…</div></div>
         <div class="dest-acoes"><button type="button" class="btn btn-soft" id="add-rod">+ Adicionar corretor</button></div>
         <div class="imovel-foot"><span class="estado" id="rod-estado"></span><span class="sp"></span>
           <button type="button" class="btn btn-primary" id="salvar-rod">Salvar rodízio</button></div>
         <div class="previa" id="rod-info"></div>
+      </div>
+    </section>
+
+    <section id="painel-corretores" hidden>
+      <div class="ag-card">
+        <h2>Atendimentos por corretor</h2>
+        <p class="sub">Clientes da vez, e-mails recebidos, visitas e relatórios de cada corretor do rodízio. A <b>assertividade</b> (0 a 100) mostra
+          quem usa melhor a ferramenta: 40% relatórios feitos nas visitas realizadas, 30% qualidade do relatório (relato, botões e notas),
+          15% relatórios feitos em até 24 h e 15% visitas confirmadas sem precisar de lembrete.</p>
+        <div class="fz-per" role="group" aria-label="Período" id="cz-per">
+          <button type="button" class="sub-aba" data-dias="7" aria-selected="false">7 dias</button>
+          <button type="button" class="sub-aba" data-dias="30" aria-selected="true">30 dias</button>
+          <button type="button" class="sub-aba" data-dias="90" aria-selected="false">90 dias</button>
+          <button type="button" class="sub-aba" data-dias="0" aria-selected="false">Tudo</button>
+        </div>
+        <div id="corretores-corpo"><div class="carregando">Carregando…</div></div>
       </div>
     </section>
 
@@ -835,6 +867,8 @@
       $('painel-horarios').hidden = b.dataset.aba !== 'horarios';
       $('painel-destinatarios').hidden = b.dataset.aba !== 'destinatarios';
       $('painel-funil').hidden = b.dataset.aba !== 'funil';
+      $('painel-corretores').hidden = b.dataset.aba !== 'corretores';
+      if (b.dataset.aba === 'corretores') carregarCorretores();
       if (b.dataset.aba === 'funil') carregarFunil();
       if (b.dataset.aba === 'destinatarios' && !destSujo) carregarDestinatarios();
       if (b.dataset.aba === 'agenda' || b.dataset.aba === 'horarios') carregarAgenda();
@@ -1126,7 +1160,7 @@
     function desenharPadrao() {
       const ativos = lerDest().filter(d => d.ativo && RE_EMAIL.test(d.email)).length;
       $('dest-padrao').innerHTML = ativos
-        ? '<b>' + ativos + (ativos === 1 ? ' pessoa recebe' : ' pessoas recebem') + '</b> o cadastro e o dossiê de cada cliente.'
+        ? '<b>' + ativos + (ativos === 1 ? ' gestor recebe' : ' gestores recebem') + '</b> o cadastro e o dossiê de todos os clientes.'
         : '<b>Nenhuma pessoa ativa.</b> Enquanto isso, os e-mails vão para ' + esc(destPadrao || 'a conta dona do Apps Script') + '.';
     }
     function desenharDest(lista) {
@@ -1176,7 +1210,7 @@
       vazioRod(); numerarRod();
       const ativos = r.corretores.filter(c => c.ativo).length;
       $('rod-info').innerHTML = ativos
-        ? '<b>' + ativos + (ativos === 1 ? ' corretor ativo' : ' corretores ativos') + '.</b> Próxima visita agendada vai para: <b>' + esc(r.proximo) + '</b>.'
+        ? '<b>' + ativos + (ativos === 1 ? ' corretor ativo' : ' corretores ativos') + '.</b> O próximo cadastro vai para: <b>' + esc(r.proximo) + '</b>.'
         : '<b>Nenhum corretor ativo.</b> As visitas ficam sem corretor e o pedido do relatório vai para a gestão.';
     }
     async function carregarRodizio() {
@@ -1211,6 +1245,50 @@
         rodSujo = false; desenharRod(r); estadoRod('Salvo · já vale para a próxima visita agendada'); toast('Rodízio salvo');
       } catch (err) { estadoRod(err.message, 'erro'); } finally { b.disabled = false; b.textContent = 'Salvar rodízio'; }
     });
+
+    // ── Painel de corretores (atendimentos e assertividade) ──
+    let czDias = 30;
+    async function carregarCorretores() {
+      $('corretores-corpo').innerHTML = '<div class="carregando">Carregando…</div>';
+      try {
+        const r = await api('adm_corretores', { dias: czDias });
+        if (!r.ok) throw new Error(r.erro === 'acao_desconhecida'
+          ? 'O Apps Script ainda está na versão antiga. Publique o código novo (Gerenciar implantações → lápis → Nova versão).'
+          : 'Não foi possível carregar o painel.');
+        desenharCorretores(r.corretores);
+      } catch (err) { $('corretores-corpo').innerHTML = '<div class="vazio">' + esc(err.message) + '</div>'; }
+    }
+    function desenharCorretores(lista) {
+      if (!lista.length) { $('corretores-corpo').innerHTML = '<div class="vazio"><b>Nenhum corretor ainda</b>Cadastre o rodízio em Destinatários dos e-mails.</div>'; return; }
+      const pctTxt = (v) => v === null || v === undefined ? '—' : v + '%';
+      const barra = (rot, v) => '<div class="cz-barra"><span>' + esc(rot) + '</span><div class="fz-barra"><i style="width:' + (v || 0) + '%"></i></div><b>' + pctTxt(v) + '</b></div>';
+      const lst = (itens) => itens && itens.length ? itens.map(x => esc(x.rotulo) + ' (' + x.n + ')').join(', ') : '—';
+      $('corretores-corpo').innerHTML = '<div class="cz-grade">' + lista.map((c, i) => {
+        const a = c.assertividade;
+        const classe = a === null ? 'sem' : a >= 75 ? 'alta' : a >= 50 ? 'media' : 'baixa';
+        return '<div class="cz-card' + (c.ativo || !c.noRodizio ? '' : ' inativo') + '">' +
+          '<div class="cz-top"><span class="cz-pos">' + (a === null ? '' : (i + 1) + 'º') + '</span>' +
+            '<div class="cz-nome"><b>' + esc(c.nome) + '</b><small>' + esc(c.email) + (c.noRodizio ? (c.ativo ? '' : ' · fora do rodízio') : ' · não está mais na lista') + '</small></div>' +
+            '<div class="cz-nota ' + classe + '" title="Assertividade">' + (a === null ? 'sem<br>dados' : a + '<small>ASSERT.</small>') + '</div></div>' +
+          '<div class="cz-nums">' +
+            '<div><b>' + c.atendimentos + '</b>clientes</div><div><b>' + c.emails + '</b>e-mails</div>' +
+            '<div><b>' + c.realizadas + '/' + c.visitas + '</b>visitas feitas</div><div><b>' + c.relatorios + '</b>relatórios</div></div>' +
+          barra('Relatórios / realizadas', c.taxaRelatorio) + barra('Qualidade do relatório', c.qualidade) +
+          barra('Relatório em até 24 h', c.relatorios24h) + barra('Confirmou sem lembrete', c.semLembrete) +
+          '<div class="cz-extra">' +
+            '<b>Relatos:</b> ' + (c.palavrasMedia === null ? '—' : c.palavrasMedia + ' palavras em média · ' + pctTxt(c.comAudio) + ' por áudio') + '<br>' +
+            '<b>Temperatura dos clientes:</b> ' + lst(c.temperatura) + '<br>' +
+            '<b>Objeções mais citadas:</b> ' + lst(c.objecoes) + '<br>' +
+            '<b>Próximo passo mais comum:</b> ' + lst(c.proximoPasso) + '<br>' +
+            '<b>Chance média (MAX):</b> ' + pctTxt(c.chanceMedia) + ' · <b>lembretes:</b> ' + c.lembretes + ' · <b>canceladas:</b> ' + c.canceladas +
+          '</div></div>';
+      }).join('') + '</div>';
+    }
+    document.querySelectorAll('#cz-per .sub-aba').forEach(b => b.addEventListener('click', () => {
+      czDias = Number(b.dataset.dias);
+      document.querySelectorAll('#cz-per .sub-aba').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+      carregarCorretores();
+    }));
 
     // ── Funil do site (aba VISITAS) ─────────────────────
     let funilDias = 30;
@@ -1252,9 +1330,9 @@
           lista('Botões vistos e não clicados', r.viuSemClicar) +
         '</div>';
     }
-    document.querySelectorAll('.fz-per .sub-aba').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#painel-funil .fz-per .sub-aba').forEach(b => b.addEventListener('click', () => {
       funilDias = Number(b.dataset.dias);
-      document.querySelectorAll('.fz-per .sub-aba').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+      document.querySelectorAll('#painel-funil .fz-per .sub-aba').forEach(x => x.setAttribute('aria-selected', String(x === b)));
       carregarFunil();
     }));
 
