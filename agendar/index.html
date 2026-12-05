@@ -9,6 +9,7 @@
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <script src="/config.js"></script>
   <script src="/assets/rastreio.js"></script>
+  <script src="/assets/comportamento.js"></script>
   <style>
     /* Identidade visual Lidder: grafite #404040, laranja #EF6236, faixa #565658, branco. */
     :root {
@@ -188,7 +189,7 @@
         <p class="sub">Escolha qual imóvel quer visitar primeiro, o dia e o horário, e conte um pouco sobre você. Leva cerca de 1 minuto.</p>
         <div class="etapas" aria-hidden="true"><span><b>1</b> Opções</span><span><b>2</b> Visita</span><span><b>3</b> Sobre você</span><span><b>4</b> Contato</span></div>
 
-        <section class="bloco" aria-labelledby="t-op">
+        <section class="bloco" aria-labelledby="t-op" data-cz="agendar_opcoes">
           <h2 id="t-op"><span class="n">1</span> Qual você quer visitar primeiro?</h2>
           <p class="hint">Toque no apartamento da primeira visita. As outras opções continuam no seu pedido.</p>
           <div class="q" id="q-opcoes">
@@ -202,7 +203,7 @@
           </div>
         </section>
 
-        <section class="bloco" aria-labelledby="t-vis" id="sec-visita">
+        <section class="bloco" aria-labelledby="t-vis" id="sec-visita" data-cz="agendar_horario">
           <h2 id="t-vis"><span class="n">2</span> Quando você quer fazer a 1ª visita?</h2>
           <p class="hint">Escolha o dia e o horário. O corretor confirma com você pelo WhatsApp antes e combina as visitas às outras opções.</p>
           <div class="q" id="q-visita">
@@ -211,7 +212,7 @@
           </div>
         </section>
 
-        <section class="bloco" aria-labelledby="t-voce">
+        <section class="bloco" aria-labelledby="t-voce" data-cz="agendar_perfil">
           <h2 id="t-voce"><span class="n">3</span> Sobre você</h2>
           <p class="hint">Assim o corretor já chega à visita sabendo o que é importante para você.</p>
 
@@ -260,7 +261,7 @@
           </div>
         </section>
 
-        <section class="bloco" aria-labelledby="t-ct">
+        <section class="bloco" aria-labelledby="t-ct" data-cz="agendar_contato">
           <h2 id="t-ct"><span class="n">4</span> Seus contatos</h2>
           <p class="hint">Usamos só para confirmar a visita e enviar os detalhes das opções.</p>
           <div class="q campo"><label for="nome">Nome</label><input class="input" id="nome" autocomplete="name" placeholder="Seu nome"><div class="error">Informe seu nome.</div></div>
@@ -270,7 +271,7 @@
           </div>
           <div class="q campo"><label for="email">E-mail</label><input class="input" id="email" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="voce@email.com"><div class="error">Informe um e-mail válido.</div></div>
           <div class="q">
-            <label class="consent"><input type="checkbox" id="consentimento"><span id="texto-consentimento">Autorizo a Lídder Imobiliária a usar estes dados para entrar em contato comigo e apresentar imóveis compatíveis com o que procuro, conforme a <a href="https://www.lidderimobiliaria.com.br/politica-de-privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
+            <label class="consent"><input type="checkbox" id="consentimento"><span id="texto-consentimento">Autorizo a Lídder Imobiliária a usar estes dados, e as informações de como navego neste site (como tempo, imóveis e fotos vistos), para entrar em contato comigo, preparar meu atendimento e apresentar imóveis compatíveis com o que procuro, conforme a <a href="https://www.lidderimobiliaria.com.br/politica-de-privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
             <div class="error">É preciso autorizar o contato para enviar.</div>
           </div>
           <div class="hp" aria-hidden="true"><label for="website">Não preencha</label><input type="text" id="website" tabindex="-1" autocomplete="off"></div>
@@ -598,6 +599,7 @@
 
     const novaChave = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12));
     let chaveEnvio = novaChave();
+    if (window.LIDDER_CZ) LIDDER_CZ.marco('abriu_formulario'); // /agendar/ já é o formulário
     const botoes = [...document.querySelectorAll('button[type=submit]')];
     function enviando(sim) {
       enviandoAgora = sim;
@@ -634,7 +636,9 @@
         pagina: location.href.slice(0, 300),
         userAgent: navigator.userAgent,
         chaveEnvio,
-        ...rastreio
+        ...rastreio,
+        // Como navegou no site: /assets/comportamento.js
+        comportamento: window.LIDDER_CZ ? LIDDER_CZ.resumo() : null
       };
       enviando(true);
       try {
@@ -653,6 +657,7 @@
             const ev = { codigo: primeiro, codigos: ordem, preco: p1 && p1.preco, protocolo: r.idCadastro, formulario: 'agendar_opcoes', aCombinar: !!dados.visitaCombinar };
             window.LIDDER_EVENTO('lead', ev); window.LIDDER_EVENTO('agendamento', ev);
           } catch (e) {}
+          if (window.LIDDER_CZ) LIDDER_CZ.cadastrou(r.idCadastro);
           form.hidden = true; $('tela-sucesso').hidden = false;
           sessionStorage.removeItem(CHAVE_INTERESSE);
           window.scrollTo(0, 0);

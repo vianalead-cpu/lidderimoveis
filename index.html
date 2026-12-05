@@ -34,6 +34,7 @@
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <script src="/config.js"></script>
   <script src="/assets/rastreio.js"></script>
+  <script src="/assets/comportamento.js"></script>
   <style>
     /* Identidade visual Lidder: grafite #404040, laranja #EF6236, faixa #565658, branco. */
     :root {
@@ -382,7 +383,7 @@
     <div class="topo-in">
       <a class="brand" href="/" aria-label="Lídder Imobiliária — início"><img src="/assets/logo-lidder.webp" alt="Lídder Imobiliária" width="2000" height="848"></a>
       <span class="sp"></span>
-      <button type="button" class="topo-cta" data-abrir-form>Agendar visita</button>
+      <button type="button" class="topo-cta" data-abrir-form data-cz-clique="agendar_topo">Agendar visita</button>
     </div>
   </header>
 
@@ -404,7 +405,7 @@
       </div>
 
       <div id="imovel" hidden>
-      <div class="foto" id="im-galeria">
+      <div class="foto" id="im-galeria" data-cz="fotos">
         <div class="trilho" id="im-trilho" tabindex="0" role="region" aria-roledescription="carrossel" aria-label="Fotos do imóvel"></div>
         <button type="button" class="seta ant" id="foto-ant" aria-label="Foto anterior" hidden>‹</button>
         <button type="button" class="seta prox" id="foto-prox" aria-label="Próxima foto" hidden>›</button>
@@ -420,7 +421,7 @@
         </div>
         <h1 id="im-manchete"></h1>
         <div class="cod-imobzi" id="im-imobzi" hidden>COD: <b id="im-imobzi-cod"></b></div>
-        <div class="preco" id="im-preco-box">
+        <div class="preco" id="im-preco-box" data-cz="preco">
           <span class="preco-de" id="im-preco-de" hidden>De <s id="im-preco-original"></s> por</span>
           <b id="im-preco"></b>
           <span class="preco-off" id="im-preco-off" hidden></span>
@@ -428,46 +429,46 @@
           <span id="im-custos"></span>
         </div>
 
-        <div class="specs" id="im-specs" aria-label="Características principais"></div>
+        <div class="specs" id="im-specs" data-cz="caracteristicas" aria-label="Características principais"></div>
 
-        <section class="pronto" id="im-pronto-box" aria-labelledby="t-pronto">
+        <section class="pronto" id="im-pronto-box" data-cz="pronto_para_visitar" aria-labelledby="t-pronto">
           <h2 id="t-pronto"><span class="pulso" aria-hidden="true"></span> Pronto para visitar</h2>
           <ul id="im-pronto"></ul>
         </section>
 
-        <section class="bloco" id="im-video-box" aria-labelledby="t-video" hidden>
+        <section class="bloco" id="im-video-box" data-cz="video" aria-labelledby="t-video" hidden>
           <h2 id="t-video">Vídeo do imóvel</h2>
           <div id="im-video"></div>
         </section>
 
-        <section class="bloco" id="im-dest-box" aria-labelledby="t-dest">
+        <section class="bloco" id="im-dest-box" data-cz="destaques" aria-labelledby="t-dest">
           <h2 id="t-dest">Destaques do imóvel</h2>
           <div class="destaques" id="im-dest"></div>
         </section>
 
-        <section class="bloco" id="im-lazer-box" aria-labelledby="t-lazer">
+        <section class="bloco" id="im-lazer-box" data-cz="lazer" aria-labelledby="t-lazer">
           <h2 id="t-lazer">Lazer do condomínio</h2>
           <div class="tags" id="im-lazer"></div>
         </section>
 
-        <section class="bloco" id="im-localizacao-box" aria-labelledby="t-local">
+        <section class="bloco" id="im-localizacao-box" data-cz="localizacao" aria-labelledby="t-local">
           <h2 id="t-local">Localização</h2>
           <ul class="lista-local" id="im-localizacao"></ul>
         </section>
 
-        <section class="bloco faq" id="im-faq-box" aria-labelledby="t-faq">
+        <section class="bloco faq" id="im-faq-box" data-cz="perguntas_frequentes" aria-labelledby="t-faq">
           <h2 id="t-faq">Perguntas frequentes</h2>
           <div id="im-faq"></div>
         </section>
 
-        <section class="mais" id="mais" aria-labelledby="t-mais" hidden>
+        <section class="mais" id="mais" data-cz="convite_outras_opcoes" aria-labelledby="t-mais" hidden>
           <span class="eyebrow">MAIS OPÇÕES</span>
           <h2 id="t-mais">Não é exatamente o que você procura?</h2>
           <p>Temos <em id="n-outros">outros apartamentos</em><span data-no-bairro></span><span id="faixa-wrap">, de <em id="faixa-outros"></em></span>. Veja e marque os que te interessam.</p>
-          <button type="button" class="btn-claro" id="ver-opcoes" aria-expanded="false" aria-controls="opcoes">Quero ver as opções</button>
+          <button type="button" class="btn-claro" id="ver-opcoes" data-cz-clique="ver_outras_opcoes" aria-expanded="false" aria-controls="opcoes">Quero ver as opções</button>
         </section>
 
-        <section class="bloco opcoes-box" id="opcoes" aria-labelledby="t-opcoes" hidden tabindex="-1">
+        <section class="bloco opcoes-box" id="opcoes" data-cz="outras_opcoes" aria-labelledby="t-opcoes" hidden tabindex="-1">
           <h2 id="t-opcoes">Outras opções<span data-no-bairro></span></h2>
           <p class="opcoes-hint">Toque em <b>“Tenho interesse”</b> em quantas quiser. Depois, revise e escolha qual visitar primeiro.</p>
           <div class="opcoes" id="lista-opcoes"></div>
@@ -486,7 +487,7 @@
 
     <!-- Formulário: folha inferior no celular / cartão fixo no desktop -->
     <div class="fundo" id="fundo"></div>
-    <aside class="folha" id="folha" aria-label="Agendar visita" tabindex="-1">
+    <aside class="folha" id="folha" data-cz="formulario" aria-label="Agendar visita" tabindex="-1">
       <div class="alca" aria-hidden="true"></div>
       <button type="button" class="fechar" id="fechar" aria-label="Fechar">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
@@ -613,7 +614,7 @@
             <div class="field">
               <label class="consent">
                 <input type="checkbox" id="consentimento" name="consentimento">
-                <span id="texto-consentimento">Autorizo a Lídder Imobiliária a usar estes dados para entrar em contato comigo e apresentar imóveis compatíveis com o que procuro, conforme a <a href="https://www.lidderimobiliaria.com.br/politica-de-privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span>
+                <span id="texto-consentimento">Autorizo a Lídder Imobiliária a usar estes dados, e as informações de como navego neste site (como tempo, imóveis e fotos vistos), para entrar em contato comigo, preparar meu atendimento e apresentar imóveis compatíveis com o que procuro, conforme a <a href="https://www.lidderimobiliaria.com.br/politica-de-privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span>
               </label>
               <div class="error">É preciso autorizar o contato para enviar.</div>
             </div>
@@ -647,7 +648,7 @@
 
   <div class="barra">
     <div class="pv"><small id="barra-resumo"></small><b id="barra-preco"></b></div>
-    <button type="button" class="btn btn-laranja" data-abrir-form id="barra-agendar">Agendar visita</button>
+    <button type="button" class="btn btn-laranja" data-abrir-form id="barra-agendar" data-cz-clique="agendar_barra">Agendar visita</button>
     <button type="button" class="btn btn-amarelo" data-revisar id="barra-revisar" hidden>Revisar minhas opções <span class="cont" data-cont></span></button>
   </div>
 
@@ -660,6 +661,7 @@
   <script src="/assets/fotos.js"></script>
   <script src="/assets/mix.js"></script>
   <script src="/assets/agenda.js"></script>
+  <script src="/assets/interacao.js"></script>
   <script>
     const ENDPOINT = window.LIDDER_ENDPOINT || '';
     // O imóvel desta página vem da planilha (LIDDER_MIX.imovel / .anuncio = código no ADM).
@@ -708,6 +710,7 @@
     }
     function abrirForm() {
       if (MIX.imovel) evento('abrir_formulario', { unico: 1, codigo: MIX.imovel.codigo, formulario: 'agendar' });
+      if (window.LIDDER_CZ) LIDDER_CZ.marco('abriu_formulario');
       if (desktop.matches) { folha.scrollIntoView({ behavior: 'smooth', block: 'start' }); focarPasso(); return; }
       ultimoFoco = document.activeElement;
       folha.classList.add('aberta'); fundo.classList.add('aberto'); document.body.classList.add('travado');
@@ -754,6 +757,7 @@
     }
     function irPara(n) {
       passo = n;
+      if (window.LIDDER_CZ) LIDDER_CZ.marco('passo', n);
       document.querySelectorAll('.step').forEach(s => s.classList.toggle('active', Number(s.dataset.step) === n));
       $('barra').style.width = (n / TOTAL_PASSOS * 100) + '%';
       $('passo-label').textContent = n === TOTAL_PASSOS ? 'Último passo' : 'Passo ' + n + ' de ' + TOTAL_PASSOS;
@@ -999,7 +1003,7 @@
       if (!mostrar('im-video-box', !!id) || id === videoAtual) return;
       videoAtual = id;
       const caixa = $('im-video');
-      caixa.innerHTML = '<button type="button" class="video" aria-label="Assistir ao vídeo do imóvel">' +
+      caixa.innerHTML = '<button type="button" class="video" data-cz-clique="video_play" aria-label="Assistir ao vídeo do imóvel">' +
         '<img src="https://i.ytimg.com/vi/' + id + '/maxresdefault.jpg" alt="" loading="lazy" decoding="async">' +
         '<span class="play" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span></button>';
       const img = caixa.querySelector('img');
@@ -1070,7 +1074,7 @@
       if (mostrar('im-lazer-box', (pg.lazer || []).length > 0)) $('im-lazer').innerHTML = pg.lazer.map(t => '<span class="tag">' + esc(t) + '</span>').join('');
       if (mostrar('im-localizacao-box', (pg.localizacao || []).length > 0)) $('im-localizacao').innerHTML = pg.localizacao.map(t =>
         '<li><span>' + svg('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', 16) + '</span> ' + esc(t) + '</li>').join('');
-      if (mostrar('im-faq-box', (pg.faq || []).length > 0)) $('im-faq').innerHTML = pg.faq.map(f => '<details><summary>' + esc(f.pergunta) + '</summary><p>' + esc(f.resposta) + '</p></details>').join('');
+      if (mostrar('im-faq-box', (pg.faq || []).length > 0)) $('im-faq').innerHTML = pg.faq.map(f => '<details><summary data-cz-clique="faq: ' + esc(f.pergunta.slice(0, 30)) + '">' + esc(f.pergunta) + '</summary><p>' + esc(f.resposta) + '</p></details>').join('');
 
       $('mini-titulo').textContent = resumo || titulo;
       $('mini-sub').innerHTML = [esc(MIX.bairro()), MIX.precoHtml(im, true)].filter(Boolean).join(' · ');
@@ -1078,6 +1082,8 @@
       $('barra-preco').innerHTML = MIX.precoHtml(im, true);
       document.querySelectorAll('[data-no-bairro]').forEach(el => { el.textContent = noBairro(); });
       if (selecionadas.length) atualizarPrioridades();
+      // Elementos de interação (/assets/interacao.js) e medição de comportamento.
+      document.dispatchEvent(new CustomEvent('lidder:imovel', { detail: im }));
     }
     $('tentar-de-novo').addEventListener('click', () => {
       $('erro-carga').hidden = true; $('carregando').hidden = false;
@@ -1122,6 +1128,7 @@
       const i = n ? Math.round(trilho.scrollLeft / Math.max(1, trilho.clientWidth)) : 0;
       $('im-pontos').innerHTML = n > 1 ? Array.from({ length: n }, (_, k) => '<i' + (k === i ? ' class="on"' : '') + '></i>').join('') : '';
       $('im-contador').hidden = n < 2; $('im-contador').textContent = (i + 1) + '/' + n;
+      if (window.LIDDER_CZ && MIX.imovel) LIDDER_CZ.foto(MIX.imovel.codigo, i);
       $('foto-ant').hidden = $('foto-prox').hidden = n < 2;
       $('foto-ant').disabled = i <= 0; $('foto-prox').disabled = i >= n - 1;
     }
@@ -1212,7 +1219,7 @@
             (MIX.specs(i) ? '<div class="op-specs">' + esc(MIX.specs(i)) + '</div>' : '') +
             (i.destaque ? '<div class="op-dest">' + esc(i.destaque) + '</div>' : '') +
             '<div class="op-ref">' + (i.codImobzi ? 'COD: ' + esc(i.codImobzi) : 'Ref. ' + esc(i.codigo)) + '</div>' +
-            '<button type="button" class="interesse" aria-pressed="false">Tenho interesse</button>' +
+            '<button type="button" class="interesse" data-cz-clique="interesse_' + esc(i.codigo) + '" aria-pressed="false">Tenho interesse</button>' +
           '</div>' +
         '</article>';
       }).join('');
@@ -1330,7 +1337,9 @@
         pagina: location.href.slice(0, 300),
         userAgent: navigator.userAgent,
         chaveEnvio,
-        ...rastreio
+        ...rastreio,
+        // Como navegou no site (tempo, fotos, rolagem, cliques, respostas): /assets/comportamento.js
+        comportamento: window.LIDDER_CZ ? LIDDER_CZ.resumo() : null
       };
 
       botao.disabled = true; botao.classList.add('sending');
@@ -1345,6 +1354,7 @@
           if (r.idCadastro) { $('protocolo-id').textContent = r.idCadastro; $('protocolo').hidden = false; }
           const ev = { codigo: MIX.anuncio, preco: MIX.imovel && MIX.imovel.preco, protocolo: r.idCadastro, formulario: 'agendar', aCombinar: !!dados.visitaCombinar };
           evento('lead', ev); evento('agendamento', ev);
+          if (window.LIDDER_CZ) LIDDER_CZ.cadastrou(r.idCadastro);
           $('card').classList.add('done');
           document.querySelectorAll('[data-abrir-form]').forEach(b => { if (b.closest('.barra, .topo')) b.textContent = 'Pedido enviado ✓'; });
           chaveEnvio = novaChave();

@@ -206,6 +206,20 @@
     }
     .dest-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
     .linha-op { display: flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--muted); margin-bottom: 6px; cursor: pointer; }
+      /* Funil do site */
+    .fz-per { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 10px 0 14px; }
+    .fz-etapas { display: grid; gap: 6px; margin-bottom: 18px; }
+    .fz-et { display: grid; grid-template-columns: 210px 1fr 90px; gap: 10px; align-items: center; font-size: .9rem; }
+    .fz-barra { height: 22px; background: #f1f1f1; border-radius: 6px; overflow: hidden; }
+    .fz-barra i { display: block; height: 100%; background: var(--orange); border-radius: 6px; min-width: 2px; }
+    .fz-et b { text-align: right; }
+    .fz-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .fz-caixa { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+    .fz-caixa h3 { font-size: .92rem; margin: 0 0 8px; }
+    .fz-caixa ol { margin: 0; padding-left: 18px; font-size: .86rem; } .fz-caixa li { margin-bottom: 3px; }
+    .fz-caixa .n { color: var(--muted); }
+    .fz-resumo { font-size: .9rem; margin: 0 0 14px; }
+    @media (max-width: 640px) { .fz-et { grid-template-columns: 1fr 70px; } .fz-et .fz-barra { grid-column: 1 / -1; grid-row: 2; } }
   </style>
 </head>
 <body>
@@ -236,6 +250,7 @@
       <button type="button" class="aba" role="tab" data-aba="imoveis" aria-selected="true">Imóveis</button>
       <button type="button" class="aba" role="tab" data-aba="agenda" aria-selected="false">Agenda de visitas<span class="bolha" id="n-agd" hidden></span></button>
       <button type="button" class="aba" role="tab" data-aba="destinatarios" aria-selected="false">Destinatários dos e-mails</button>
+      <button type="button" class="aba" role="tab" data-aba="funil" aria-selected="false">Funil do site</button>
     </div>
 
     <section id="painel-agenda" hidden>
@@ -289,6 +304,20 @@
           <button type="button" class="btn btn-ghost" id="testar-dest">Enviar e-mail de teste</button>
           <button type="button" class="btn btn-primary" id="salvar-dest">Salvar destinatários</button></div>
         <div class="previa" id="dest-padrao"></div>
+      </div>
+    </section>
+
+    <section id="painel-funil" hidden>
+      <div class="ag-card">
+        <h2>Funil do site: como os visitantes navegam</h2>
+        <p class="sub">Visitas de quem aceitou os cookies (aba VISITAS da planilha, guardadas por 90 dias) e todos os cadastros do período.
+          Quem recusou os cookies não aparece nas visitas.</p>
+        <div class="fz-per" role="group" aria-label="Período">
+          <button type="button" class="sub-aba" data-dias="7" aria-selected="false">7 dias</button>
+          <button type="button" class="sub-aba" data-dias="30" aria-selected="true">30 dias</button>
+          <button type="button" class="sub-aba" data-dias="90" aria-selected="false">90 dias</button>
+        </div>
+        <div id="funil-corpo"><div class="carregando">Carregando…</div></div>
       </div>
     </section>
 
@@ -763,6 +792,8 @@
       $('painel-imoveis').hidden = b.dataset.aba !== 'imoveis';
       $('painel-agenda').hidden = b.dataset.aba !== 'agenda';
       $('painel-destinatarios').hidden = b.dataset.aba !== 'destinatarios';
+      $('painel-funil').hidden = b.dataset.aba !== 'funil';
+      if (b.dataset.aba === 'funil') carregarFunil();
       if (b.dataset.aba === 'destinatarios' && !destSujo) carregarDestinatarios();
       if (b.dataset.aba === 'agenda') carregarAgenda();
     }));
@@ -1003,6 +1034,49 @@
       lista.forEach(d => $('lista-dest').appendChild(linhaDest(d)));
       vazioDest(); desenharPadrao();
     }
+    // ── Funil do site (aba VISITAS) ─────────────────────
+    let funilDias = 30;
+    async function carregarFunil() {
+      $('funil-corpo').innerHTML = '<div class="carregando">Carregando…</div>';
+      try {
+        const r = await api('adm_funil', { dias: funilDias });
+        if (!r.ok) throw new Error(r.erro === 'acao_desconhecida'
+          ? 'O Apps Script ainda está na versão antiga. Publique o código novo (Gerenciar implantações → lápis → Nova versão).'
+          : 'Não foi possível carregar o funil.');
+        desenharFunil(r);
+      } catch (err) {
+        $('funil-corpo').innerHTML = '<div class="vazio">' + esc(err.message) + '</div>';
+      }
+    }
+    function desenharFunil(r) {
+      const f = r.funil, base = Math.max(1, f.visitas);
+      const etapas = [
+        ['Visitas', f.visitas], ['Ficaram 10 s ou mais', f.ativas10s], ['Rolaram metade da página', f.rolaram50],
+        ['Olharam as fotos', f.viramFotos], ['Tocaram em alguma pergunta', f.interagiram], ['Usaram o simulador', f.simularam],
+        ['Abriram o formulário', f.abriramFormulario], ['Enviaram o cadastro', f.enviaram]
+      ];
+      const lista = (titulo, itens, sufixo) => '<div class="fz-caixa"><h3>' + esc(titulo) + '</h3>' + (itens && itens.length
+        ? '<ol>' + itens.map(x => '<li>' + esc(x.rotulo) + ' <span class="n">· ' + x.n + (sufixo || '') + '</span></li>').join('') + '</ol>'
+        : '<p class="n" style="margin:0;font-size:.86rem">Sem dados ainda.</p>') + '</div>';
+      $('funil-corpo').innerHTML =
+        '<p class="fz-resumo"><b>' + f.visitantes + '</b> visitantes, <b>' + f.visitas + '</b> visitas e <b>' + r.cadastros + '</b> cadastros nos últimos ' + r.dias + ' dias' +
+          (r.cadastros ? ' (' + r.cadastrosComNavegacao + ' com dados de navegação no dossiê)' : '') + '.</p>' +
+        '<div class="fz-etapas">' + etapas.map(([rot, n]) =>
+          '<div class="fz-et"><span>' + esc(rot) + '</span><div class="fz-barra"><i style="width:' + Math.round(n / base * 100) + '%"></i></div><b>' + n +
+          (f.visitas ? ' <small class="n">(' + Math.round(n / base * 100) + '%)</small>' : '') + '</b></div>').join('') + '</div>' +
+        '<div class="fz-grade">' +
+          lista('O que faltou (quem saiu)', r.oQueFaltou) + lista('Origem do acesso', r.origem) + lista('Aparelho', r.dispositivo) +
+          lista('Cidade aproximada', r.cidade) + lista('O que mais importa', r.oQueImporta) + lista('Quem vai morar', r.quemVaiMorar) +
+          lista('Este ou aquele', r.esteOuAquele) + lista('Tempo médio por parte da página', r.tempoMedioPorParte, ' s') +
+          lista('Botões vistos e não clicados', r.viuSemClicar) +
+        '</div>';
+    }
+    document.querySelectorAll('.fz-per .sub-aba').forEach(b => b.addEventListener('click', () => {
+      funilDias = Number(b.dataset.dias);
+      document.querySelectorAll('.fz-per .sub-aba').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+      carregarFunil();
+    }));
+
     async function carregarDestinatarios() {
       $('lista-dest').innerHTML = '<div class="carregando">Carregando…</div>';
       try {

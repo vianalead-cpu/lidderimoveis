@@ -7,7 +7,26 @@
 // Uso nas páginas:  LIDDER_EVENTO('ver_imovel', { codigo, titulo, preco })
 // Eventos: ver_imovel, abrir_formulario, marcar_opcao, lead, agendamento,
 //          cadastro, whatsapp.
+//
+// Consentimento (aviso de cookies de /assets/comportamento.js): as ferramentas
+// só são carregadas depois de "Aceitar". Eventos de antes ficam na fila e são
+// enviados ao aceitar; com "Só o essencial" nada é carregado nem enviado.
 (function () {
+  var consent = '';
+  try { consent = localStorage.getItem('lidder_consentimento') || ''; } catch (e) {}
+  var fila = [];
+  if (consent !== 'sim') {
+    window.LIDDER_EVENTO = function (nome, d) { if (consent !== 'nao' && fila.length < 50) fila.push([nome, d]); };
+    document.addEventListener('lidder:consentimento', function (e) {
+      consent = e.detail;
+      if (consent === 'sim') { ligar(); fila.forEach(function (x) { window.LIDDER_EVENTO(x[0], x[1]); }); }
+      fila = [];
+    });
+    return;
+  }
+  ligar();
+
+  function ligar() {
   var cfg = window.LIDDER_RASTREIO || {};
   var pixel = String(cfg.metaPixel || '').trim();
   var ga4 = String(cfg.ga4 || '').trim();
@@ -108,4 +127,5 @@
       if (clarityId) window.clarity('event', nome);
     } catch (e) { log('falhou', e); }
   };
+  }
 })();

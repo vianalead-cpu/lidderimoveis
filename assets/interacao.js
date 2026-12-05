@@ -1,0 +1,405 @@
+// Elementos que convidam o visitante a interagir (um toque, sem digitar) e
+// revelam o perfil dele para o MAX. As respostas ficam em LIDDER_CZ.resposta()
+// e vão junto com o cadastro (e, com consentimento, para a aba VISITAS).
+//
+//   1. "O que mais importa para você?"  → cartões de prioridade (até 3)
+//   2. Gostei / Não curti em cada foto  → ambientes que encantam ou incomodam
+//   3. Simulador de parcela             → capacidade de pagamento, se vai financiar
+//   4. "Quem vai morar?"                → composição da família
+//   5. "Este ou aquele?"                → estilo de vida e gosto
+//   6. Comparar lado a lado             → finalistas e critérios
+//   7. "O que faltou?" ao sair          → motivo de não avançar
+//   8. Tempo até o trabalho             → bairro de referência, rotina
+//
+// Depende de: /assets/comportamento.js (LIDDER_CZ) e /assets/mix.js (LIDDER_MIX).
+// A página avisa quando o imóvel está na tela com o evento "lidder:imovel".
+(function () {
+  'use strict';
+  var CZ = function () { return window.LIDDER_CZ || { resposta: function () {}, respostas: function () { return {}; }, marco: function () {} }; };
+  var MIX = function () { return window.LIDDER_MIX; };
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var resp = function (k) { return (CZ().respostas() || {})[k]; };
+  var evento = function (n, d) { try { window.LIDDER_EVENTO && window.LIDDER_EVENTO(n, d || {}); } catch (e) {} };
+  var imovel = null;
+
+  // ── Estilos ───────────────────────────────────────────
+  var css = document.createElement('style');
+  css.textContent = [
+    '.cz-bloco{margin:0 0 24px;background:#fff;border:1px solid var(--line,#e6e6e6);border-radius:16px;padding:16px}',
+    '.cz-bloco h2{font-size:1.02rem;margin:0 0 4px}.cz-bloco .cz-sub{color:var(--muted,#666);font-size:.86rem;margin:0 0 12px}',
+    '.cz-grade{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}@media(max-width:420px){.cz-grade{grid-template-columns:repeat(2,1fr)}}',
+    '.cz-card{border:1.5px solid var(--line,#e6e6e6);background:#fff;border-radius:12px;padding:10px 8px;cursor:pointer;text-align:center;font-weight:600;font-size:.86rem;color:#333;display:grid;gap:4px;justify-items:center}',
+    '.cz-card .ic{font-size:1.35rem;line-height:1}.cz-card[aria-pressed="true"]{border-color:var(--orange,#EF6236);background:var(--orange-soft,#fff1ec);color:var(--orange-ink,#C2431B)}',
+    '.cz-card .ord{font-size:.7rem;background:var(--orange,#EF6236);color:#fff;border-radius:99px;padding:0 6px;min-width:18px}',
+    '.cz-ok{margin:10px 0 0;font-size:.86rem;color:var(--ok,#1f9d63);font-weight:600}',
+    '.cz-chips{display:flex;flex-wrap:wrap;gap:8px}',
+    '.cz-chip{font-size:.86rem;padding:8px 13px;border-radius:99px;cursor:pointer;border:1px solid var(--line,#e6e6e6);background:#fff;color:#3a3a3a}',
+    '.cz-chip[aria-pressed="true"]{background:var(--orange-soft,#fff1ec);border-color:var(--orange,#EF6236);color:var(--orange-ink,#C2431B);font-weight:600}',
+    '.cz-par{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:stretch}.cz-par .ou{align-self:center;font-weight:700;color:var(--muted,#666);font-size:.8rem}',
+    '.cz-par .cz-card{padding:14px 10px;font-size:.9rem}.cz-prog{font-size:.78rem;color:var(--muted,#666);margin-top:8px;text-align:center}',
+    '.cz-reage{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;z-index:3}',
+    '.cz-reage button{border:0;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;font-size:.8rem;font-weight:600;padding:6px 10px;cursor:pointer;backdrop-filter:blur(4px)}',
+    '.cz-reage button[aria-pressed="true"]{background:#fff;color:var(--orange-ink,#C2431B)}',
+    '.cz-sim-abrir{background:none;border:0;padding:0;margin:6px 0 0;color:var(--orange-ink,#C2431B);font-weight:700;cursor:pointer;font-size:.9rem;text-decoration:underline}',
+    '.cz-sim{margin:10px 0 4px;background:#fafafa;border:1px solid var(--line,#e6e6e6);border-radius:14px;padding:14px}',
+    '.cz-sim label{display:block;font-size:.84rem;color:#444;margin:8px 0 2px}.cz-sim input[type=range]{width:100%;accent-color:var(--orange,#EF6236)}',
+    '.cz-sim .res{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:.86rem;flex-wrap:wrap}.cz-sim .res b{font-size:1.15rem;color:var(--ink,#262626)}',
+    '.cz-sim .nota{font-size:.74rem;color:var(--muted,#666);margin:8px 0 0}',
+    '.cz-trab{margin-top:14px;border-top:1px solid var(--line,#e6e6e6);padding-top:12px}.cz-trab .lin{display:flex;gap:8px;flex-wrap:wrap}',
+    '.cz-trab input{flex:1;min-width:170px;border:1px solid #d0d0d0;border-radius:10px;padding:9px 12px}',
+    '.cz-btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;background:var(--charcoal,#404040);color:#fff;cursor:pointer}',
+    '.cz-comparar{width:100%;border:1.5px solid var(--charcoal,#404040);background:#fff;color:var(--charcoal,#404040);border-radius:12px;padding:11px;font-weight:700;cursor:pointer}',
+    '.cz-modal{position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:12px}',
+    '.cz-modal .cx{background:#fff;border-radius:16px;max-width:900px;width:100%;max-height:90vh;overflow:auto;padding:16px}',
+    '.cz-modal table{border-collapse:collapse;width:100%;font-size:.86rem}.cz-modal td,.cz-modal th{border-bottom:1px solid #eee;padding:8px;text-align:left;vertical-align:top}',
+    '.cz-modal th{font-size:.8rem;color:#666;font-weight:600;width:110px}.cz-modal img{width:100%;max-width:200px;aspect-ratio:3/2;object-fit:cover;border-radius:8px}',
+    '.cz-modal .fim{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}',
+    '.cz-sair{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:9997;max-width:460px;margin:0 auto;background:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.25);border:1px solid #eee}',
+    '@media(min-width:980px){.cz-sair{bottom:20px}}',
+    '.cz-sair h3{margin:0 0 8px;font-size:1rem}.cz-sair .x{position:absolute;right:8px;top:6px;border:0;background:none;font-size:1.3rem;cursor:pointer;color:#888}'
+  ].join('\n');
+  document.head.appendChild(css);
+
+  function secao(id, nomeCz, titulo, sub) {
+    var s = document.createElement('section');
+    s.className = 'cz-bloco'; s.id = id; s.setAttribute('data-cz', nomeCz);
+    s.innerHTML = '<h2>' + esc(titulo) + '</h2>' + (sub ? '<p class="cz-sub">' + esc(sub) + '</p>' : '');
+    return s;
+  }
+  function depois(ref, el) { if (ref && ref.parentNode) ref.parentNode.insertBefore(el, ref.nextSibling); }
+
+  // ── 1. O que mais importa para você? ──────────────────
+  var CARTOES = [['🏠', 'Espaço'], ['🛡️', 'Segurança'], ['📍', 'Localização'], ['🏊', 'Lazer'], ['✨', 'Acabamento'], ['💰', 'Preço']];
+  function montarPrioridades() {
+    if ($('cz-prio')) return;
+    var s = secao('cz-prio', 'prioridades_cartoes', 'O que mais importa para você?', 'Toque em até 3, na ordem de importância. Assim o especialista prepara a visita do seu jeito.');
+    var grade = document.createElement('div'); grade.className = 'cz-grade';
+    var ok = document.createElement('p'); ok.className = 'cz-ok'; ok.hidden = true;
+    var sel = (resp('prioridadesCartoes') || []).slice();
+    var desenhar = function () {
+      grade.querySelectorAll('.cz-card').forEach(function (b) {
+        var i = sel.indexOf(b.dataset.v);
+        b.setAttribute('aria-pressed', String(i >= 0));
+        b.querySelector('.ord').textContent = i >= 0 ? i + 1 : '';
+        b.querySelector('.ord').hidden = i < 0;
+      });
+      ok.hidden = !sel.length;
+      ok.textContent = sel.length ? '✓ Anotado: ' + sel.join(', ') + '. Vamos destacar isso no seu atendimento.' : '';
+    };
+    CARTOES.forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'cz-card'; b.dataset.v = c[1]; b.setAttribute('data-cz-clique', 'prioridade_' + c[1]);
+      b.innerHTML = '<span class="ic" aria-hidden="true">' + c[0] + '</span><span>' + c[1] + '</span><span class="ord" hidden></span>';
+      b.addEventListener('click', function () {
+        var i = sel.indexOf(c[1]);
+        if (i >= 0) sel.splice(i, 1); else { if (sel.length >= 3) sel.shift(); sel.push(c[1]); }
+        CZ().resposta('prioridadesCartoes', sel.slice());
+        desenhar();
+      });
+      grade.appendChild(b);
+    });
+    s.appendChild(grade); s.appendChild(ok);
+    depois($('im-pronto-box'), s);
+    desenhar();
+  }
+
+  // ── 2. Gostei / Não curti em cada foto ────────────────
+  function fotoAtual() {
+    var t = $('im-trilho'); if (!t || !t.children.length) return 0;
+    return Math.round(t.scrollLeft / Math.max(1, t.clientWidth));
+  }
+  function montarReacoes() {
+    var g = $('im-galeria'); if (!g || g.querySelector('.cz-reage')) return;
+    var box = document.createElement('div'); box.className = 'cz-reage';
+    box.innerHTML = '<button type="button" data-r="gostei" data-cz-clique="foto_gostei" aria-pressed="false">♥ Gostei</button>' +
+      '<button type="button" data-r="nao" data-cz-clique="foto_nao_curti" aria-pressed="false">Não curti</button>';
+    var chave = function () { return (imovel && imovel.codigo || '') + '#' + (fotoAtual() + 1); };
+    var desenhar = function () {
+      var r = (resp('reacoesFotos') || {})[chave()] || '';
+      box.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.r === r)); });
+    };
+    box.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var todas = Object.assign({}, resp('reacoesFotos') || {}), k = chave();
+        if (todas[k] === b.dataset.r) delete todas[k]; else todas[k] = b.dataset.r;
+        var ks = Object.keys(todas); if (ks.length > 30) delete todas[ks[0]];
+        CZ().resposta('reacoesFotos', todas);
+        desenhar();
+      });
+    });
+    g.appendChild(box);
+    var t = $('im-trilho'), raf;
+    if (t) t.addEventListener('scroll', function () { cancelAnimationFrame(raf); raf = requestAnimationFrame(desenhar); }, { passive: true });
+    desenhar();
+  }
+
+  // ── 3. Simulador de parcela ───────────────────────────
+  var TAXA_ANO = 0.115; // ilustrativa
+  var brl = function (v) { return 'R$ ' + Math.round(v).toLocaleString('pt-BR'); };
+  function montarSimulador() {
+    var precoBox = $('im-preco-box');
+    if (!precoBox || !imovel || !imovel.preco) return;
+    var abrir = $('cz-sim-abrir'), painel = $('cz-sim');
+    if (!abrir) {
+      abrir = document.createElement('button');
+      abrir.type = 'button'; abrir.id = 'cz-sim-abrir'; abrir.className = 'cz-sim-abrir'; abrir.setAttribute('data-cz-clique', 'simular_parcela');
+      abrir.textContent = 'Simular parcela';
+      painel = document.createElement('div'); painel.id = 'cz-sim'; painel.className = 'cz-sim'; painel.hidden = true; painel.setAttribute('data-cz', 'simulador');
+      depois(precoBox, abrir); depois(abrir, painel);
+      abrir.addEventListener('click', function () {
+        painel.hidden = !painel.hidden;
+        abrir.textContent = painel.hidden ? 'Simular parcela' : 'Fechar simulação';
+        if (!painel.hidden) CZ().marco('abriu_simulador');
+      });
+    }
+    var s0 = resp('simulacao') || {};
+    painel.innerHTML =
+      '<div class="cz-chips" role="group" aria-label="Forma de pagamento">' +
+        ['Vou financiar', 'À vista', 'Ainda não sei'].map(function (t) { return '<button type="button" class="cz-chip" data-f="' + t + '" aria-pressed="' + (s0.forma === t) + '">' + t + '</button>'; }).join('') + '</div>' +
+      '<div class="cz-fin"><label for="cz-entrada">Entrada: <b id="cz-entrada-v"></b></label><input type="range" id="cz-entrada" min="10" max="90" step="5" value="' + (s0.entradaPct || 20) + '">' +
+      '<label for="cz-prazo">Prazo: <b id="cz-prazo-v"></b></label><input type="range" id="cz-prazo" min="5" max="35" step="5" value="' + (s0.prazoAnos || 30) + '">' +
+      '<div class="res"><span>Parcela estimada<br><b id="cz-parcela"></b></span><span>Valor financiado<br><b id="cz-financiado"></b></span></div>' +
+      '<p class="nota">Simulação ilustrativa (tabela Price, taxa de 11,5% ao ano, sem seguros e taxas). O especialista simula com o seu banco.</p></div>';
+    var ent = painel.querySelector('#cz-entrada'), prz = painel.querySelector('#cz-prazo'), forma = s0.forma || '', mexeu = s0.ajustes || 0, timer;
+    var calc = function (gravar) {
+      var preco = imovel.preco, e = Number(ent.value), n = Number(prz.value) * 12;
+      var fin = preco * (1 - e / 100), i = Math.pow(1 + TAXA_ANO, 1 / 12) - 1;
+      var parcela = fin * i / (1 - Math.pow(1 + i, -n));
+      painel.querySelector('#cz-entrada-v').textContent = e + '% (' + brl(preco * e / 100) + ')';
+      painel.querySelector('#cz-prazo-v').textContent = prz.value + ' anos';
+      painel.querySelector('#cz-parcela').textContent = brl(parcela) + '/mês';
+      painel.querySelector('#cz-financiado').textContent = brl(fin);
+      painel.querySelector('.cz-fin').hidden = forma === 'À vista';
+      if (gravar) {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          CZ().resposta('simulacao', { imovel: imovel.codigo, forma: forma, entradaPct: e, entradaValor: Math.round(preco * e / 100), prazoAnos: Number(prz.value), parcela: Math.round(parcela), ajustes: mexeu });
+        }, 600);
+      }
+    };
+    [ent, prz].forEach(function (r) { r.addEventListener('input', function () { mexeu++; calc(true); }); });
+    painel.querySelectorAll('.cz-chip').forEach(function (b) {
+      b.addEventListener('click', function () {
+        forma = forma === b.dataset.f ? '' : b.dataset.f;
+        painel.querySelectorAll('.cz-chip').forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.f === forma)); });
+        calc(true);
+      });
+    });
+    calc(false);
+  }
+
+  // ── 4. Quem vai morar? ────────────────────────────────
+  var MORAR = ['Só eu', 'Casal', 'Filhos pequenos', 'Filhos adolescentes', 'Pais ou idosos', 'Pets', 'É para investir'];
+  function montarMorar() {
+    if ($('cz-morar')) return;
+    var s = secao('cz-morar', 'quem_vai_morar', 'Quem vai morar com você?', 'Toque em todos que se aplicam.');
+    var box = document.createElement('div'); box.className = 'cz-chips';
+    var ok = document.createElement('p'); ok.className = 'cz-ok'; ok.hidden = true;
+    var sel = (resp('quemVaiMorar') || []).slice();
+    MORAR.forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'cz-chip'; b.textContent = t; b.setAttribute('aria-pressed', String(sel.indexOf(t) >= 0));
+      b.setAttribute('data-cz-clique', 'morar_' + t);
+      b.addEventListener('click', function () {
+        var i = sel.indexOf(t);
+        if (i >= 0) sel.splice(i, 1);
+        else {
+          if (t === 'Só eu') sel = sel.filter(function (x) { return x !== 'Casal'; });
+          if (t === 'Casal') sel = sel.filter(function (x) { return x !== 'Só eu'; });
+          sel.push(t);
+        }
+        box.querySelectorAll('.cz-chip').forEach(function (x) { x.setAttribute('aria-pressed', String(sel.indexOf(x.textContent) >= 0)); });
+        CZ().resposta('quemVaiMorar', sel.slice());
+        ok.hidden = !sel.length; ok.textContent = '✓ Anotado. O especialista vai pensar nos espaços para ' + (sel.length === 1 && sel[0] === 'Só eu' ? 'você' : 'todos') + '.';
+      });
+      box.appendChild(b);
+    });
+    s.appendChild(box); s.appendChild(ok);
+    depois($('im-dest-box'), s);
+  }
+
+  // ── 5. Este ou aquele? ────────────────────────────────
+  var PARES = [
+    ['cozinha', ['🍳', 'Cozinha aberta, integrada à sala'], ['🚪', 'Cozinha fechada, separada']],
+    ['espaco', ['🏊', 'Mais lazer no condomínio'], ['🛋️', 'Mais espaço dentro de casa']],
+    ['andar', ['🌇', 'Andar alto, com vista'], ['🚶', 'Andar baixo, saída rápida']],
+    ['rotina', ['🚗', 'Perto do trabalho e da escola'], ['🌳', 'Bairro mais tranquilo, mesmo mais longe']]
+  ];
+  function montarEstOuAquele() {
+    if ($('cz-eoa')) return;
+    var s = secao('cz-eoa', 'este_ou_aquele', 'Este ou aquele?', 'Escolha rápida: qual combina mais com você?');
+    var area = document.createElement('div'), prog = document.createElement('div'); prog.className = 'cz-prog';
+    var esc_ = Object.assign({}, resp('esteOuAquele') || {});
+    var i = PARES.findIndex ? PARES.findIndex(function (p) { return !esc_[p[0]]; }) : 0;
+    var desenhar = function () {
+      if (i < 0 || i >= PARES.length) {
+        area.innerHTML = '<p class="cz-ok">✓ Obrigado! Suas escolhas: ' + PARES.map(function (p) { return esc(esc_[p[0]] || ''); }).filter(String).join(' · ') + '.</p>' +
+          '<button type="button" class="cz-sim-abrir" data-refazer>Refazer</button>';
+        area.querySelector('[data-refazer]').addEventListener('click', function () { i = 0; desenhar(); });
+        prog.textContent = '';
+        return;
+      }
+      var p = PARES[i];
+      area.innerHTML = '<div class="cz-par">' +
+        '<button type="button" class="cz-card" data-cz-clique="eoa_' + p[0] + '_a" aria-pressed="' + (esc_[p[0]] === p[1][1]) + '"><span class="ic" aria-hidden="true">' + p[1][0] + '</span><span>' + esc(p[1][1]) + '</span></button>' +
+        '<span class="ou">ou</span>' +
+        '<button type="button" class="cz-card" data-cz-clique="eoa_' + p[0] + '_b" aria-pressed="' + (esc_[p[0]] === p[2][1]) + '"><span class="ic" aria-hidden="true">' + p[2][0] + '</span><span>' + esc(p[2][1]) + '</span></button></div>';
+      prog.textContent = (i + 1) + ' de ' + PARES.length;
+      area.querySelectorAll('.cz-card').forEach(function (b, k) {
+        b.addEventListener('click', function () {
+          esc_[p[0]] = p[k + 1][1];
+          CZ().resposta('esteOuAquele', Object.assign({}, esc_));
+          b.setAttribute('aria-pressed', 'true');
+          setTimeout(function () { i++; desenhar(); }, 250);
+        });
+      });
+    };
+    s.appendChild(area); s.appendChild(prog);
+    depois($('im-lazer-box'), s);
+    desenhar();
+  }
+
+  // ── 8. Tempo até o trabalho ───────────────────────────
+  function montarTrabalho() {
+    var box = $('im-localizacao-box'); if (!box || !imovel) return;
+    var ant = $('cz-trab'); if (ant) ant.remove();
+    var destino = [((imovel.pagina || {}).local || ''), 'Goiânia-GO'].filter(String).join(', ');
+    var t0 = resp('trabalho') || {};
+    var d = document.createElement('div'); d.className = 'cz-trab'; d.id = 'cz-trab'; d.setAttribute('data-cz', 'trajeto');
+    d.innerHTML = '<b>Quanto tempo até o seu trabalho?</b><p class="cz-sub" style="margin:2px 0 8px">Digite o bairro ou o local e veja o trajeto no mapa.</p>' +
+      '<div class="lin"><input type="text" id="cz-trab-local" maxlength="60" placeholder="Ex.: Setor Bueno" value="' + esc(t0.local || '') + '" aria-label="Bairro ou local do trabalho">' +
+      '<button type="button" class="cz-btn" id="cz-trab-ir" data-cz-clique="ver_trajeto">Ver trajeto</button></div>' +
+      '<div class="cz-chips" style="margin-top:8px"><button type="button" class="cz-chip" id="cz-trab-casa" aria-pressed="' + (!!t0.remoto) + '" data-cz-clique="trabalho_em_casa">Trabalho de casa</button></div>';
+    box.appendChild(d);
+    var inp = d.querySelector('#cz-trab-local');
+    inp.addEventListener('change', function () {
+      var local = inp.value.trim().slice(0, 60), t = resp('trabalho') || {};
+      if (local) CZ().resposta('trabalho', { local: local, remoto: !!t.remoto, abriuMapa: !!t.abriuMapa });
+    });
+    d.querySelector('#cz-trab-ir').addEventListener('click', function () {
+      var local = inp.value.trim().slice(0, 60);
+      if (!local) { inp.focus(); return; }
+      CZ().resposta('trabalho', { local: local, remoto: false, abriuMapa: true });
+      window.open('https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(local + ', Goiânia-GO') + '&destination=' + encodeURIComponent(destino) + '&travelmode=driving', '_blank', 'noopener');
+    });
+    d.querySelector('#cz-trab-casa').addEventListener('click', function (e) {
+      var on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+      e.currentTarget.setAttribute('aria-pressed', String(on));
+      CZ().resposta('trabalho', { local: inp.value.trim().slice(0, 60), remoto: on, abriuMapa: !!(resp('trabalho') || {}).abriuMapa });
+    });
+  }
+
+  // ── 6. Comparar lado a lado ───────────────────────────
+  function marcados() {
+    return Array.prototype.map.call(document.querySelectorAll('.op.marcado'), function (c) { return c.dataset.codigo; });
+  }
+  function montarComparar() {
+    var box = $('revisar-box'); if (!box || $('cz-comparar')) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.id = 'cz-comparar'; b.className = 'cz-comparar'; b.setAttribute('data-cz-clique', 'comparar');
+    b.textContent = 'Comparar lado a lado';
+    box.insertBefore(b, box.querySelector('.desmarcar'));
+    var atualizar = function () { var n = marcados().length + (imovel ? 1 : 0); b.hidden = n < 2; };
+    new MutationObserver(atualizar).observe($('lista-opcoes') || box, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    atualizar();
+    b.addEventListener('click', abrirComparacao);
+  }
+  function abrirComparacao() {
+    var M = MIX(); if (!M) return;
+    var cods = (imovel ? [imovel.codigo] : []).concat(marcados()).filter(function (c, i, a) { return a.indexOf(c) === i; }).slice(0, 4);
+    var ims = cods.map(function (c) { return M.porCodigo(c) || (imovel && imovel.codigo === c ? imovel : null); }).filter(Boolean);
+    CZ().resposta('comparou', cods);
+    evento('comparar', { codigos: cods });
+    var linha = function (rot, f) { return '<tr><th>' + rot + '</th>' + ims.map(function (i) { return '<td>' + f(i) + '</td>'; }).join('') + '</tr>'; };
+    var m = document.createElement('div'); m.className = 'cz-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Comparar imóveis');
+    m.setAttribute('data-cz', 'comparacao');
+    m.innerHTML = '<div class="cx"><h2 style="margin:0 0 10px;font-size:1.1rem">Comparar lado a lado</h2><div style="overflow-x:auto"><table>' +
+      linha('', function (i) { return '<img src="' + esc(M.foto(i.codigo)) + '" alt="">'; }) +
+      linha('Imóvel', function (i) { return '<b>' + esc(i.titulo) + '</b>' + (i.codigo === (imovel && imovel.codigo) ? '<br><small>(este anúncio)</small>' : ''); }) +
+      linha('Preço', function (i) { return M.precoHtml ? M.precoHtml(i) : esc(M.preco(i.preco)); }) +
+      linha('Área', function (i) { return i.area ? esc(i.area + ' m²') : '—'; }) +
+      linha('Quartos', function (i) { return esc(i.quartos || '—'); }) +
+      linha('Vagas', function (i) { return esc(i.vagas || '—'); }) +
+      linha('R$ por m²', function (i) { return i.area && i.preco ? esc(brl(i.preco / i.area)) : '—'; }) +
+      linha('Situação', function (i) { return esc([i.situacao, i.ocupacao].filter(Boolean).join(' · ') || '—'); }) +
+      linha('Destaque', function (i) { return esc(i.destaque || '—'); }) +
+      linha('Qual prefere?', function (i) { return '<button type="button" class="cz-chip" data-pref="' + esc(i.codigo) + '" aria-pressed="' + (resp('preferiuNaComparacao') === i.codigo) + '">Prefiro este</button>'; }) +
+      '</table></div><div class="fim"><button type="button" class="cz-btn" data-fechar>Fechar</button></div></div>';
+    var fechar = function () { m.remove(); document.removeEventListener('keydown', tecla); };
+    var tecla = function (e) { if (e.key === 'Escape') fechar(); };
+    m.addEventListener('click', function (e) { if (e.target === m || e.target.hasAttribute('data-fechar')) fechar(); });
+    m.querySelectorAll('[data-pref]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        CZ().resposta('preferiuNaComparacao', b.dataset.pref);
+        m.querySelectorAll('[data-pref]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      });
+    });
+    document.addEventListener('keydown', tecla);
+    document.body.appendChild(m);
+    m.querySelector('[data-fechar]').focus();
+  }
+
+  // ── 7. "O que faltou?" ao sair ────────────────────────
+  var CH_SAIR = 'lidder_cz_sair';
+  var FALTOU = ['Preço acima do que penso', 'Queria mais fotos ou vídeo', 'A localização não me atende', 'Tamanho ou quartos', 'Estou só olhando por enquanto', 'Prefiro falar com alguém'];
+  var formAberto = false, inicio = Date.now();
+  function podePerguntar() {
+    if (formAberto || $('cz-sair') || document.querySelector('.cz-modal')) return false;
+    if (document.querySelector('#card.done')) return false;
+    var ult = 0; try { ult = Number(localStorage.getItem(CH_SAIR) || sessionStorage.getItem(CH_SAIR) || 0); } catch (e) {}
+    return Date.now() - ult > 3 * 864e5 && Date.now() - inicio > 20000;
+  }
+  function perguntarSaida(gatilho) {
+    if (!podePerguntar()) return;
+    try { localStorage.setItem(CH_SAIR, String(Date.now())); } catch (e) { try { sessionStorage.setItem(CH_SAIR, String(Date.now())); } catch (e2) {} }
+    CZ().marco('perguntouOQueFaltou', gatilho);
+    var d = document.createElement('div'); d.className = 'cz-sair'; d.id = 'cz-sair'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'O que faltou?');
+    d.innerHTML = '<button type="button" class="x" aria-label="Fechar">×</button><h3>Antes de ir: o que faltou para você?</h3><div class="cz-chips">' +
+      FALTOU.map(function (t) { return '<button type="button" class="cz-chip">' + esc(t) + '</button>'; }).join('') + '</div>';
+    d.querySelector('.x').addEventListener('click', function () { CZ().marco('fechouOQueFaltou'); d.remove(); });
+    d.querySelectorAll('.cz-chip').forEach(function (b) {
+      b.addEventListener('click', function () {
+        CZ().resposta('oQueFaltou', b.textContent);
+        var outras = $('ver-opcoes') && !$('mais').hidden && /Preço|Tamanho|localização/i.test(b.textContent);
+        d.innerHTML = '<h3>Obrigado! Isso ajuda muito.</h3>' + (outras
+          ? '<p style="margin:0 0 10px;font-size:.9rem">Temos outras opções que podem atender melhor.</p><button type="button" class="cz-btn" data-ver>Ver outras opções</button> '
+          : '') + '<button type="button" class="cz-chip" data-ok>Fechar</button>';
+        var ver = d.querySelector('[data-ver]');
+        if (ver) ver.addEventListener('click', function () { d.remove(); $('ver-opcoes').click(); });
+        d.querySelector('[data-ok]').addEventListener('click', function () { d.remove(); });
+      });
+    });
+    document.body.appendChild(d);
+  }
+  function ligarSaida() {
+    // Computador: o mouse sai pelo topo da janela (ir fechar a aba ou voltar).
+    document.addEventListener('mouseout', function (e) { if (!e.relatedTarget && e.clientY <= 0) perguntarSaida('mouse_saiu'); });
+    // Celular: 60 s ativo sem abrir o formulário e voltando para o topo.
+    var ativo = 0, ultY = window.scrollY;
+    setInterval(function () { if (!document.hidden) ativo++; }, 1000);
+    window.addEventListener('scroll', function () {
+      var y = window.scrollY;
+      if (ativo > 60 && y < 200 && ultY - y > 150 && matchMedia('(max-width: 979px)').matches) perguntarSaida('voltou_ao_topo');
+      ultY = y;
+    }, { passive: true });
+    document.querySelectorAll('[data-abrir-form]').forEach(function (b) { b.addEventListener('click', function () { formAberto = true; }); });
+  }
+
+  // ── Ligação com a página ──────────────────────────────
+  function montarTudo(im) {
+    imovel = im || imovel;
+    if (!imovel) return;
+    try { CZ().imovel(imovel.codigo); } catch (e) {}
+    montarPrioridades();
+    montarReacoes();
+    montarSimulador();
+    montarMorar();
+    montarEstOuAquele();
+    montarTrabalho();
+    montarComparar();
+  }
+  document.addEventListener('lidder:imovel', function (e) { montarTudo(e.detail); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligarSaida); else ligarSaida();
+})();
