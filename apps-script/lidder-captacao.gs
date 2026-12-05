@@ -150,7 +150,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.14';
+var VERSAO_CODIGO = '2026-12-05.15';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -3140,13 +3140,14 @@ function admFunil_(dias) {
 // ═══════════════════════════════════════════════════════════════
 // Corretores que atendem os clientes captados (aba RODIZIO: nome, telefone,
 // e-mail, ativo). Cada visita agendada pelo site recebe o próximo corretor
-// ATIVO da lista, em ordem (a vez fica em RODIZIO_ULTIMO nas Propriedades).
+// A ordem da aba é a FILA: o 1º ativo é o "da vez"; ao receber um cadastro,
+// vai para o fim da fila (o 2º passa a ser o da vez). Corretor novo entra no fim.
 // O ADM pode trocar o corretor de uma visita. Quando a visita é marcada como
 // REALIZADA, o corretor recebe por e-mail o link do RELATÓRIO DA VISITA
 // (página /relatorio/?k=<chave única da visita>, sem senha do ADM).
 
 var ABA_RODIZIO = 'RODIZIO';
-var CAB_RODIZIO = ['nome', 'telefone', 'email', 'ativo', 'atualizadoEm'];
+var CAB_RODIZIO = ['nome', 'telefone', 'email', 'ativo', 'atualizadoEm', 'ultimoClienteEm'];
 var MAX_RODIZIO = 30;
 var RELATORIO_LEMBRETE_HORAS = 20; // sem relatório depois disso: o teste diário lembra o corretor (1 vez)
 
@@ -3158,6 +3159,9 @@ function abaRodizio_() {
     aba.getRange(1, 1, 1, CAB_RODIZIO.length).setValues([CAB_RODIZIO])
       .setFontWeight('bold').setBackground('#EF6236').setFontColor('#ffffff');
     aba.setFrozenRows(1);
+  } else if (aba.getLastColumn() < CAB_RODIZIO.length) {
+    if (aba.getMaxColumns() < CAB_RODIZIO.length) aba.insertColumnsAfter(aba.getMaxColumns(), CAB_RODIZIO.length - aba.getMaxColumns());
+    aba.getRange(1, 1, 1, CAB_RODIZIO.length).setValues([CAB_RODIZIO]);
   }
   return aba;
 }
@@ -3173,7 +3177,8 @@ function listarRodizio_() {
         nome: String(r[0] || '').replace(/^'/, ''),
         telefone: String(r[1] || '').replace(/^'/, ''),
         email: String(r[2]).trim().toLowerCase(),
-        ativo: r[3] === true || /^(TRUE|SIM)$/i.test(String(r[3]))
+        ativo: r[3] === true || /^(TRUE|SIM)$/i.test(String(r[3])),
+        ultimoClienteEm: r[5] instanceof Date ? dataHora_(r[5]) : String(r[5] || '')
       };
     })
     .filter(function (c) { return RE_EMAIL_.test(c.email); });
@@ -3184,21 +3189,31 @@ function corretorPorEmail_(email) {
   return listarRodizio_().filter(function (c) { return c.email === email; })[0] || null;
 }
 
-// Próximo da vez (sem gravar): o ativo depois do último que recebeu visita.
+// Da vez (sem gravar): o 1º ativo da fila.
 function proximoDaVez_(lista) {
-  var ativos = (lista || listarRodizio_()).filter(function (c) { return c.ativo; });
-  if (!ativos.length) return null;
-  var ultimo = PropertiesService.getScriptProperties().getProperty('RODIZIO_ULTIMO') || '';
-  var i = -1;
-  for (var k = 0; k < ativos.length; k++) if (ativos[k].email === ultimo) i = k;
-  return ativos[(i + 1) % ativos.length];
+  return (lista || listarRodizio_()).filter(function (c) { return c.ativo; })[0] || null;
 }
 
-// Escolhe e grava a vez (chamar dentro do lock).
+// Pega o da vez e o manda para o fim da fila (chamar dentro do lock).
 function sortearCorretor_() {
-  var c = proximoDaVez_();
-  if (c) PropertiesService.getScriptProperties().setProperty('RODIZIO_ULTIMO', c.email);
+  var lista = listarRodizio_();
+  var c = proximoDaVez_(lista);
+  if (!c) return null;
+  c.ultimoClienteEm = dataHora_(new Date());
+  gravarFila_(lista.filter(function (x) { return x.email !== c.email; }).concat([c]));
   return c;
+}
+
+// Regrava a aba RODIZIO na ordem da fila.
+function gravarFila_(lista) {
+  var aba = abaRodizio_();
+  var ultima = aba.getLastRow();
+  if (ultima >= 2) aba.getRange(2, 1, ultima - 1, CAB_RODIZIO.length).clearContent();
+  if (!lista.length) return;
+  var agora = dataHora_(new Date());
+  aba.getRange(2, 1, lista.length, CAB_RODIZIO.length).setValues(lista.map(function (c) {
+    return [celulaSegura_(c.nome), "'" + c.telefone, celulaSegura_(c.email), c.ativo ? 'SIM' : 'NÃO', c.atualizadoEm || agora, c.ultimoClienteEm || ''];
+  }));
 }
 
 function admRodizio_() {
@@ -3227,15 +3242,20 @@ function admSalvarRodizio_(lista) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { ok: false, erro: 'servidor_ocupado' };
   try {
-    var aba = abaRodizio_();
-    var ultima = aba.getLastRow();
-    if (ultima >= 2) aba.getRange(2, 1, ultima - 1, CAB_RODIZIO.length).clearContent();
+    // A fila é do sistema: quem já estava mantém a posição atual (mesmo que a
+    // tela esteja desatualizada) e corretor novo entra no fim.
     var agora = dataHora_(new Date());
-    if (limpos.length) {
-      aba.getRange(2, 1, limpos.length, CAB_RODIZIO.length).setValues(limpos.map(function (c) {
-        return [celulaSegura_(c.nome), "'" + c.telefone, celulaSegura_(c.email), c.ativo ? 'SIM' : 'NÃO', agora];
-      }));
-    }
+    var novos = {};
+    limpos.forEach(function (c) { novos[c.email] = c; });
+    var fila = [];
+    listarRodizio_().forEach(function (x) {
+      var c = novos[x.email];
+      if (!c) return; // removido
+      c.ultimoClienteEm = x.ultimoClienteEm; c.atualizadoEm = agora;
+      fila.push(c); delete novos[x.email];
+    });
+    limpos.forEach(function (c) { if (novos[c.email]) { c.atualizadoEm = agora; fila.push(c); } });
+    gravarFila_(fila);
   } finally {
     lock.releaseLock();
   }
