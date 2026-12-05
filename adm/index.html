@@ -179,13 +179,17 @@
     .agd .quem a { color: #1a7f4b; font-weight: 600; font-size: .9rem; }
     .agd .st { font-size: .8rem; font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
     .agd .st.ok { color: var(--ok); }
+    .agd .st.conf { color: #2563eb; }
+    .agd .xx { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--danger); color: #fff; font-size: .75rem; }
+    .agd-acoes .btn .ck, .agd-acoes .btn .xx { width: 18px; height: 18px; font-size: .68rem; }
     .agd .st.cancel { color: var(--danger); }
-    .agd .st.erro { color: var(--warn); }
+    .agd .st.erro { color: var(--danger); }
     .agd .ck { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ok); color: #fff; font-size: .8rem; }
     .agd-acoes { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
     .agd-acoes .btn { padding: 7px 10px; font-size: .82rem; }
     .agd-acoes .b-ok { border-color: #bfe5d1; color: var(--ok); background: #f1faf5; }
     .agd-acoes .b-ok:hover { background: var(--ok); color: #fff; border-color: var(--ok); }
+    .agd-acoes .b-conf { border-color: #c7d7fb; color: #2563eb; background: #f3f7ff; }
     .agd .atraso { color: var(--warn); font-weight: 700; }
     .sub-abas { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; border-bottom: 1px solid var(--line); }
     .sub-aba { border: 0; background: none; padding: 9px 12px; font: inherit; font-size: .9rem; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; }
@@ -256,7 +260,7 @@
     <section id="painel-agenda" hidden>
       <div class="ag-card">
         <h2>Agendamentos solicitados</h2>
-        <p class="sub">Pedidos feitos pelo site. Fale com o cliente pelo WhatsApp e marque o resultado: <b>Confirmada</b> (o horário continua reservado),
+        <p class="sub">Pedidos feitos pelo site. Fale com o cliente pelo WhatsApp e marque o resultado: <b>Realizada</b> ou <b>Confirmada</b> (o horário continua reservado),
           <b>Cancelada</b> ou <b>Erro no cadastro</b> (o horário volta a aparecer no site na hora). Depois de marcada, a visita vai para o histórico abaixo.</p>
         <div id="lista-agd"><div class="carregando">Carregando…</div></div>
       </div>
@@ -265,7 +269,8 @@
         <h2>Histórico de agendamentos</h2>
         <p class="sub">Visitas já marcadas. Nada é apagado: tudo continua também na planilha, aba AGENDAMENTOS.</p>
         <div class="sub-abas" role="tablist" id="hist-abas">
-          <button type="button" class="sub-aba" role="tab" data-st="CONFIRMADO" aria-selected="true">Confirmadas<span class="n" id="n-CONFIRMADO">0</span></button>
+          <button type="button" class="sub-aba" role="tab" data-st="REALIZADO" aria-selected="true">Realizadas<span class="n" id="n-REALIZADO">0</span></button>
+          <button type="button" class="sub-aba" role="tab" data-st="CONFIRMADO" aria-selected="false">Confirmadas<span class="n" id="n-CONFIRMADO">0</span></button>
           <button type="button" class="sub-aba" role="tab" data-st="CANCELADO" aria-selected="false">Canceladas<span class="n" id="n-CANCELADO">0</span></button>
           <button type="button" class="sub-aba" role="tab" data-st="ERRO_CADASTRO" aria-selected="false">Com erro no cadastro<span class="n" id="n-ERRO_CADASTRO">0</span></button>
         </div>
@@ -908,14 +913,16 @@
     }
 
     const ST_AG = {
-      CONFIRMADO: { rotulo: 'Confirmada', classe: 'ok', icone: '<span class="ck" aria-hidden="true">✓</span>',
+      REALIZADO: { rotulo: 'Realizada', classe: 'ok', icone: '<span class="ck" aria-hidden="true">✓</span>',
+        pergunta: 'Marcar como REALIZADA a visita de {q}?\n\nA visita vai para o histórico de realizadas.' },
+      CONFIRMADO: { rotulo: 'Confirmada', classe: 'conf', icone: '<span aria-hidden="true">👍</span>',
         pergunta: 'Marcar como CONFIRMADA a visita de {q}?\n\nO horário continua reservado e a visita vai para o histórico de confirmadas.' },
-      CANCELADO: { rotulo: 'Cancelada', classe: 'cancel', icone: '✕',
+      CANCELADO: { rotulo: 'Cancelada', classe: 'cancel', icone: '<span aria-hidden="true">👎</span>',
         pergunta: 'Marcar como CANCELADA a visita de {q}?\n\nO dia e o horário voltam a ficar disponíveis no site.' },
-      ERRO_CADASTRO: { rotulo: 'Erro no cadastro', classe: 'erro', icone: '⚠',
+      ERRO_CADASTRO: { rotulo: 'Erro no cadastro', classe: 'erro', icone: '<span class="xx" aria-hidden="true">✕</span>',
         pergunta: 'Marcar como ERRO NO CADASTRO a visita de {q}?\n\nO dia e o horário voltam a ficar disponíveis no site.' }
     };
-    let abaHist = 'CONFIRMADO';
+    let abaHist = 'REALIZADO';
 
     function linhaAgd(a, acoes) {
       const tel = String(a.telefone || '').replace(/\D/g, '');
@@ -932,15 +939,15 @@
 
     function botoesStatus(a, opcoes) {
       return '<div class="agd-acoes">' + opcoes.map(st =>
-        '<button type="button" class="btn btn-ghost' + (st === 'CONFIRMADO' ? ' b-ok' : '') + '" data-ag="' + esc(a.idAgendamento) + '" data-st="' + st + '">' +
-          (st === 'CONFIRMADO' ? '✓ ' : '') + ST_AG[st].rotulo + '</button>').join('') + '</div>';
+        '<button type="button" class="btn btn-ghost b-' + ST_AG[st].classe + '" data-ag="' + esc(a.idAgendamento) + '" data-st="' + st + '">' +
+          ST_AG[st].icone + ' ' + ST_AG[st].rotulo + '</button>').join('') + '</div>';
     }
 
     function desenharAgendamentos() {
       const pend = agendaDados.agendamentos.filter(a => a.status === 'SOLICITADO');
       $('n-agd').textContent = pend.length; $('n-agd').hidden = !pend.length;
       $('lista-agd').innerHTML = pend.length
-        ? pend.map(a => linhaAgd(a, botoesStatus(a, ['CONFIRMADO', 'CANCELADO', 'ERRO_CADASTRO']))).join('')
+        ? pend.map(a => linhaAgd(a, botoesStatus(a, ['REALIZADO', 'CONFIRMADO', 'CANCELADO', 'ERRO_CADASTRO']))).join('')
         : '<div class="vazio"><b>Nenhum agendamento aguardando</b>Os pedidos feitos no site aparecem aqui até serem marcados.</div>';
       desenharHistorico();
     }
@@ -955,7 +962,7 @@
         ? lista.map(a => linhaAgd(a,
             '<div class="agd-acoes"><span class="st ' + info.classe + '">' + info.icone + ' ' + info.rotulo +
               (a.statusEm || a.canceladoEm ? ' em ' + esc(a.statusEm || a.canceladoEm) : '') + '</span></div>' +
-            (a.status === 'CONFIRMADO' ? botoesStatus(a, ['CANCELADO']).replace('>Cancelada<', '>Cliente desistiu: cancelar<') : ''))).join('')
+            (a.status === 'CONFIRMADO' ? botoesStatus(a, ['REALIZADO', 'CANCELADO']).replace('Cancelada</button>', 'Cliente desistiu</button>') : ''))).join('')
         : '<div class="vazio"><b>Nenhuma visita aqui</b>As visitas marcadas como "' + info.rotulo.toLowerCase() + '" aparecem nesta aba.</div>';
     }
 
@@ -976,7 +983,7 @@
         if (!r.ok) throw new Error(r.erro === 'acao_desconhecida'
           ? 'O Apps Script ainda está na versão antiga: publique a nova versão.'
           : 'Não foi possível salvar (' + r.erro + ').');
-        toast(st === 'CONFIRMADO' ? 'Visita confirmada ✓' : ST_AG[st].rotulo + ' · horário liberado no site');
+        toast(st === 'REALIZADO' ? 'Visita realizada ✓' : st === 'CONFIRMADO' ? 'Visita confirmada 👍' : ST_AG[st].rotulo + ' · horário liberado no site');
         abaHist = st;
         carregarAgenda();
       } catch (err) {
