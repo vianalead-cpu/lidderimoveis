@@ -26,32 +26,36 @@
   // ── Estilos ───────────────────────────────────────────
   var css = document.createElement('style');
   css.textContent = [
-    '.cz-bloco{margin:0 0 24px;background:#fff;border:1px solid var(--line,#e6e6e6);border-radius:16px;padding:16px}',
+    '.cz-bloco{margin:0 0 24px;background:var(--bg,#f3f3f3);border:0;border-radius:16px;padding:16px}',
     '.cz-bloco h2{font-size:1.02rem;margin:0 0 4px}.cz-bloco .cz-sub{color:var(--muted,#666);font-size:.86rem;margin:0 0 12px}',
     '.cz-grade{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}@media(max-width:420px){.cz-grade{grid-template-columns:repeat(2,1fr)}}',
-    '.cz-card{border:1.5px solid var(--line,#e6e6e6);background:#fff;border-radius:12px;padding:10px 8px;cursor:pointer;text-align:center;font-weight:600;font-size:.86rem;color:#333;display:grid;gap:4px;justify-items:center}',
+    '.cz-card{border:1.5px solid var(--orange-light,#F47A52);background:#fff;border-radius:12px;padding:10px 8px;cursor:pointer;text-align:center;font-weight:600;font-size:.86rem;color:#333;display:grid;gap:4px;justify-items:center}',
     '.cz-card .ic{font-size:1.35rem;line-height:1}.cz-card[aria-pressed="true"]{border-color:var(--orange,#EF6236);background:var(--orange-soft,#fff1ec);color:var(--orange-ink,#C2431B)}',
     '.cz-card .ord{font-size:.7rem;background:var(--orange,#EF6236);color:#fff;border-radius:99px;padding:0 6px;min-width:18px}',
     '.cz-ok{margin:10px 0 0;font-size:.86rem;color:var(--ok,#1f9d63);font-weight:600}',
     '.cz-chips{display:flex;flex-wrap:wrap;gap:8px}',
-    '.cz-chip{font-size:.86rem;padding:8px 13px;border-radius:99px;cursor:pointer;border:1px solid var(--line,#e6e6e6);background:#fff;color:#3a3a3a}',
+    '.cz-chip{font-size:.86rem;padding:8px 13px;border-radius:99px;cursor:pointer;border:1.5px solid var(--orange-light,#F47A52);background:#fff;color:#3a3a3a}',
     '.cz-chip[aria-pressed="true"]{background:var(--orange-soft,#fff1ec);border-color:var(--orange,#EF6236);color:var(--orange-ink,#C2431B);font-weight:600}',
     '.cz-par{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:stretch}.cz-par .ou{align-self:center;font-weight:700;color:var(--muted,#666);font-size:.8rem}',
     '.cz-par .cz-card{padding:14px 10px;font-size:.9rem}.cz-prog{font-size:.78rem;color:var(--muted,#666);margin-top:8px;text-align:center}',
     '.cz-reage{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;z-index:3}',
-    '.cz-reage button{border:0;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;font-size:.8rem;font-weight:600;padding:6px 10px;cursor:pointer;backdrop-filter:blur(4px)}',
-    '.cz-reage button[aria-pressed="true"]{background:#fff;color:var(--orange-ink,#C2431B)}',
-    '.cz-reage button{white-space:nowrap}.cz-reage.cz-op{left:8px;top:8px;bottom:auto;flex-wrap:nowrap}.cz-reage.cz-op button{font-size:.74rem;padding:5px 8px}',
+    '.cz-reage button{display:inline-flex;align-items:center;gap:5px;border:1.5px solid var(--orange,#EF6236);border-radius:99px;background:#fff;color:var(--orange,#EF6236);font-size:.8rem;font-weight:700;padding:6px 11px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18);transition:background .15s,color .15s,transform .1s}',
+    '.cz-reage button svg{width:15px;height:15px;flex-shrink:0}',
+    '.cz-reage button:active{transform:scale(.94)}',
+    '.cz-reage button[data-r="amei"][aria-pressed="true"]{background:#E8174B;border-color:#E8174B;color:#fff}',
+    '.cz-reage button[data-r="gostei"][aria-pressed="true"]{background:#F28C00;border-color:#F28C00;color:#fff}',
+    '.cz-reage button[data-r="nao"][aria-pressed="true"]{background:#5B6577;border-color:#5B6577;color:#fff}',
+    '.cz-reage button{white-space:nowrap}.cz-reage.cz-op{left:8px;top:8px;bottom:auto;flex-wrap:nowrap}.cz-reage.cz-op button{font-size:.74rem;padding:4px 8px}.cz-reage.cz-op button svg{width:13px;height:13px}',
     '.cz-foto1{position:relative}.cz-foto1 img{display:block;width:100%}',
     '@media(max-width:979px){#im-galeria .cz-reage{bottom:56px;left:12px}}',
-    '.cz-sim-abrir{background:none;border:0;padding:0;margin:6px 0 0;color:var(--orange-ink,#C2431B);font-weight:700;cursor:pointer;font-size:.9rem;text-decoration:underline}',
+    '.cz-sim-abrir{background:#fff;border:1.5px solid var(--orange-light,#F47A52);border-radius:99px;padding:7px 14px;margin:6px 0 0;color:var(--orange-ink,#C2431B);font-weight:700;cursor:pointer;font-size:.9rem}',
     '.cz-sim{margin:10px 0 4px;background:#fafafa;border:1px solid var(--line,#e6e6e6);border-radius:14px;padding:14px}',
     '.cz-sim label{display:block;font-size:.84rem;color:#444;margin:8px 0 2px}.cz-sim input[type=range]{width:100%;accent-color:var(--orange,#EF6236)}',
     '.cz-sim .res{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:.86rem;flex-wrap:wrap}.cz-sim .res b{font-size:1.15rem;color:var(--ink,#262626)}',
     '.cz-sim .nota{font-size:.74rem;color:var(--muted,#666);margin:8px 0 0}',
     '.cz-trab{margin-top:14px;border-top:1px solid var(--line,#e6e6e6);padding-top:12px}.cz-trab .lin{display:flex;gap:8px;flex-wrap:wrap}',
     '.cz-trab input{flex:1;min-width:170px;border:1px solid #d0d0d0;border-radius:10px;padding:9px 12px}',
-    '.cz-btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;background:var(--charcoal,#404040);color:#fff;cursor:pointer}',
+    '.cz-btn{border:2px solid var(--charcoal,#404040);border-radius:10px;padding:9px 14px;font-weight:700;background:var(--charcoal,#404040);color:#fff;cursor:pointer}',
     '.cz-comparar{width:100%;border:1.5px solid var(--charcoal,#404040);background:#fff;color:var(--charcoal,#404040);border-radius:12px;padding:11px;font-weight:700;cursor:pointer}',
     '.cz-modal{position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:12px}',
     '.cz-modal .cx{background:#fff;border-radius:16px;max-width:900px;width:100%;max-height:90vh;overflow:auto;padding:16px}',
@@ -108,7 +112,13 @@
   }
 
   // ── 2. Amei! / Gostei / Não curti em cada foto (isca e outras opções) ──
-  var REACOES = [['amei', '❤️ Amei!', 'foto_amei'], ['gostei', '👍 Gostei', 'foto_gostei'], ['nao', 'Não curti', 'foto_nao_curti']];
+  // Ícones em traço (cor do texto): laranja sem clicar, branco no botão colorido.
+  var ICO = function (d, cheio) { return '<svg viewBox="0 0 24 24" fill="' + (cheio ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
+  var REACOES = [
+    ['amei', ICO('<path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.6.7-1.4 2.2-2.6 4.3-2.6 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/>', true) + 'Amei!', 'foto_amei'],
+    ['gostei', ICO('<path d="M7 10v11H3V10h4zM7 10l4-7c1.7 0 2.8 1.3 2.5 3L13 9h6c1.3 0 2.2 1.2 1.9 2.4l-1.8 7.5c-.2 1.2-1.2 2.1-2.4 2.1H7"/>') + 'Gostei', 'foto_gostei'],
+    ['nao', ICO('<path d="M17 14V3h4v11h-4zM17 14l-4 7c-1.7 0-2.8-1.3-2.5-3l.5-3H5c-1.3 0-2.2-1.2-1.9-2.4l1.8-7.5C5.1 3.9 6.1 3 7.3 3H17"/>') + 'Não curti', 'foto_nao_curti']
+  ];
   function ligarReacoes(caixa, trilho, codigo, classe) {
     if (!caixa || !trilho || caixa.querySelector('.cz-reage')) return;
     var box = document.createElement('div'); box.className = 'cz-reage' + (classe ? ' ' + classe : '');
