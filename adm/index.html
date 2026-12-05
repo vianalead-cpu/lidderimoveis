@@ -259,6 +259,7 @@
     <div class="abas" role="tablist">
       <button type="button" class="aba" role="tab" data-aba="imoveis" aria-selected="true">Imóveis</button>
       <button type="button" class="aba" role="tab" data-aba="agenda" aria-selected="false">Agenda de visitas<span class="bolha" id="n-agd" hidden></span></button>
+      <button type="button" class="aba" role="tab" data-aba="horarios" aria-selected="false">Horários disponíveis</button>
       <button type="button" class="aba" role="tab" data-aba="destinatarios" aria-selected="false">Destinatários dos e-mails</button>
       <button type="button" class="aba" role="tab" data-aba="funil" aria-selected="false">Funil do site</button>
     </div>
@@ -283,7 +284,9 @@
         </div>
         <div id="lista-hist"></div>
       </div>
+    </section>
 
+    <section id="painel-horarios" hidden>
       <div class="ag-card">
         <h2>Horários disponíveis para visita</h2>
         <p class="sub">Ligue os dias e defina as faixas de horário. O site oferece uma visita a cada <b>45 minutos</b> dentro de cada faixa
@@ -805,11 +808,12 @@
       document.querySelectorAll('.aba').forEach(x => x.setAttribute('aria-selected', String(x === b)));
       $('painel-imoveis').hidden = b.dataset.aba !== 'imoveis';
       $('painel-agenda').hidden = b.dataset.aba !== 'agenda';
+      $('painel-horarios').hidden = b.dataset.aba !== 'horarios';
       $('painel-destinatarios').hidden = b.dataset.aba !== 'destinatarios';
       $('painel-funil').hidden = b.dataset.aba !== 'funil';
       if (b.dataset.aba === 'funil') carregarFunil();
       if (b.dataset.aba === 'destinatarios' && !destSujo) carregarDestinatarios();
-      if (b.dataset.aba === 'agenda') carregarAgenda();
+      if (b.dataset.aba === 'agenda' || b.dataset.aba === 'horarios') carregarAgenda();
     }));
 
     // ── Agenda de visitas ───────────────────────────────
