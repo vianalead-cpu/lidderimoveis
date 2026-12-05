@@ -210,7 +210,6 @@
     .agd-acoes .rel-pend { background: #fff6e5; color: #9a5b00; border: 1.5px solid #f3cf8a; border-radius: 8px; padding: 6px 10px; font-weight: 800; font-size: .8rem; letter-spacing: .02em; }
     .agd-acoes .b-reenviar { padding: 6px 10px; font-size: .8rem; color: var(--orange-ink); border-color: var(--orange); }
     .agd .corr { color: var(--muted); }
-    .agd .corr select { font-size: .82rem; padding: 3px 6px; border: 1.5px solid var(--orange); border-radius: 6px; background: #fff; color: var(--ink); max-width: 200px; }
     /* Destinatários */
     .dest-cab, .dest { display: grid; grid-template-columns: 1.2fr 1.5fr 1fr 74px 96px; gap: 8px; align-items: center; }
     .dest-cab { font-size: .76rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 0 0 6px; }
@@ -360,7 +359,7 @@
         <h2>Rodízio de atendimento</h2>
         <p class="sub">Corretores que atendem os clientes captados, em <b>fila automática</b>. Cada cadastro novo vai para o <b>1º da fila (DA VEZ)</b>,
           que em seguida passa para a última posição. Só ele recebe o <b>cadastro</b>, o <b>dossiê</b> e a <b>visita</b> daquele cliente.
-          Na Agenda dá para trocar o corretor de uma visita. Depois da visita, ele confirma se foi realizada e faz o <b>RELATÓRIO DA VISITA</b> pelo link do e-mail.</p>
+          O corretor é definido pela fila e não é alterado no ADM (na Agenda só se altera a data e a hora da visita). Depois da visita, ele confirma se foi realizada e faz o <b>RELATÓRIO DA VISITA</b> pelo link do e-mail.</p>
         <div class="rod-cab"><span></span><span>Nome</span><span>Celular (WhatsApp)</span><span>E-mail</span><span>Ativo</span><span></span></div>
         <div id="lista-rod"><div class="carregando">Carregando…</div></div>
         <div class="dest-acoes"><button type="button" class="btn btn-soft" id="add-rod">+ Adicionar corretor</button></div>
@@ -1053,16 +1052,9 @@
         '<small class="rel-st pend">Pedido enviado em ' + esc(a.confirmacaoPedidaEm) + (n ? ' · ' + n + (n === 1 ? ' lembrete' : ' lembretes') + ' (máx. 6, às 9 h)' : ' · lembretes às 9 h por até 6 dias') + '</small></div>';
     }
 
-    // Corretor do rodízio: dá para trocar enquanto a visita não terminou ou o relatório está pendente.
+    // Corretor da vez (fila do rodízio): definido pelo sistema, não é alterado no ADM.
     function corretorHtml(a) {
-      const lista = (agendaDados.corretores || []);
-      const podeTrocar = a.status === 'SOLICITADO' || a.status === 'CONFIRMADO' || (a.status === 'REALIZADO' && !a.relatorio);
-      if (!podeTrocar || !lista.length) return '<br><small class="corr">Corretor: <b>' + esc(a.corretor || 'sem corretor') + '</b></small>';
-      const opcoes = lista.filter(c => c.ativo || c.email === a.corretorEmail);
-      if (a.corretorEmail && !opcoes.some(c => c.email === a.corretorEmail)) opcoes.unshift({ nome: a.corretor, email: a.corretorEmail });
-      return '<br><small class="corr">Corretor: <select class="sel-corretor" data-corretor="' + esc(a.idAgendamento) + '" aria-label="Corretor da visita">' +
-        (a.corretorEmail ? '' : '<option value="">— escolher —</option>') +
-        opcoes.map(c => '<option value="' + esc(c.email) + '"' + (c.email === a.corretorEmail ? ' selected' : '') + '>' + esc(c.nome) + '</option>').join('') + '</select></small>';
+      return '<br><small class="corr">Corretor: <b>' + esc(a.corretor || 'sem corretor') + '</b></small>';
     }
 
     function desenharHistorico() {
@@ -1149,16 +1141,6 @@
       linha.appendChild(box);
     });
 
-    $('painel-agenda').addEventListener('change', async (ev) => {
-      const sel = ev.target.closest('select[data-corretor]'); if (!sel || !sel.value) return;
-      sel.disabled = true;
-      try {
-        const r = await api('adm_agendamento_corretor', { idAgendamento: sel.dataset.corretor, email: sel.value });
-        if (!r.ok) throw new Error(r.erro === 'acao_desconhecida' ? 'O Apps Script ainda está na versão antiga: publique a nova versão.' : 'Não foi possível trocar o corretor (' + r.erro + ').');
-        agendaDados = r; desenharAgendamentos();
-        toast('Corretor trocado' + (r.pedido && r.pedido.ok ? ' · pedido do relatório enviado para ' + r.pedido.para : ''));
-      } catch (err) { sel.disabled = false; toast(err.message); }
-    });
     $('painel-agenda').addEventListener('click', async (ev) => {
       const b = ev.target.closest('[data-reenviar]'); if (!b) return;
       b.disabled = true; const txt = b.textContent; b.textContent = 'Enviando…';
