@@ -52,9 +52,9 @@
 //   (lápis) → Versão: "Nova versão". Assim a URL /exec continua a mesma.
 //
 // RODÍZIO + RELATÓRIO DA VISITA:
-//   ADM → Destinatários → "Rodízio de atendimento" (aba RODIZIO): cada visita
-//   agendada recebe o próximo corretor ativo, em ordem (dá para trocar na
-//   Agenda). O corretor da vez também recebe o e-mail do cadastro e o dossiê
+//   ADM → Destinatários → "Rodízio de atendimento" (aba RODIZIO, fila): cada
+//   cadastro vai para o 1º ativo da fila, que passa para o fim (o corretor não
+//   é trocado no ADM; na Agenda só se altera data e hora). O corretor da vez também recebe o e-mail do cadastro e o dossiê
 //   daquele cliente (a lista de Destinatários virou "Gestores de Venda", que
 //   recebem todos). ADM → aba Corretores: painel de atendimentos e
 //   assertividade no uso da ferramenta. Marcada como REALIZADA, o corretor recebe por e-mail o link do
@@ -161,7 +161,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.20';
+var VERSAO_CODIGO = '2026-12-05.21';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -924,7 +924,6 @@ function rotaAdm_(d) {
   if (d.acao === 'adm_corretores') return admCorretores_(d.dias);
   if (d.acao === 'adm_rodizio_salvar') return admSalvarRodizio_(d.corretores);
   if (d.acao === 'adm_agendamento_remarcar') return admRemarcarAgendamento_(d.idAgendamento, d.data, d.hora);
-  if (d.acao === 'adm_agendamento_corretor') return admCorretorAgendamento_(d.idAgendamento, d.email);
   if (d.acao === 'adm_relatorio_reenviar') return admReenviarPedido_(d.idAgendamento);
   if (d.acao === 'adm_sair') {
     CacheService.getScriptCache().remove('adm_' + d.token);
@@ -1443,7 +1442,6 @@ function admAgenda_() {
     duracaoMin: AGENDA.DURACAO_MIN,
     hoje: Utilities.formatDate(new Date(), CONFIG.TZ, 'yyyy-MM-dd'),
     agendamentos: pendentes.concat(historico),
-    corretores: listarRodizio_().map(function (c) { return { nome: c.nome, email: c.email, ativo: c.ativo }; }),
     livres: horariosLivres_()
   };
 }
@@ -3425,7 +3423,7 @@ function admFunil_(dias) {
 // e-mail, ativo). Cada visita agendada pelo site recebe o próximo corretor
 // A ordem da aba é a FILA: o 1º ativo é o "da vez"; ao receber um cadastro,
 // vai para o fim da fila (o 2º passa a ser o da vez). Corretor novo entra no fim.
-// O ADM pode trocar o corretor de uma visita. Quando a visita é marcada como
+// O corretor não é trocado no ADM (Leo, 2026-12-05). Quando a visita é marcada como
 // REALIZADA, o corretor recebe por e-mail o link do RELATÓRIO DA VISITA
 // (página /relatorio/?k=<chave única da visita>, sem senha do ADM).
 
@@ -3570,104 +3568,6 @@ function gravarAgendamento_(aba, linha, campos) {
 function novaChaveRelatorio_() { return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 40); }
 function camposCorretor_(c) {
   return c ? { corretor: celulaSegura_(c.nome), corretorEmail: c.email, corretorFone: "'" + c.telefone } : { corretor: '', corretorEmail: '', corretorFone: '' };
-}
-
-// ADM troca o corretor de uma visita. Visita já realizada e ainda sem
-// relatório: o novo corretor recebe o pedido na hora.
-function admCorretorAgendamento_(id, email) {
-  var c = corretorPorEmail_(email);
-  if (!c) return { ok: false, erro: 'corretor_nao_encontrado' };
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(20000)) return { ok: false, erro: 'servidor_ocupado' };
-  var pedir = false;
-  try {
-    var aba = abaAgendamentos_();
-    var linha = linhaAgendamento_(aba, 'idAgendamento', id);
-    if (!linha) return { ok: false, erro: 'agendamento_nao_encontrado' };
-    var a = lerAgendamento_(aba, linha);
-    if (a.status === STATUS_AG.CANCELADO || a.status === STATUS_AG.ERRO_CADASTRO) return { ok: false, erro: 'status_ja_definido' };
-    gravarAgendamento_(aba, linha, camposCorretor_(c));
-    pedir = a.status === STATUS_AG.REALIZADO && !mapaRelatorios_()[a.idAgendamento];
-  } finally {
-    lock.releaseLock();
-  }
-  var r = admAgenda_();
-  if (pedir) r.pedido = pedirRelatorio_(id, false);
-  return r;
-}
-
-// ADM (gestores) muda a data e a hora de uma visita SOLICITADA ou CONFIRMADA.
-// O novo horário precisa estar livre no site; o antigo volta a ficar livre.
-// O corretor da visita é avisado por e-mail. A página do corretor (link do
-// e-mail) NÃO muda data: lá ele só responde se a visita aconteceu ou cancela.
-function admRemarcarAgendamento_(id, data, hora) {
-  data = String(data || '').trim(); hora = String(hora || '').trim();
-  if (!RE_DATA_.test(data) || !RE_HORA_.test(hora)) return { ok: false, erro: 'horario_invalido' };
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(20000)) return { ok: false, erro: 'servidor_ocupado' };
-  var antes;
-  try {
-    var aba = abaAgendamentos_();
-    var linha = linhaAgendamento_(aba, 'idAgendamento', id);
-    if (!linha) return { ok: false, erro: 'agendamento_nao_encontrado' };
-    var a = lerAgendamento_(aba, linha);
-    if (a.status !== STATUS_AG.SOLICITADO && a.status !== STATUS_AG.CONFIRMADO) return { ok: false, erro: 'status_ja_definido' };
-    if (a.data === data && a.hora === hora) return { ok: false, erro: 'mesmo_horario' };
-    var dia = horariosLivres_().filter(function (x) { return x.data === data; })[0];
-    if (!dia || dia.horarios.indexOf(hora) < 0) return { ok: false, erro: 'horario_indisponivel' };
-    antes = { data: a.data, hora: a.hora };
-    gravarAgendamento_(aba, linha, {
-      data: "'" + data, hora: "'" + hora,
-      remarcadaDe: rotuloVisita_(a.data, a.hora), remarcadaEm: dataHora_(new Date()),
-      // a confirmação "a visita aconteceu?" passa a contar do novo horário
-      confirmacaoPedidaEm: '', confirmacaoLembretes: '', confirmacaoUltimoEm: ''
-    });
-    // Mantém o cadastro do cliente em dia (coluna visitaSolicitada).
-    try {
-      var cad = abaCadastros_(false), lc = acharLinha_(cad, 'idCadastro', a.idCadastro);
-      if (lc) atualizarCampos_(cad, lc, { visitaSolicitada: rotuloVisita_(data, hora) + ' (remarcada pela gestão)' });
-    } catch (err) { console.error('Remarcar: cadastro ' + a.idCadastro + ': ' + err); }
-  } finally {
-    lock.releaseLock();
-  }
-  var aviso = null;
-  try { aviso = avisarRemarcacao_(id, antes); } catch (err) { console.error('Aviso de remarcação ' + id + ': ' + err); aviso = { ok: false, erro: 'falha_email' }; }
-  var r = admAgenda_();
-  r.aviso = aviso;
-  return r;
-}
-
-// E-mail ao corretor da visita (sem corretor: gestão) com o novo dia e horário.
-function avisarRemarcacao_(id, antes) {
-  var aba = abaAgendamentos_();
-  var linha = linhaAgendamento_(aba, 'idAgendamento', id);
-  if (!linha) return { ok: false, erro: 'agendamento_nao_encontrado' };
-  var a = lerAgendamento_(aba, linha);
-  var para = a.corretorEmail || emailGestao_();
-  var e = escaparHtml_;
-  var cliente = primeiroNome_(a.nome);
-  var novo = quandoVisita_(a);
-  var velho = quandoVisita_(antes);
-  var titulo = tituloImovel_(a.imovel);
-  var assunto = 'VISITA REMARCADA — ' + cliente + ' · ' + a.data.split('-').reverse().slice(0, 2).join('/') + ' ' + a.hora;
-  var html =
-    '<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#262626;">' +
-      '<div style="background:#404040;color:#fff;padding:16px 20px;border-radius:8px 8px 0 0;border-bottom:3px solid #EF6236;">' +
-        '<div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#ffb59c;">Visita remarcada pela gestão</div>' +
-        '<div style="font-size:18px;font-weight:bold;margin-top:2px;">Nova data da visita com ' + e(cliente) + '</div>' +
-      '</div>' +
-      '<div style="border:1px solid #e2e2e2;border-top:none;padding:20px;border-radius:0 0 8px 8px;">' +
-        '<p style="margin:0 0 12px;">Olá' + (a.corretor ? ', ' + e(primeiroNome_(a.corretor)) : '') + '! A gestão alterou o dia e o horário desta visita.</p>' +
-        '<p style="margin:0 0 16px;background:#f7f7f7;padding:10px 12px;border-radius:6px;line-height:1.6;">' +
-          '<b>Novo horário:</b> <span style="color:#C2431B;font-weight:bold;">' + e(novo) + '</span><br>' +
-          '<b>Antes:</b> <s>' + e(velho) + '</s><br>' +
-          '<b>Cliente:</b> ' + e(cliente) + '<br><b>Imóvel:</b> ' + e(a.imovel) + (titulo ? ' — ' + e(titulo) : '') + '</p>' +
-        '<p style="font-size:13px;color:#666;margin:0;">Confirme o novo horário com o cliente pelo WhatsApp. Só a gestão pode alterar a data e a hora da visita.</p>' +
-      '</div></div>';
-  GmailApp.sendEmail(para, assunto,
-    'A gestão remarcou a visita com ' + cliente + ' (imóvel ' + a.imovel + ').\nNovo horário: ' + novo + '\nAntes: ' + velho,
-    { htmlBody: html, name: CONFIG.REMETENTE_NOME });
-  return { ok: true, para: para };
 }
 
 function admReenviarPedido_(id) {
