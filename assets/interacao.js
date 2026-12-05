@@ -523,7 +523,7 @@
     montarReacoes();
     // montarSimulador(); — retirado a pedido do Leo (2026-12-05)
     montarMorar();
-    montarEstOuAquele();
+    // montarEstOuAquele(); — retirado a pedido do Leo (2026-12-05): página mais curta para quem tem pressa
     montarConhece();
     montarFechados();
     // montarTrabalho(); — retirado a pedido do Leo (2026-12-05)

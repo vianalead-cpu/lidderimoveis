@@ -148,10 +148,31 @@
       observador.observe(el);
     });
   }
+  // Parte da página em foco AGORA: só uma por segundo (a que está no meio da tela,
+  // ou o formulário quando o cliente está digitando nele). Antes, todas as partes
+  // visíveis contavam ao mesmo tempo e, no computador, o tempo ficava inflado.
+  function secaoEmFoco() {
+    // Formulário aberto por cima da página (folha no celular): conta para ele.
+    var aberto = document.querySelector('[data-cz].aberta, [data-cz][role="dialog"]:not([hidden])');
+    if (aberto) return aberto.getAttribute('data-cz');
+    var ae = document.activeElement;
+    var f = ae && ae !== document.body && ae.closest && ae.closest('[data-cz]');
+    if (f && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return f.getAttribute('data-cz');
+    var w = window.innerWidth || 1, h = window.innerHeight || 1, xs = [0.5, 0.33, 0.7];
+    for (var i = 0; i < xs.length; i++) {
+      var el = document.elementFromPoint(w * xs[i], h * 0.45);
+      var s = el && el.closest && el.closest('[data-cz]');
+      if (s) return s.getAttribute('data-cz');
+    }
+    return Object.keys(visiveis)[0] || null;
+  }
   function tique() {
+    // Ativo = aba visível, janela em foco e mexeu nos últimos 30 s.
     if (document.hidden || agora() - ultimoMovimento > INATIVO_MS) return;
+    if (document.hasFocus && !document.hasFocus()) return;
     visita.ativoMs += 1000;
-    Object.keys(visiveis).forEach(function (n) { visita.secoes[n] = (visita.secoes[n] || 0) + 1; });
+    var foco = secaoEmFoco();
+    if (foco) visita.secoes[foco] = (visita.secoes[foco] || 0) + 1;
     if (fotoAtual && visiveis.fotos) visita.fotos[fotoAtual] = (visita.fotos[fotoAtual] || 0) + 1;
     // Botão visível há mais de 2 s conta como "visto".
     document.querySelectorAll('[data-cz-clique]').forEach(function (el) {
@@ -174,7 +195,7 @@
     clearTimeout(timerParou);
     timerParou = setTimeout(function () {
       if (subida > 400) {
-        var alvo = Object.keys(visiveis)[0];
+        var alvo = secaoEmFoco();
         if (alvo) { visita.reviu[alvo] = (visita.reviu[alvo] || 0) + 1; log('voltou para', alvo); }
       }
       subida = 0;
@@ -182,12 +203,49 @@
   }, { passive: true });
 
   // ── Cliques ────────────────────────────────────────────
+  // Nome legível para cada clique (o MAX e o Funil leem estes nomes). Botões com
+  // data-cz-clique usam o próprio nome; os demais seguem a tabela abaixo. O que
+  // não tem nome claro não é registrado (antes entrava "›", "avancar", "qui10/129…").
+  var NOMES_POR_ID = {
+    avancar: 'formulário: avançar', voltar: 'formulário: voltar', fechar: 'formulário: fechar',
+    enviar: 'agendar: enviar pedido', 'tentar-de-novo': 'tentar carregar de novo',
+    'link-voltar': 'agendar: voltar às opções', 'link-mais': 'agendar: ver mais opções',
+    'desmarcar-todas': 'desmarcar_todas', 'incluir-anuncio': 'agendar: incluir o imóvel do anúncio'
+  };
+  function textoDe(el) { return (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' '); }
+  function nomeDoClique(el) {
+    var n = el.getAttribute('data-cz-clique');
+    if (n) return n;
+    if (el.id && NOMES_POR_ID[el.id]) return NOMES_POR_ID[el.id];
+    var c = el.classList;
+    if (c.contains('ag-dia')) return 'agenda: escolheu o dia';
+    if (c.contains('ag-hora')) return 'agenda: escolheu o horário';
+    if (c.contains('ag-combinar')) return 'agenda: vou combinar com o corretor';
+    if (c.contains('seta')) return 'outras opções: ' + (c.contains('ant') ? 'foto anterior' : 'próxima foto');
+    if (el.hasAttribute('data-remover')) return 'agendar: remover opção';
+    if (el.hasAttribute('data-ver-opcoes-sucesso')) return 'após o envio: ver outras opções';
+    if (el.hasAttribute('data-pref')) return 'comparação: prefiro este';
+    if (el.hasAttribute('data-ver')) return 'o que faltou: ver outras opções';
+    if (el.hasAttribute('data-fechar') || el.hasAttribute('data-ok') || c.contains('x')) return 'fechar janela';
+    if (c.contains('brand')) return 'logo';
+    if (c.contains('voltar-site')) return 'voltar ao site';
+    if (c.contains('mais-link')) return 'agendar: ver mais opções';
+    var t = textoDe(el);
+    if (el.closest('.cz-sair') && c.contains('cz-chip')) return 'o que faltou: ' + t;
+    if (c.contains('chip-op') || el.closest('form')) return t ? 'formulário: ' + t : '';
+    if (c.contains('prio') && el.dataset.valor) return 'agendar importa: ' + el.dataset.valor;
+    if (el.tagName === 'A' && /privacidade/.test(el.getAttribute('href') || '')) return 'política de privacidade';
+    if (el.tagName === 'A' && /cadastro/.test(el.getAttribute('href') || '')) return 'procura outro tipo de imóvel';
+    // Sem nome claro (só símbolo, número ou vazio): não registra.
+    if (!t || t.length < 3 || /^[^a-zA-ZÀ-ú]*$/.test(t) || /\d+\/\d+/.test(t)) return '';
+    return t.slice(0, 40);
+  }
   document.addEventListener('click', function (e) {
     var el = e.target && e.target.closest && e.target.closest('[data-cz-clique],button,a,summary');
     if (!el || el.closest('#cz-aviso')) return;
-    var nome = el.getAttribute('data-cz-clique') || el.id || (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+    var nome = nomeDoClique(el);
     if (!nome) return;
-    nome = nome.slice(0, 40);
+    nome = nome.slice(0, 50);
     var k = Object.keys(visita.cliques);
     if (visita.cliques[nome] || k.length < 60) visita.cliques[nome] = (visita.cliques[nome] || 0) + 1;
     ultimoMovimento = agora();
