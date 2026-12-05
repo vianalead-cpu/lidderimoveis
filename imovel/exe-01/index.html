@@ -96,6 +96,14 @@
     .pontos i.on { background: #fff; transform: scale(1.25); }
     .contador { position: absolute; right: 12px; bottom: 32px; background: rgba(38,38,38,.75); color: #fff; font-size: .72rem; font-weight: 700; padding: 4px 9px; border-radius: 99px; }
     @media (min-width: 980px) { .pontos { bottom: 14px; } .contador { bottom: 12px; } }
+    /* Zoom leve na foto atual do imóvel (pedido do Leo, 2026-12-05). A última
+       foto cresce para a esquerda para não abrir espaço extra no carrossel. */
+    #im-trilho { overflow-y: hidden; }
+    #im-trilho img { transform: scale(1); transform-origin: center; }
+    #im-trilho img:last-child { transform-origin: right center; }
+    #im-trilho img.zoom { animation: foto-zoom 3.4s ease-out both; }
+    @keyframes foto-zoom { from { transform: scale(1); } to { transform: scale(1.08); } }
+    @media (prefers-reduced-motion: reduce) { #im-trilho img.zoom { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .trilho { scroll-behavior: auto; } }
     .selos { position: absolute; top: 12px; left: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
     .selo { background: rgba(38, 38, 38, .82); color: #fff; font-size: .74rem; font-weight: 700; padding: 6px 10px; border-radius: 99px; backdrop-filter: blur(4px); }
@@ -1152,6 +1160,8 @@
       $('im-pontos').innerHTML = n > 1 ? Array.from({ length: n }, (_, k) => '<i' + (k === i ? ' class="on"' : '') + '></i>').join('') : '';
       $('im-contador').hidden = n < 2; $('im-contador').textContent = (i + 1) + '/' + n;
       if (window.LIDDER_CZ && MIX.imovel) LIDDER_CZ.foto(MIX.imovel.codigo, i);
+      // Zoom leve na foto que está na tela (recomeça a cada troca).
+      Array.from(trilho.children).forEach((img, k) => img.classList.toggle('zoom', k === i));
       $('foto-ant').hidden = $('foto-prox').hidden = n < 2;
       $('foto-ant').disabled = i <= 0; $('foto-prox').disabled = i >= n - 1;
     }
@@ -1166,10 +1176,10 @@
     $('im-trilho').addEventListener('scroll', () => { cancelAnimationFrame(rolagemFoto); rolagemFoto = requestAnimationFrame(atualizarGaleria); }, { passive: true });
     window.addEventListener('resize', atualizarGaleria);
 
-    // Passa sozinho a cada 2 s (volta para a 1ª no fim). Para com o mouse em cima,
+    // Passa sozinho a cada 3 s (volta para a 1ª no fim). Para com o mouse em cima,
     // enquanto o dedo está na foto, com a aba escondida e para quem pediu ao
     // sistema menos movimento na tela.
-    const AUTO_MS = 2000;
+    const AUTO_MS = 3000;
     const galeria = $('im-galeria');
     let autoTimer = null, pausaMouse = false, pausaToque = false;
     const semMovimento = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
