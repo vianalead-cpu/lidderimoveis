@@ -131,7 +131,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.6';
+var VERSAO_CODIGO = '2026-12-05.7';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -175,7 +175,8 @@ var CAB_CADASTROS = [
   'visitante', 'dispositivo', 'navegador', 'cidadeAprox', 'origemAcesso',
   'visitasAoSite', 'tempoNoSiteSeg', 'rolagemMaxPct', 'secoesMaisVistas',
   'fotosMaisVistas', 'respostasInterativas', 'viuSemClicar', 'resumoComportamento',
-  'comportamentoJson'
+  'comportamentoJson',
+  'interacoesPagina'
 ];
 
 var OBJETIVOS = { moradia: 'Moradia', investimento: 'Investimento' };
@@ -1703,9 +1704,14 @@ var PROMPT_SISTEMA_ = [
   '   cidade fora de Goiânia → pode estar se mudando; acesso à noite e no fim de semana → decide com a família). Confiança baixa ou média, salvo',
   '   quando várias pistas apontam o mesmo. NUNCA conclua renda, classe social, idade, gênero ou qualquer dado sensível a partir do aparelho,',
   '   navegador, cidade ou horário. O corretor nunca deve dizer ao cliente que viu como ele navegou.',
-  'l) "navegacao": de 0 a 5 leituras do comportamento e das respostas na página, da mais à menos útil: "sinal" (o dado concreto, ex.: "3 visitas',
+  'l) "navegacao": de 0 a 6 leituras do comportamento e das respostas na página, da mais à menos útil: "sinal" (o dado concreto, ex.: "3 visitas',
   '   em 2 dias, 40 s nas fotos da varanda"), "leitura" (hipótese curta), "comoUsar" (ação no pré-atendimento ou na visita) e "confianca".',
   '   Sem "comportamentoNaPagina": lista vazia.',
+  'm) "mapaDeInteracoes" é IMPORTANTE: mostra cada botão e cada parte oculta da página (vídeo, destaques/lazer/localização, outras opções,',
+  '   perguntas frequentes) e se ele clicou, viu e não clicou, nem chegou a ver, abriu ou não abriu. A FALTA de interação também é sinal:',
+  '   ex.: não abriu o vídeo nem os destaques e foi direto ao agendamento → decidido, quer ver pessoalmente (visita objetiva); abriu a pergunta',
+  '   sobre financiamento → pagamento é tema; viu "Quero ver as opções" e não clicou → focado neste imóvel; não chegou a ver as perguntas →',
+  '   leitura rápida. Inclua em "navegacao" pelo menos 1 leitura sobre o que ele NÃO fez, quando houver dado.',
   '',
   'TAMANHO: "resumo" com 2 a 3 frases. Seja denso: o corretor precisa ler tudo em 3 minutos antes de ligar. Profundidade está na precisão do insight, não no volume.'
 ].join('\n');
@@ -1748,7 +1754,7 @@ var SCHEMA_DOSSIE_ = {
     },
     navegacao: {
       type: 'array',
-      description: '0 a 5 leituras do comportamento e das respostas na página. Vazio sem comportamentoNaPagina.',
+      description: '0 a 6 leituras do comportamento, das respostas e do mapa de interações (inclusive o que ele não clicou/abriu). Vazio sem comportamentoNaPagina.',
       items: {
         type: 'object', additionalProperties: false,
         required: ['sinal', 'leitura', 'comoUsar', 'confianca'],
@@ -2108,7 +2114,7 @@ function normalizarPortfolioIA_(a, portfolio) {
     return { titulo: txt(x.titulo), oQueEleMostra: txt(x.oQueEleMostra), oQueIssoRevela: txt(x.oQueIssoRevela),
              comoUsar: txt(x.comoUsar), confianca: x.confianca || 'baixa' };
   });
-  a.navegacao = (a.navegacao || []).filter(function (x) { return x && txt(x.sinal) && txt(x.leitura); }).slice(0, 5).map(function (x) {
+  a.navegacao = (a.navegacao || []).filter(function (x) { return x && txt(x.sinal) && txt(x.leitura); }).slice(0, 6).map(function (x) {
     return { sinal: txt(x.sinal), leitura: txt(x.leitura), comoUsar: txt(x.comoUsar), confianca: x.confianca || 'baixa' };
   });
   var pa = a.preAtendimento || {};
@@ -2644,7 +2650,7 @@ function limparJsonCz_(v, nivel) {
   if (typeof v === 'boolean') return v;
   if (typeof v === 'string') return v.slice(0, 160);
   if (nivel >= 4) return null;
-  if (Array.isArray(v)) return v.slice(0, 20).map(function (x) { return limparJsonCz_(x, nivel + 1); });
+  if (Array.isArray(v)) return v.slice(0, 40).map(function (x) { return limparJsonCz_(x, nivel + 1); });
   if (typeof v === 'object') {
     var o = {};
     Object.keys(v).slice(0, 40).forEach(function (k) {
@@ -2674,7 +2680,9 @@ var rotFoto_ = function (k) { var m = String(k).match(/^(.*)#(\d+)$/); return m 
 var CLIQUES_CZ_ = {
   ver_outras_opcoes: 'Quero ver as opções', video_play: 'Assistir ao vídeo', agendar_topo: 'Agendar (topo)', agendar_barra: 'Agendar (barra)',
   simular_parcela: 'Simular parcela', comparar: 'Comparar lado a lado', ver_trajeto: 'Ver trajeto', trabalho_em_casa: 'Trabalho de casa',
-  foto_amei: 'Amei! (foto)', foto_gostei: 'Gostei (foto)', foto_nao_curti: 'Não curti (foto)'
+  ver_video: 'Ver vídeo do imóvel', ver_destaques: 'Ver destaques, lazer e localização', revisar_opcoes: 'Revisar minhas opções',
+  revisar_opcoes_barra: 'Revisar minhas opções (barra)', desmarcar_todas: 'Desmarcar todas', foto_seta_anterior: 'Seta: foto anterior',
+  foto_seta_proxima: 'Seta: próxima foto', foto_amei: 'Amei! (foto)', foto_gostei: 'Gostei (foto)', foto_nao_curti: 'Não curti (foto)'
 };
 var rotClique_ = function (k) {
   if (CLIQUES_CZ_[k]) return CLIQUES_CZ_[k];
@@ -2708,6 +2716,21 @@ function textoRespostas_(r) {
   return p.filter(Boolean).join(' · ');
 }
 
+// Mapa de interações em texto: clicou / viu e não clicou / não chegou a ver /
+// partes ocultas abertas ou não. A falta de interação também é sinal.
+function textoMapaInteracoes_(m) {
+  if (!m) return '';
+  var oc = m.secoesOcultas || {}, abriu = [], naoAbriu = [];
+  Object.keys(oc).forEach(function (k) { (oc[k] === 'abriu' ? abriu : naoAbriu).push(rotClique_(k)); });
+  return [
+    (m.clicou || []).length ? 'Clicou: ' + m.clicou.map(rotClique_).join(', ') : 'Não clicou em nenhum botão',
+    (m.viuENaoClicou || []).length ? 'Viu e não clicou: ' + m.viuENaoClicou.map(rotClique_).join(', ') : '',
+    (m.naoChegouAVer || []).length ? 'Não chegou a ver: ' + m.naoChegouAVer.map(rotClique_).join(', ') : '',
+    abriu.length ? 'Abriu: ' + abriu.join(', ') : '',
+    naoAbriu.length ? 'Não abriu: ' + naoAbriu.join(', ') : ''
+  ].filter(Boolean).join(' · ');
+}
+
 function textoLocal_(l) {
   if (!l || !l.cidade) return '';
   return l.cidade + (l.uf ? '-' + l.uf : '') + (l.pais && l.pais !== 'BR' ? ' (' + l.pais + ')' : '');
@@ -2732,6 +2755,11 @@ function colunasComportamento_(cz) {
     cz.rolagemMaxPct ? 'rolou ' + cz.rolagemMaxPct + '%' : '',
     secoes.length ? 'mais tempo em ' + secoes.slice(0, 3).join(', ') : '',
     reviu.length ? 'voltou para rever ' + reviu.join(', ') : '',
+    (function () {
+      var oc = (cz.mapaDeInteracoes || {}).secoesOcultas || {};
+      var nao = Object.keys(oc).filter(function (k) { return oc[k] !== 'abriu' && !/^faq/.test(k); }).map(rotClique_);
+      return nao.length ? 'não abriu ' + nao.join(', ') : '';
+    })(),
     Number(cz.tentativasAnterioresDeCadastro) ? cz.tentativasAnterioresDeCadastro + ' tentativa(s) anterior(es) de cadastro' : '',
     resp
   ].filter(Boolean).join(' · ');
@@ -2749,7 +2777,8 @@ function colunasComportamento_(cz) {
     respostasInterativas: resp,
     viuSemClicar: naoClicou.join(' · '),
     resumoComportamento: linha.slice(0, 1500),
-    comportamentoJson: JSON.stringify(cz).slice(0, 40000)
+    comportamentoJson: JSON.stringify(cz).slice(0, 40000),
+    interacoesPagina: textoMapaInteracoes_(cz.mapaDeInteracoes).slice(0, 3000)
   };
 }
 
@@ -2793,6 +2822,14 @@ function comportamentoParaIA_(c) {
     cliques: Object.keys(cz.cliques || {}).slice(0, 15).map(function (k) { return rotClique_(k) + (cz.cliques[k] > 1 ? ' (' + cz.cliques[k] + 'x)' : ''); }),
     botoesVistosENaoClicados: (cz.viuSemClicar || []).map(rotClique_),
     camposDoFormularioComHesitacao: campos,
+    // Todos os botões e partes ocultas da página: clicou, viu e não clicou, não chegou a ver, abriu ou não.
+    mapaDeInteracoes: cz.mapaDeInteracoes ? {
+      clicou: (cz.mapaDeInteracoes.clicou || []).map(rotClique_),
+      viuENaoClicou: (cz.mapaDeInteracoes.viuENaoClicou || []).map(rotClique_),
+      naoChegouAVer: (cz.mapaDeInteracoes.naoChegouAVer || []).map(rotClique_),
+      partesOcultas: Object.keys(cz.mapaDeInteracoes.secoesOcultas || {}).map(function (k) { return rotClique_(k) + ': ' + cz.mapaDeInteracoes.secoesOcultas[k]; }),
+      totalDeBotoesNaPagina: Number(cz.mapaDeInteracoes.totalDeBotoes) || 0
+    } : null,
     tentativasAnterioresDeCadastro: Number(cz.tentativasAnterioresDeCadastro) || 0
   };
 }
@@ -2821,6 +2858,7 @@ function htmlNavegacao_(a, c) {
       linha('Onde ficou mais tempo', c.secoesMaisVistas) +
       linha('Fotos mais vistas', c.fotosMaisVistas) +
       linha('Viu e não clicou', c.viuSemClicar) +
+      linha('Mapa de interações', c.interacoesPagina) +
     '</table>' +
     '<p class="vazio" style="margin-top:6px;">Navegação é pista, não fato. Use para preparar a conversa; nunca diga ao cliente que viu como ele navegou.</p>';
 }
@@ -2832,7 +2870,7 @@ var ABA_VISITAS = 'VISITAS';
 var CAB_VISITAS = ['chave', 'visitante', 'visita', 'inicio', 'atualizadoEm', 'numeroDaVisita', 'idCadastro',
   'dispositivo', 'navegador', 'cidadeAprox', 'origem', 'campanha', 'imoveis', 'tempoAtivoSeg', 'rolagemMaxPct',
   'secoes', 'fotos', 'cliques', 'viuSemClicar', 'abriuFormulario', 'passoMax', 'enviouCadastro',
-  'oQueFaltou', 'respostas', 'json', 'atualizadoTs'];
+  'oQueFaltou', 'respostas', 'json', 'atualizadoTs', 'interacoes'];
 var VISITAS_DIAS_GUARDAR = 90;
 
 function abaVisitas_() {
@@ -2891,7 +2929,8 @@ function registrarVisita_(d) {
     oQueFaltou: resp.oQueFaltou || '',
     respostas: textoRespostas_(resp),
     json: JSON.stringify({ visita: v, dispositivo: disp, local: local, respostas: resp }).slice(0, 30000),
-    atualizadoTs: agora.getTime()
+    atualizadoTs: agora.getTime(),
+    interacoes: textoMapaInteracoes_(v.interacoes).slice(0, 3000)
   };
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return { ok: false, erro: 'servidor_ocupado' };
@@ -2946,7 +2985,7 @@ function admFunil_(dias) {
   var ordenar = function (obj, n) {
     return Object.keys(obj).sort(function (a, b) { return obj[b] - obj[a]; }).slice(0, n || 8).map(function (k) { return { rotulo: k, n: obj[k] }; });
   };
-  var f = { visitas: 0, visitantes: 0, ativas10s: 0, rolaram50: 0, viramFotos: 0, interagiram: 0, simularam: 0, abriramFormulario: 0, enviaram: 0 };
+  var f = { visitas: 0, visitantes: 0, ativas10s: 0, rolaram50: 0, viramFotos: 0, interagiram: 0, simularam: 0, abriramVideo: 0, abriramDestaques: 0, abriramFormulario: 0, enviaram: 0 };
   var origem = {}, disp = {}, cidade = {}, faltou = {}, importa = {}, morar = {}, eoa = {}, naoClicou = {}, secoes = {};
   var visitantes = {};
   var aba = planilha_().getSheetByName(ABA_VISITAS);
@@ -2962,6 +3001,8 @@ function admFunil_(dias) {
       if ((v.secoesSeg || {}).fotos >= 3) f.viramFotos++;
       if (Object.keys(mk).some(function (k) { return k.indexOf('respondeu_') === 0; })) f.interagiram++;
       if (mk.abriu_simulador || mk.respondeu_simulacao) f.simularam++;
+      if (mk.abriu_video) f.abriramVideo++;
+      if (mk.abriu_destaques) f.abriramDestaques++;
       if (mk.abriu_formulario) f.abriramFormulario++;
       if (mk.enviouCadastro || r[col('idCadastro')]) f.enviaram++;
       conta(origem, r[col('origem')] || 'Direto'); conta(disp, r[col('dispositivo')]); conta(cidade, r[col('cidadeAprox')]);

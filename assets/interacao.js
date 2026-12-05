@@ -283,9 +283,9 @@
       }
       var p = PARES[i];
       area.innerHTML = '<div class="cz-par">' +
-        '<button type="button" class="cz-card" data-cz-clique="eoa_' + p[0] + '_a" aria-pressed="' + (esc_[p[0]] === p[1][1]) + '"><span class="ic" aria-hidden="true">' + p[1][0] + '</span><span>' + esc(p[1][1]) + '</span></button>' +
+        '<button type="button" class="cz-card" data-cz-clique="este ou aquele: ' + esc(p[1][1]) + '" aria-pressed="' + (esc_[p[0]] === p[1][1]) + '"><span class="ic" aria-hidden="true">' + p[1][0] + '</span><span>' + esc(p[1][1]) + '</span></button>' +
         '<span class="ou">ou</span>' +
-        '<button type="button" class="cz-card" data-cz-clique="eoa_' + p[0] + '_b" aria-pressed="' + (esc_[p[0]] === p[2][1]) + '"><span class="ic" aria-hidden="true">' + p[2][0] + '</span><span>' + esc(p[2][1]) + '</span></button></div>';
+        '<button type="button" class="cz-card" data-cz-clique="este ou aquele: ' + esc(p[2][1]) + '" aria-pressed="' + (esc_[p[0]] === p[2][1]) + '"><span class="ic" aria-hidden="true">' + p[2][0] + '</span><span>' + esc(p[2][1]) + '</span></button></div>';
       prog.textContent = (i + 1) + ' de ' + PARES.length;
       area.querySelectorAll('.cz-card').forEach(function (b, k) {
         b.addEventListener('click', function () {

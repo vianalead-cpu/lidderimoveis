@@ -1057,7 +1057,7 @@
       const f = r.funil, base = Math.max(1, f.visitas);
       const etapas = [
         ['Visitas', f.visitas], ['Ficaram 10 s ou mais', f.ativas10s], ['Rolaram metade da página', f.rolaram50],
-        ['Olharam as fotos', f.viramFotos], ['Tocaram em alguma pergunta', f.interagiram],
+        ['Olharam as fotos', f.viramFotos], ['Tocaram em alguma pergunta', f.interagiram], ['Abriram o vídeo', f.abriramVideo || 0], ['Abriram os destaques', f.abriramDestaques || 0],
         ['Abriram o formulário', f.abriramFormulario], ['Enviaram o cadastro', f.enviaram]
       ];
       const lista = (titulo, itens, sufixo) => '<div class="fz-caixa"><h3>' + esc(titulo) + '</h3>' + (itens && itens.length
