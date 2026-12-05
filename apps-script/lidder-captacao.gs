@@ -77,7 +77,7 @@
 // AGENDA DE VISITAS: ADM → aba Agenda define dias/horários (visitas a cada
 //   45 min). O cliente escolhe dia e horário no 1º passo do formulário; o
 //   horário pedido some do site (aba AGENDAMENTOS). No ADM a visita não é
-//   apagada: é marcada como CONFIRMADA (mantém o horário), CANCELADA ou
+//   apagada: é marcada como REALIZADA ou CONFIRMADA (mantêm o horário), CANCELADA ou
 //   ERRO NO CADASTRO (devolvem o horário ao site) e vai para o "Histórico de
 //   agendamentos". Dois clientes no mesmo horário: o 2º recebe aviso para trocar.
 //
@@ -131,7 +131,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.4';
+var VERSAO_CODIGO = '2026-12-05.5';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -1180,14 +1180,14 @@ function paginaPublica_(id) {
 // O ADM define os dias da semana e as faixas de horário; o site oferece
 // horários a cada 45 min dentro de cada faixa. Horário pedido por um cliente
 // some do site (aba AGENDAMENTOS, status SOLICITADO). Nada é apagado: o ADM
-// marca CONFIRMADO (o horário continua ocupado), CANCELADO ou ERRO_CADASTRO
+// marca REALIZADO ou CONFIRMADO (o horário continua ocupado), CANCELADO ou ERRO_CADASTRO
 // (o horário volta a ficar livre). A data da marcação vai em "statusEm".
 
 var ABA_AGENDAMENTOS = 'AGENDAMENTOS';
 var CAB_AGENDAMENTOS = ['idAgendamento', 'data', 'hora', 'status', 'idCadastro', 'nome', 'telefone', 'imovel', 'criadoEm', 'canceladoEm', 'codImobzi', 'statusEm'];
-var STATUS_AG = { SOLICITADO: 'SOLICITADO', CONFIRMADO: 'CONFIRMADO', CANCELADO: 'CANCELADO', ERRO_CADASTRO: 'ERRO_CADASTRO' };
+var STATUS_AG = { SOLICITADO: 'SOLICITADO', CONFIRMADO: 'CONFIRMADO', REALIZADO: 'REALIZADO', CANCELADO: 'CANCELADO', ERRO_CADASTRO: 'ERRO_CADASTRO' };
 // Status que seguram o horário (os demais devolvem o horário ao site).
-function ocupaHorario_(status) { return status === STATUS_AG.SOLICITADO || status === STATUS_AG.CONFIRMADO; }
+function ocupaHorario_(status) { return status === STATUS_AG.SOLICITADO || status === STATUS_AG.CONFIRMADO || status === STATUS_AG.REALIZADO; }
 var DIAS_SEMANA = ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']; // índice = dia ISO (1 = segunda)
 var DIAS_SEMANA_LONGO = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
 var AGENDA = {
@@ -1356,10 +1356,10 @@ function admSalvarAgenda_(c) {
 }
 
 // Muda o status de um agendamento (nunca apaga a linha).
-// SOLICITADO → CONFIRMADO | CANCELADO | ERRO_CADASTRO; CONFIRMADO → CANCELADO (desistiu depois).
+// SOLICITADO → REALIZADO | CONFIRMADO | CANCELADO | ERRO_CADASTRO; CONFIRMADO → REALIZADO | CANCELADO.
 function admStatusAgendamento_(id, status) {
   status = String(status || '').toUpperCase();
-  if ([STATUS_AG.CONFIRMADO, STATUS_AG.CANCELADO, STATUS_AG.ERRO_CADASTRO].indexOf(status) < 0) return { ok: false, erro: 'status_invalido' };
+  if ([STATUS_AG.REALIZADO, STATUS_AG.CONFIRMADO, STATUS_AG.CANCELADO, STATUS_AG.ERRO_CADASTRO].indexOf(status) < 0) return { ok: false, erro: 'status_invalido' };
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { ok: false, erro: 'servidor_ocupado' };
   try {
@@ -1370,7 +1370,7 @@ function admStatusAgendamento_(id, status) {
       if (String(ids[i][0]) === String(id)) {
         var linha = i + 2;
         var atual = String(aba.getRange(linha, CAB_AGENDAMENTOS.indexOf('status') + 1).getValue());
-        var pode = atual === STATUS_AG.SOLICITADO || (atual === STATUS_AG.CONFIRMADO && status === STATUS_AG.CANCELADO);
+        var pode = atual === STATUS_AG.SOLICITADO || (atual === STATUS_AG.CONFIRMADO && (status === STATUS_AG.CANCELADO || status === STATUS_AG.REALIZADO));
         if (!pode) return { ok: false, erro: 'status_ja_definido' };
         var agora = dataHora_(new Date());
         aba.getRange(linha, CAB_AGENDAMENTOS.indexOf('status') + 1).setValue(status);
