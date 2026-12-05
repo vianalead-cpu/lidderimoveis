@@ -1001,6 +1001,14 @@
         '<button type="button" class="btn btn-ghost b-reenviar" data-reenviar="' + esc(a.idAgendamento) + '">✉ ' + (a.relatorioPedidoEm ? 'Reenviar e-mail ao corretor' : 'Enviar pedido ao corretor') + '</button></div>';
     }
 
+    // Visita confirmada: 1 h depois do horário o corretor recebe "VISITA REALIZADA / NÃO REALIZADA" por e-mail.
+    function confirmacaoHtml(a) {
+      if (!a.confirmacaoPedidaEm) return '<div class="agd-acoes rel-box"><small class="rel-st">O corretor recebe o pedido de confirmação 1 h depois do horário da visita.</small></div>';
+      const n = Number(a.confirmacaoLembretes) || 0;
+      return '<div class="agd-acoes rel-box"><span class="rel-pend">⏳ AGUARDANDO O CORRETOR CONFIRMAR</span>' +
+        '<small class="rel-st pend">Pedido enviado em ' + esc(a.confirmacaoPedidaEm) + (n ? ' · ' + n + (n === 1 ? ' lembrete' : ' lembretes') + ' (máx. 6, às 9 h)' : ' · lembretes às 9 h por até 6 dias') + '</small></div>';
+    }
+
     // Corretor do rodízio: dá para trocar enquanto a visita não terminou ou o relatório está pendente.
     function corretorHtml(a) {
       const lista = (agendaDados.corretores || []);
@@ -1026,6 +1034,7 @@
             '<div class="agd-acoes"><span class="st ' + info.classe + '">' + info.icone + ' ' + info.rotulo +
               (a.statusEm || a.canceladoEm ? ' em ' + esc(a.statusEm || a.canceladoEm) : '') + '</span></div>' +
             (a.status === 'REALIZADO' ? situacaoRelatorio(a) : '') +
+            (a.status === 'CONFIRMADO' ? confirmacaoHtml(a) : '') +
             (a.status === 'CONFIRMADO' ? botoesStatus(a, ['REALIZADO', 'CANCELADO']).replace('Cancelada</button>', 'Cliente desistiu</button>') : ''))).join('')
         : '<div class="vazio"><b>Nenhuma visita aqui</b>As visitas marcadas como "' + info.rotulo.toLowerCase() + '" aparecem nesta aba.</div>';
     }
