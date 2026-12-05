@@ -375,6 +375,24 @@
     .empresa p { margin: 0 0 4px; }
     .empresa b { color: var(--muted, #666); }
     @media (max-width: 979px) { .empresa { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); } }
+
+    /* ── Regra visual (pedido do Leo, 2026-12-05): o que é clicável tem
+       contorno laranja; o que é só texto/informação não tem contorno. ── */
+    .chip, .chip-op, .prio, .choice label, .esc, .btn-ghost { border: 1.5px solid var(--orange-light, #F47A52) !important; }
+    .chip:hover, .chip-op:hover, .prio:hover, .choice label:hover, .esc:hover, .btn-ghost:hover { border-color: var(--orange-ink, #C2431B) !important; }
+    .btn-ghost { color: var(--orange-ink, #C2431B); background: #fff; }
+    .btn-laranja { border: 2px solid var(--orange-ink, #C2431B) !important; }
+    .topo-cta { border: 2px solid #fff !important; }
+    .btn-claro { border: 2px solid var(--orange, #EF6236) !important; color: var(--orange-ink, #C2431B) !important; }
+    .btn-link { border: 1.5px solid var(--orange-light, #F47A52) !important; border-radius: 99px !important; padding: 7px 14px !important; text-decoration: none !important; background: #fff !important; color: var(--orange-ink, #C2431B) !important; }
+    .seta { border: 1.5px solid var(--orange-light, #F47A52) !important; color: var(--orange-ink, #C2431B) !important; }
+    .faq details { border: 1.5px solid var(--orange-light, #F47A52) !important; border-radius: 12px; padding: 0 !important; margin: 0 0 8px; background: #fff; }
+    .faq summary { padding: 12px 14px; }
+    .faq details p { padding: 0 14px 12px; margin-top: 0 !important; }
+    /* Só informação: sem contorno */
+    .tag { border: 0 !important; background: var(--bg, #f3f3f3) !important; }
+    .dest { border: 0 !important; background: var(--bg, #f3f3f3); }
+    .pronto { border: 0 !important; }
   </style>
 </head>
 <body>
