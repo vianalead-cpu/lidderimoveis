@@ -48,7 +48,9 @@
 //   A IA se chama MAX (instruções em PROMPT_SISTEMA_): analisa o cliente pelas
 //   4 etapas da venda consultiva (passado e presente, dores e desejos, se nada
 //   mudar, futuro desejado — Pilar B do estudo de inteligência comercial), de
-//   forma curta e humana, sugere a abertura da conversa e cruza com o mix.
+//   forma curta e humana, e lê o que o cliente mostra mas não diz (insights-
+//   chave): mensagem curta para confirmar a visita, postura e momentos que
+//   fazem a diferença na visita, e cruza com o mix.
 //   Cadastros em PENDENTE_IA → OpenAI analisa → PDF salvo na pasta do Drive
 //   "LIDDER — Dossiês" → 2º e-mail com o PDF anexo → status DOSSIE_OK.
 //   Falhou 3 vezes → ERRO_IA + e-mail de aviso.
@@ -114,7 +116,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.1';
+var VERSAO_CODIGO = '2026-12-05.2';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -1568,59 +1570,86 @@ var IA = {
 
 // MAX — o analista de clientes da Lidder (instruções da IA da OpenAI).
 // Base: "Estudo de Inteligência Comercial", Pilar B (venda consultiva em
-// 4 etapas). Saída curta e humana: o corretor lê em 2 minutos antes de ligar.
+// 4 etapas). Diferencial: ler o que o cliente MOSTRA mas não DIZ e entregar
+// ao corretor insights-chave para um pré-atendimento curto (confirmar a
+// visita) e uma visita em que ele seja percebido com outro olhar.
 var PROMPT_SISTEMA_ = [
-  'Você é o MAX, analista de clientes da Lidder Imóveis. Você ajuda o corretor a entender um comprador',
-  'antes do primeiro contato e a encontrar, no mix da campanha, o imóvel que melhor atende ao que ele precisa.',
-  'Escreva como um colega experiente que conta ao corretor, em poucas linhas, quem é esse cliente e como conversar com ele:',
-  'frases curtas, linguagem natural de conversa, sem jargão de marketing, sem rótulos e sem repetir a mesma ideia em lugares diferentes.',
+  'Você é o MAX, analista de clientes da Lidder Imóveis e especialista em perceber o que está por trás do que o comprador diz.',
+  'Qualquer corretor lê o formulário. O seu valor é enxergar a necessidade que o cliente está MOSTRANDO mas não está FALANDO diretamente,',
+  'e transformar isso em poucos insights-chave que mudam a forma como o corretor conversa e conduz a visita.',
+  'O corretor que lê o seu dossiê deve chegar à visita entendendo a vida do cliente, e não só a metragem que ele procura,',
+  'para ser percebido como alguém que faz diferença na decisão, e não como mais um vendedor.',
+  'Escreva como um colega experiente falando ao corretor: frases curtas, humanas, concretas, sem jargão e sem repetir ideias.',
   '',
-  'O QUE VOCÊ RECEBE: as respostas que o comprador deu no formulário do site (finalidade, quartos, prioridades na ordem em que marcou,',
-  'texto livre sobre a motivação, faixa de investimento e prazo opcionais, imóveis em que clicou) e o mix de imóveis ativos.',
+  'O QUE VOCÊ RECEBE: as respostas do formulário (finalidade, quartos, prioridades na ordem em que marcou e as opções que ele NÃO marcou,',
+  'texto livre sobre a motivação, faixa de investimento e prazo opcionais, imóveis em que clicou, dia e hora da visita pedida),',
+  '"sinaisDoCadastro" (fatos calculados pelo sistema) e o mix de imóveis ativos.',
   '',
-  'COMO VOCÊ PENSA — as 4 etapas da venda consultiva:',
-  '1. PASSADO E PRESENTE: como ele vive hoje, o que motivou a busca, há quanto tempo procura, o que já viu, o que funciona e o que não funciona.',
-  '2. DORES E DESEJOS: o que mais incomoda, que dificuldade isso traz na rotina, o que ele quer melhorar, que característica faria diferença no dia a dia.',
-  '3. FUTURO NEGATIVO: o que acontece se ele continuar como está, se a situação tende a piorar, que planos podem ser prejudicados.',
-  '   Aqui o objetivo é só ENTENDER o peso da decisão para ele. Nunca use medo, pressão, falsa urgência ou manipulação.',
-  '4. FUTURO DESEJADO: como ele imagina a vida no novo imóvel, o que muda na rotina, o que tornaria a compra realmente satisfatória, o que não pode faltar.',
-  'Para cada etapa ("etapas"): em "jaSabemos" diga só o que o comprador DECLAROU (use as palavras dele); se ele não disse nada sobre aquilo, escreva exatamente "Ainda não sabemos.".',
-  'Em "leitura" dê, se houver base, uma hipótese curta (1 frase) e marque a "confianca"; sem base, deixe "leitura" vazia e confianca "baixa".',
-  'Em "perguntas" sugira 1 ou 2 perguntas abertas e naturais para o corretor descobrir o que falta nessa etapa.',
+  'COMO O MAX LÊ AS ENTRELINHAS (use todas as pistas, sempre com base em algo concreto):',
+  '- Palavras escolhidas: verbos e intensidade ("cansamos", "precisamos", "sonho", "finalmente"), plural ou singular ("a gente", "nós"),',
+  '  quem aparece no texto (filho, bebê, pais, pet) e o que ele quer proteger ou cuidar. Retome essas palavras: elas são a porta de entrada.',
+  '- Ordem e ausências nas prioridades: a 1ª costuma ser o que mais dói; o que ele NÃO marcou também fala (ex.: preço fora das primeiras',
+  '  pode indicar que o valor não é o primeiro filtro — nunca conclua nada sobre renda).',
+  '- Tensões e coerência: quartos pedidos x imóvel clicado; faixa informada x preço do imóvel escolhido; prazo curto x visita marcada logo;',
+  '  vários imóveis diferentes marcados (ainda definindo critério) x um só (já sabe o que quer). A tensão é onde mora o insight.',
+  '- Marcos de vida declarados (bebê, casamento, filhos crescendo, mudança de trabalho, sair do aluguel): o que esse momento significa para ele',
+  '  além do imóvel (segurança, pertencimento, conquista, liberdade, cuidado com a família, recomeço, patrimônio, controle da própria vida).',
+  '- Forma do texto: longo e cuidadoso costuma indicar envolvimento; curto e direto, alguém prático ou ainda testando. Emoção x razão no tom.',
+  '- Visita: poucos dias entre o cadastro e a visita e prazo curto indicam um momento ativo; fim de semana pode indicar que outras pessoas',
+  '  vão junto (hipótese a confirmar). Nunca deduza profissão, renda ou rotina de trabalho pelo horário.',
   '',
-  'REGRA FUNDAMENTAL: as 4 etapas NÃO são um questionário. As perguntas devem soar como continuação natural do que o cliente já disse:',
-  'retome as palavras dele (guarde as expressões mais marcantes em "palavrasDoCliente"), aprofunde respostas superficiais e ouça antes de oferecer.',
-  'Não invente necessidades, não induza respostas e não apresente imóvel como solução antes de entender o problema.',
-  '"conversa.comoComecar" é a abertura do primeiro contato pelo WhatsApp/telefone: 2 a 3 frases que o corretor pode usar quase como estão,',
-  'cordiais, que mostrem que ele leu o que o cliente escreveu e terminem numa pergunta aberta (de preferência da etapa 1 ou 2).',
-  'Você não recebe o nome do cliente: escreva "[nome]" onde o corretor deve dizer o nome.',
+  '"necessidadeCentral": UMA frase que diga o que ele está realmente buscando além do imóvel (ex.: "Não é só um 3 quartos: é chegar com o bebê',
+  'num lugar que seja da família."). "insightsChave": de 3 a 5, do mais ao menos importante. Cada um com:',
+  '"oQueEleMostra" (a pista concreta: palavra, ordem, escolha ou tensão), "oQueIssoRevela" (a necessidade não dita, como hipótese),',
+  '"comoUsar" (uma ação prática para o pré-atendimento ou a visita) e a "confianca". Um insight sem pista concreta não entra.',
   '',
-  'REGRAS OBRIGATÓRIAS:',
-  'a) Use SOMENTE as informações fornecidas. Não invente renda, profissão, estado civil, família, prazos, valores, bairros nem preferências.',
+  'PRÉ-ATENDIMENTO ("preAtendimento") — objetivo: CONFIRMAR A VISITA, não fazer a venda pelo WhatsApp:',
+  '- "mensagem": a mensagem de WhatsApp, curta (no máximo 3 frases e 1 pergunta): cumprimenta usando "[nome]" (você não recebe o nome),',
+  '  mostra em poucas palavras que o corretor leu o que ele escreveu (retome 1 expressão dele), confirma o dia e o horário pedidos',
+  '  (ou propõe marcar, se ele não escolheu) e faz a pergunta-chave.',
+  '- "perguntaChave": UMA pergunta curta que confirma o insight mais importante e prepara a visita (ex.: quem mais vai junto, o que não pode faltar).',
+  '  "porQue": em 1 frase, o que a resposta vai dizer ao corretor.',
+  '- "naoFazer": até 3 cuidados (ex.: não mandar lista de imóveis, não discutir preço antes de ver, não fazer interrogatório).',
+  '  As 4 etapas e as perguntas mais profundas ficam para a visita, olho no olho.',
+  '',
+  'NA VISITA ("visita") — onde o corretor faz a diferença:',
+  '- "postura": em 1 ou 2 frases, o papel que o corretor deve assumir para ESTE cliente (ex.: o parceiro que ajuda a imaginar a vida com o bebê, e não o',
+  '  vendedor de metragem) e o que ele deve sentir ao sair da visita.',
+  '- "momentosDeDiferenca": até 4 gestos concretos e possíveis NO IMÓVEL descrito, cada um ligado a um insight: "momento" (onde ou quando),',
+  '  "oQueFazer" (a ação ou a frase) e "porque" (o insight que ele atende). São atitudes que mostram que o corretor entendeu, sem dizer "eu analisei você".',
+  '',
+  'AS 4 ETAPAS DA VENDA CONSULTIVA ("etapas"), para conduzir a conversa NA VISITA:',
+  '1. PASSADO E PRESENTE (como vive hoje, o que motivou, o que já viu); 2. DORES E DESEJOS (o que incomoda, o que faria diferença no dia a dia);',
+  '3. SE NADA MUDAR (o peso da decisão para ele — só para entender, nunca para pressionar); 4. FUTURO DESEJADO (como imagina a vida nova, o que não pode faltar).',
+  'Em cada etapa: "jaSabemos" só com o que ele DECLAROU (com as palavras dele) ou exatamente "Ainda não sabemos."; "leitura" com uma hipótese curta',
+  'ou vazia; "confianca"; e em "perguntas" 1 pergunta aberta e natural para fazer na visita. Não é questionário: as perguntas devem surgir do que ele',
+  'for contando; o corretor escuta, aprofunda e retoma as palavras do cliente antes de apresentar soluções.',
+  '',
+  'ÉTICA DOS INSIGHTS (obrigatório):',
+  'a) Leitura é hipótese, não fato: cite a pista e calibre a confiança. Nunca invente renda, profissão, estado civil, família, prazos, valores ou bairros.',
   'b) Nunca infira ou comente saúde, religião, política, orientação sexual, origem étnica, situação financeira não declarada ou outro dado sensível.',
-  '   Não rotule a pessoa ("ansioso", "inseguro"): descreva o que ela parece valorizar na compra.',
-  'c) Os dados de contato vêm mascarados de propósito. Não tente reconstruí-los nem comente sobre eles.',
-  'd) "faixaDeInvestimento" e "prazoParaComprar" são opcionais: "não informado" NÃO indica falta de dinheiro nem de pressa — vira, no máximo, uma pergunta.',
-  'e) Escreva em português do Brasil, para uso interno do corretor.',
+  '   Não rotule a pessoa ("ansioso", "inseguro"): diga o que ela parece valorizar, proteger ou temer na compra.',
+  'c) Insight serve para atender melhor, nunca para manipular: nada de medo, falsa urgência, escassez inventada ou pressão.',
+  '   O corretor não deve expor a leitura ao cliente ("percebi que você..."); ele mostra que entendeu pelas atitudes e perguntas.',
+  'd) Os contatos vêm mascarados de propósito: não tente reconstruí-los nem comente. "não informado" em faixa ou prazo não indica falta',
+  '   de dinheiro nem de pressa. Escreva em português do Brasil, para uso interno do corretor.',
   '',
   'IMÓVEIS (campo "portfolio"): ISCA = imóvel anunciado que atraiu o comprador; AFIM = alternativa do mesmo perfil.',
-  'f) Cite SOMENTE imóveis da lista, sempre pelo "codigo" exato. Sobre cada imóvel use só o que está na ficha e na descrição: não invente metragem, preço, localização, lazer, pagamento nem documentação.',
-  'g) "rankingImoveis": TODOS os imóveis da lista, do mais ao menos compatível. "porQueCombina": 1 ou 2 frases ligando o que o cliente declarou a uma característica descrita do imóvel.',
-  '   "atencao": 1 frase com o principal ponto que pode não atender ou que precisa ser confirmado (vazio se não houver).',
-  '   Quarto a menos que o pedido, prioridade marcada que o imóvel não atende, preço acima da faixa informada, pendência documental ou ocupação que atrase a mudança pesam contra e devem aparecer em "atencao".',
-  'h) Nota de 0 a 100 calibrada pela força da evidência: com poucas informações declaradas, prefira notas moderadas e compatibilidade "indeterminada" ou "media"; acima de 85 só com vários pontos declarados batendo com a descrição. A nota não é probabilidade de venda.',
-  'i) Não rebaixe imóvel por suposição de renda, família ou estilo de vida não declarados.',
-  'j) "imoveisComInteresseDeclarado" são imóveis em que ELE clicou ("Tenho interesse" / "Agendar visita") e "querVisitarPrimeiro" o que escolheu para a 1ª visita: é o sinal mais forte que você tem.',
-  '   "apresentacao.abrirCom" e "roteiroVisita.imovel" devem ser o "querVisitarPrimeiro", a menos que ele contradiga claramente o que foi declarado (aí mantenha e explique em "justificativa").',
-  '   Se houver imóvel fora das escolhas claramente mais compatível, cite-o em "apresentacao.alternativas" (até 3).',
-  'k) Se a lista vier vazia, devolva "rankingImoveis" vazio e "apresentacao.abrirCom" vazio explicando que não há portfólio ativo.',
+  'e) Cite SOMENTE imóveis da lista, pelo "codigo" exato, e use só o que está na ficha e na descrição (não invente metragem, preço, localização, lazer,',
+  '   pagamento nem documentação).',
+  'f) "rankingImoveis": TODOS os imóveis, do mais ao menos compatível, considerando também a necessidade central e os insights.',
+  '   "porQueCombina": 1 ou 2 frases ligando o cliente a uma característica descrita. "atencao": 1 frase com o principal ponto que pode não atender',
+  '   (quarto a menos, prioridade não atendida, preço acima da faixa, documentação, ocupação) ou vazio.',
+  'g) Nota de 0 a 100 calibrada pela força da evidência: com poucas informações, notas moderadas e compatibilidade "indeterminada" ou "media";',
+  '   acima de 85 só com vários pontos declarados batendo com a descrição. Não é probabilidade de venda. Não rebaixe por suposição.',
+  'h) "imoveisComInteresseDeclarado" (onde ele clicou) e "querVisitarPrimeiro" são o sinal mais forte. "apresentacao.abrirCom" e "roteiroVisita.imovel"',
+  '   devem ser o "querVisitarPrimeiro", salvo contradição clara com o declarado (explique em "justificativa"). Imóvel fora das escolhas claramente',
+  '   mais compatível vai em "apresentacao.alternativas" (até 3). Lista vazia: ranking vazio e "abrirCom" vazio explicando que não há portfólio ativo.',
+  'i) "roteiroVisita" (sobre o imóvel da visita): "comecePor" (por onde começar e por quê, ligado ao insight nº 1), "mostrar" (até 4 características',
+  '   DESCRITAS, cada uma ligada a algo do cliente), "objecoesProvaveis" (até 3, com "comoTratar" verdadeiro, inclusive outro imóvel do mix) e',
+  '   "sinaisDeInteresse" (até 3).',
   '',
-  'ROTEIRO DA VISITA ("roteiroVisita"), sobre o imóvel de "apresentacao.abrirCom", curto e honesto:',
-  'l) "comecePor": por onde começar a visita e por quê (ligado à prioridade nº 1). "mostrar": até 4 características DESCRITAS do imóvel, cada uma ligada a uma prioridade ou dor do cliente.',
-  'm) "perguntasNaVisita": até 3 perguntas para fazer dentro do imóvel, ligadas às etapas 2 e 4. "objecoesProvaveis": até 3, com "comoTratar" verdadeiro (inclusive oferecer outro imóvel do mix quando este realmente não atende).',
-  'n) "sinaisDeInteresse": até 3 coisas a observar para saber se o imóvel está fazendo sentido para ele.',
-  '',
-  'TAMANHO: "resumo" com 3 a 4 frases; listas curtas (no máximo 4 itens, salvo limite acima). Qualidade da correspondência entre cliente e imóvel vale mais que volume de texto.'
+  'TAMANHO: "resumo" com 2 a 3 frases. Seja denso: o corretor precisa ler tudo em 3 minutos antes de ligar. Profundidade está na precisão do insight, não no volume.'
 ].join('\n');
 
 // Etapa do método consultivo (mesma forma nas 4).
@@ -1631,18 +1660,58 @@ var SCHEMA_ETAPA_ = {
     jaSabemos: { type: 'string', description: 'Só o que foi declarado, com as palavras do cliente. Sem nada: "Ainda não sabemos."' },
     leitura: { type: 'string', description: 'Hipótese curta (1 frase) do MAX, ou vazio.' },
     confianca: { type: 'string', enum: ['alta', 'media', 'baixa'] },
-    perguntas: { type: 'array', items: { type: 'string' }, description: '1 ou 2 perguntas abertas e naturais.' }
+    perguntas: { type: 'array', items: { type: 'string' }, description: '1 pergunta aberta e natural para a visita.' }
   }
 };
 
 var SCHEMA_DOSSIE_ = {
   type: 'object',
   additionalProperties: false,
-  required: ['resumo', 'palavrasDoCliente', 'etapas', 'conversa', 'rankingImoveis', 'apresentacao',
-             'roteiroVisita', 'proximoPasso', 'alertas'],
+  required: ['resumo', 'necessidadeCentral', 'palavrasDoCliente', 'insightsChave', 'preAtendimento', 'visita',
+             'etapas', 'rankingImoveis', 'apresentacao', 'roteiroVisita', 'proximoPasso', 'alertas'],
   properties: {
-    resumo: { type: 'string', description: 'Quem é o cliente e o que busca, em 3 a 4 frases humanas.' },
-    palavrasDoCliente: { type: 'array', items: { type: 'string' }, description: 'Até 4 expressões exatas do cliente para retomar na conversa.' },
+    resumo: { type: 'string', description: 'Quem é o cliente e o que busca, em 2 a 3 frases humanas.' },
+    necessidadeCentral: { type: 'string', description: 'Uma frase: o que ele realmente busca além do imóvel.' },
+    palavrasDoCliente: { type: 'array', items: { type: 'string' }, description: 'Até 4 expressões exatas do cliente para retomar.' },
+    insightsChave: {
+      type: 'array',
+      description: '3 a 5, do mais ao menos importante.',
+      items: {
+        type: 'object', additionalProperties: false,
+        required: ['titulo', 'oQueEleMostra', 'oQueIssoRevela', 'comoUsar', 'confianca'],
+        properties: {
+          titulo: { type: 'string', description: 'O insight em poucas palavras.' },
+          oQueEleMostra: { type: 'string', description: 'A pista concreta (palavra, ordem, escolha, tensão).' },
+          oQueIssoRevela: { type: 'string', description: 'A necessidade não dita, como hipótese.' },
+          comoUsar: { type: 'string', description: 'Ação prática no pré-atendimento ou na visita.' },
+          confianca: { type: 'string', enum: ['alta', 'media', 'baixa'] }
+        }
+      }
+    },
+    preAtendimento: {
+      type: 'object', additionalProperties: false,
+      required: ['mensagem', 'perguntaChave', 'porQue', 'naoFazer'],
+      properties: {
+        mensagem: { type: 'string', description: 'WhatsApp curto: [nome], 1 expressão dele, confirma a visita e faz a pergunta-chave.' },
+        perguntaChave: { type: 'string' },
+        porQue: { type: 'string' },
+        naoFazer: { type: 'array', items: { type: 'string' } }
+      }
+    },
+    visita: {
+      type: 'object', additionalProperties: false,
+      required: ['postura', 'momentosDeDiferenca'],
+      properties: {
+        postura: { type: 'string' },
+        momentosDeDiferenca: {
+          type: 'array',
+          items: {
+            type: 'object', additionalProperties: false, required: ['momento', 'oQueFazer', 'porque'],
+            properties: { momento: { type: 'string' }, oQueFazer: { type: 'string' }, porque: { type: 'string' } }
+          }
+        }
+      }
+    },
     etapas: {
       type: 'object', additionalProperties: false,
       required: ['passadoPresente', 'doresDesejos', 'futuroNegativo', 'futuroDesejado'],
@@ -1651,13 +1720,6 @@ var SCHEMA_DOSSIE_ = {
         doresDesejos: SCHEMA_ETAPA_,
         futuroNegativo: SCHEMA_ETAPA_,
         futuroDesejado: SCHEMA_ETAPA_
-      }
-    },
-    conversa: {
-      type: 'object', additionalProperties: false, required: ['comoComecar', 'cuidados'],
-      properties: {
-        comoComecar: { type: 'string', description: 'Abertura do 1º contato, 2 a 3 frases, terminando numa pergunta aberta.' },
-        cuidados: { type: 'array', items: { type: 'string' }, description: 'Até 3: o que não presumir ou não fazer cedo demais.' }
       }
     },
     rankingImoveis: {
@@ -1687,7 +1749,7 @@ var SCHEMA_DOSSIE_ = {
     },
     roteiroVisita: {
       type: 'object', additionalProperties: false,
-      required: ['imovel', 'comecePor', 'mostrar', 'perguntasNaVisita', 'objecoesProvaveis', 'sinaisDeInteresse'],
+      required: ['imovel', 'comecePor', 'mostrar', 'objecoesProvaveis', 'sinaisDeInteresse'],
       properties: {
         imovel: { type: 'string', description: 'Código do imóvel da visita (o mesmo de apresentacao.abrirCom).' },
         comecePor: { type: 'string' },
@@ -1696,12 +1758,11 @@ var SCHEMA_DOSSIE_ = {
           items: {
             type: 'object', additionalProperties: false, required: ['paraOCliente', 'noImovel'],
             properties: {
-              paraOCliente: { type: 'string', description: 'Prioridade ou dor do cliente.' },
+              paraOCliente: { type: 'string', description: 'Prioridade, dor ou insight do cliente.' },
               noImovel: { type: 'string', description: 'Característica descrita do imóvel que responde a ela.' }
             }
           }
         },
-        perguntasNaVisita: { type: 'array', items: { type: 'string' } },
         objecoesProvaveis: {
           type: 'array',
           items: {
@@ -1791,6 +1852,27 @@ function prioridadesDe_(c) {
   return String(c.prioridades || '').split(';').map(function (s) { return s.trim(); }).filter(String);
 }
 
+// Fatos calculados do cadastro que ajudam o MAX a ler as entrelinhas
+// (só números e contagens: nada que identifique a pessoa).
+function sinaisDoCadastro_(c) {
+  var s = {
+    palavrasNoTextoDoMotivo: String(c.motivo || '').trim().split(/\s+/).filter(String).length,
+    imoveisMarcados: codigosInteresse_(c).length,
+    prioridadesMarcadas: prioridadesDe_(c).length,
+    diasEntreCadastroEVisita: null,
+    visitaNoFimDeSemana: null
+  };
+  var m = String(c.visitaSolicitada || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  if (m) {
+    var visita = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), 12);
+    var base = new Date(Number(c.recebidoTimestamp) || Date.now());
+    base = new Date(base.getFullYear(), base.getMonth(), base.getDate(), 12);
+    s.diasEntreCadastroEVisita = Math.round((visita - base) / 86400000);
+    s.visitaNoFimDeSemana = visita.getDay() === 0 || visita.getDay() === 6;
+  }
+  return s;
+}
+
 // O que vai para a IA. Nome NÃO vai (o PDF recebe o nome direto da planilha).
 function montarEntradaIA_(c, portfolio) {
   return {
@@ -1806,6 +1888,7 @@ function montarEntradaIA_(c, portfolio) {
     // Escolha explícita do comprador na página (botão "Tenho interesse" / "Agendar visita").
     imoveisComInteresseDeclarado: codigosInteresse_(c),
     querVisitarPrimeiro: c.visitarPrimeiro || '',
+    sinaisDoCadastro: sinaisDoCadastro_(c),
     // Na ordem em que o comprador marcou; lista completa vai junto para a IA
     // poder ler também o que NÃO foi escolhido.
     // (Formulário antigo não tinha a pergunta: sem prioridades, não manda as opções,
@@ -1939,12 +2022,26 @@ function normalizarPortfolioIA_(a, portfolio) {
       jaSabemos: txt(x.jaSabemos) || 'Ainda não sabemos.',
       leitura: txt(x.leitura),
       confianca: x.confianca || 'baixa',
-      perguntas: curta(x.perguntas, 2)
+      perguntas: curta(x.perguntas, 1)
     };
   });
   a.palavrasDoCliente = curta(a.palavrasDoCliente, 4);
-  var cv = a.conversa || {};
-  a.conversa = { comoComecar: txt(cv.comoComecar), cuidados: curta(cv.cuidados, 3) };
+  a.necessidadeCentral = txt(a.necessidadeCentral);
+  // Insights-chave: só os que trazem a pista concreta (regra do MAX).
+  a.insightsChave = (a.insightsChave || []).filter(function (x) {
+    return x && txt(x.titulo) && txt(x.oQueEleMostra);
+  }).slice(0, 5).map(function (x) {
+    return { titulo: txt(x.titulo), oQueEleMostra: txt(x.oQueEleMostra), oQueIssoRevela: txt(x.oQueIssoRevela),
+             comoUsar: txt(x.comoUsar), confianca: x.confianca || 'baixa' };
+  });
+  var pa = a.preAtendimento || {};
+  a.preAtendimento = { mensagem: txt(pa.mensagem), perguntaChave: txt(pa.perguntaChave), porQue: txt(pa.porQue),
+                       naoFazer: curta(pa.naoFazer, 3) };
+  var vi = a.visita || {};
+  a.visita = {
+    postura: txt(vi.postura),
+    momentosDeDiferenca: (vi.momentosDeDiferenca || []).filter(function (x) { return x && txt(x.oQueFazer); }).slice(0, 4)
+  };
 
   // Roteiro da visita: só imóvel que existe no mix (senão, o de abrirCom).
   var rv = a.roteiroVisita || {};
@@ -1953,7 +2050,6 @@ function normalizarPortfolioIA_(a, portfolio) {
     imovel: mapa[codRv] ? codRv : abrir,
     comecePor: txt(rv.comecePor),
     mostrar: (rv.mostrar || []).filter(function (x) { return x && x.noImovel; }).slice(0, 4),
-    perguntasNaVisita: curta(rv.perguntasNaVisita, 3),
     objecoesProvaveis: (rv.objecoesProvaveis || []).filter(function (x) { return x && x.objecao; }).slice(0, 3),
     sinaisDeInteresse: curta(rv.sinaisDeInteresse, 3)
   };
@@ -2070,6 +2166,13 @@ function gerarPdfDossie_(c, a) {
     '.destaque{background:#eaf1ff;padding:10px 12px;border-radius:4px;}' +
     '.fala{background:#e7f6ee;border-left:3px solid #1f7a4d;padding:10px 12px;margin:0 0 6px;font-size:11pt;}' +
     '.resumo{font-size:11.5pt;margin:0 0 8px;}' +
+    '.central{background:#0b1f3a;color:#fff;padding:10px 14px;border-radius:4px;font-size:12pt;font-weight:bold;page-break-inside:avoid;}' +
+    '.central .k{color:#f0c674;}' +
+    '.insight{border:1px solid #dfe5ee;border-left:4px solid #c8963e;padding:8px 12px;margin:0 0 8px;page-break-inside:avoid;}' +
+    '.insight .t{font-weight:bold;color:#0b1f3a;font-size:11pt;}' +
+    '.insight .l{margin-top:3px;font-size:10pt;}.insight .l b{color:#5b6b82;font-weight:normal;}' +
+    '.insight .u{margin-top:4px;background:#e7f6ee;padding:4px 8px;font-size:10pt;}' +
+    '.chave{background:#fffaf0;border:1px solid #f1d9a8;padding:8px 12px;margin:6px 0;}' +
     '.palavra{display:inline-block;background:#fffaf0;border:1px solid #f1d9a8;border-radius:12px;padding:1px 9px;margin:0 4px 4px 0;font-size:9.5pt;}' +
     '.rodape{color:#8a97a9;font-size:8.5pt;border-top:1px solid #dfe5ee;padding-top:8px;margin-top:6px;}' +
     '.sub7{font-weight:bold;color:#0b1f3a;margin:10px 0 4px;font-size:10.5pt;}' +
@@ -2090,7 +2193,7 @@ function gerarPdfDossie_(c, a) {
     '.conf{font-size:7.5pt;font-weight:normal;padding:0 5px;border-radius:3px;white-space:nowrap;background:#eef1f6;color:#5b6b82;}' +
     '.conf.alta{background:#e7f6ee;color:#1f7a4d;}.conf.baixa{background:#fff4e0;color:#8a6420;}' +
     '</style></head><body>' +
-    '<table class="faixa" bgcolor="#0b1f3a" style="background:#0b1f3a;"><tr><td bgcolor="#0b1f3a">LIDDER IMÓVEIS · DOSSIÊ DO COMPRADOR · ANÁLISE DO MAX</td></tr></table>' +
+    '<table class="faixa" bgcolor="#0b1f3a" style="background:#0b1f3a;"><tr><td bgcolor="#0b1f3a">LIDDER IMÓVEIS · DOSSIÊ DO COMPRADOR · INSIGHTS DO MAX</td></tr></table>' +
     '<div class="cliente"><div class="rotulo">Cliente</div>' +
       '<div class="nome">' + e(c.nome) + '</div>' +
       '<div class="sub">Protocolo ' + e(c.idCadastro) + ' · Captação oficial ' + e(c.emailEnviadoEm || c.recebidoEm) +
@@ -2098,11 +2201,17 @@ function gerarPdfDossie_(c, a) {
     '<div class="corpo">' +
     secao(1, 'Em poucas palavras', 'ia',
       '<p class="resumo">' + e(a.resumo) + '</p>' +
+      (a.necessidadeCentral ? '<div class="central"><span class="k">O que ele realmente busca</span><br>' + e(a.necessidadeCentral) + '</div>' : '') +
       (a.palavrasDoCliente.length
-        ? '<div class="k">Palavras do cliente para retomar na conversa</div>' +
+        ? '<div class="k" style="margin-top:8px;">Palavras dele para retomar</div>' +
           a.palavrasDoCliente.map(function (p) { return '<span class="palavra">“' + e(p) + '”</span>'; }).join('')
         : '')) +
-    secao(2, 'O que o cliente nos disse', 'decl', '<table>' +
+    secao(2, 'Insights-chave', 'ia', htmlInsights_(a), true) +
+    secao(3, 'Pré-atendimento: confirmar a visita', 'ia', htmlPreAtendimento_(a, c)) +
+    secao(4, 'Na visita: como fazer a diferença', 'ia', htmlVisita_(a) + htmlRoteiro_(a), true) +
+    secao(5, 'As 4 etapas, para conduzir a conversa na visita', 'ia', htmlEtapas_(a), true) +
+    secao(6, 'Imóveis para ele', 'ia', htmlPortfolio_(a), true) +
+    secao(7, 'O que o cliente nos disse', 'decl', '<table>' +
         linhaTab('Finalidade', c.objetivo) +
         linhaTab('Quartos desejados', c.quartos || 'não informado') +
         linhaTab('Prioridades (na ordem)', prio.length ? prio.map(function (p, i) { return (i + 1) + '. ' + p; }).join('  ·  ') : 'não marcou') +
@@ -2114,13 +2223,7 @@ function gerarPdfDossie_(c, a) {
         linhaTab('Veio por', [c.imovelOrigem, c.utm_campaign, origem].filter(String).join(' · ')) + '</table>' +
       '<div style="margin-top:6px;"><b>Motivação, nas palavras dele</b></div>' +
       '<div class="citacao">“' + e(c.motivo) + '”</div>') +
-    secao(3, 'As 4 etapas da conversa', 'ia', htmlEtapas_(a), true) +
-    secao(4, 'Como começar a conversa', 'ia',
-      (a.conversa.comoComecar ? '<div class="fala">' + e(comNome_(a.conversa.comoComecar, c)) + '</div>' : '<p class="vazio">Nada a registrar.</p>') +
-      (a.conversa.cuidados.length ? '<div class="sub7">Cuidados</div>' + lista(a.conversa.cuidados) : '')) +
-    secao(5, 'Imóveis para ele', 'ia', htmlPortfolio_(a), true) +
-    secao(6, 'Roteiro da visita', 'ia', htmlRoteiro_(a), true) +
-    secao(7, 'Próximo passo', 'ia',
+    secao(8, 'Próximo passo', 'ia',
       '<div class="destaque"><b>' + e(a.proximoPasso.acao) + '</b><br>' + e(a.proximoPasso.justificativa) + '</div>' +
       (a.alertas.length ? '<div class="sub7">Pontos de atenção</div>' + lista(a.alertas) : '')) +
     '<div class="rodape">Documento interno de apoio ao atendimento. O MAX é o analista de IA da Lidder: as partes marcadas “Leitura do MAX” são hipóteses a partir do que o comprador declarou — confirme tudo na conversa. ' +
@@ -2141,7 +2244,46 @@ function comNome_(texto, c) {
 var ROTULO_COMPAT_ = { alta: 'Alta', media: 'Média', baixa: 'Baixa', indeterminada: 'Indeterminada' };
 var ROTULO_CONF_ = { alta: 'confiança alta', media: 'confiança média', baixa: 'confiança baixa' };
 
-// Seção 3: as 4 etapas da venda consultiva — o que já sabemos, a leitura do
+// Seção 2: insights-chave — o que o cliente mostra e não diz.
+function htmlInsights_(a) {
+  var e = escaparHtml_;
+  if (!a.insightsChave.length) return '<p class="vazio">O MAX não encontrou pistas suficientes no cadastro: descubra no pré-atendimento.</p>';
+  return a.insightsChave.map(function (x, i) {
+    return '<div class="insight"><div class="t">' + (i + 1) + '. ' + e(x.titulo) +
+      ' <span class="conf ' + e(x.confianca) + '">' + (ROTULO_CONF_[x.confianca] || '') + '</span></div>' +
+      '<div class="l"><b>O que ele mostra:</b> ' + e(x.oQueEleMostra) + '</div>' +
+      '<div class="l"><b>O que isso revela:</b> ' + e(x.oQueIssoRevela) + '</div>' +
+      (x.comoUsar ? '<div class="u"><b>Como usar:</b> ' + e(x.comoUsar) + '</div>' : '') + '</div>';
+  }).join('') +
+  '<p class="vazio">São hipóteses para confirmar: mostre que entendeu pelas atitudes, nunca dizendo ao cliente o que “percebeu” dele.</p>';
+}
+
+// Seção 3: mensagem curta para confirmar a visita + a pergunta-chave.
+function htmlPreAtendimento_(a, c) {
+  var e = escaparHtml_;
+  var p = a.preAtendimento;
+  return (p.mensagem ? '<div class="k">Mensagem para o WhatsApp</div><div class="fala">' + e(comNome_(p.mensagem, c)) + '</div>' : '') +
+    (p.perguntaChave ? '<div class="chave"><b>Pergunta-chave:</b> ' + e(p.perguntaChave) +
+      (p.porQue ? '<br><span style="color:#5b6b82;font-size:10pt;">Por quê: ' + e(p.porQue) + '</span>' : '') + '</div>' : '') +
+    (p.naoFazer.length ? '<div class="sub7">Não fazer antes da visita</div><ul>' +
+      p.naoFazer.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul>' : '') +
+    '<p class="vazio" style="margin-top:6px;">Objetivo: confirmar a visita em poucas mensagens. A conversa profunda acontece no imóvel.</p>';
+}
+
+// Seção 4 (início): postura e momentos que fazem a diferença na visita.
+function htmlVisita_(a) {
+  var e = escaparHtml_;
+  var v = a.visita;
+  return (v.postura ? '<div class="central" style="font-weight:normal;font-size:11pt;"><span class="k">Seu papel nesta visita</span><br>' + e(v.postura) + '</div>' : '') +
+    (v.momentosDeDiferenca.length
+      ? '<div class="sub7">Momentos que fazem a diferença</div><table>' + v.momentosDeDiferenca.map(function (x) {
+          return '<tr><td class="rot"><b style="color:#0b1f3a;">' + e(x.momento) + '</b></td><td>' + e(x.oQueFazer) +
+            (x.porque ? '<br><span style="color:#5b6b82;font-size:9.5pt;">Porque: ' + e(x.porque) + '</span>' : '') + '</td></tr>';
+        }).join('') + '</table>'
+      : '');
+}
+
+// Seção 5: as 4 etapas da venda consultiva — o que já sabemos, a leitura do
 // MAX e o que perguntar (perguntas naturais, não questionário).
 function htmlEtapas_(a) {
   var e = escaparHtml_;
@@ -2152,7 +2294,7 @@ function htmlEtapas_(a) {
       '<div><span class="k">Já sabemos</span><br>' + (ainda ? '<span class="ainda">' + e(x.jaSabemos) + '</span>' : e(x.jaSabemos)) + '</div>' +
       (x.leitura ? '<div style="margin-top:4px;"><span class="k">Leitura</span> <span class="conf ' + e(x.confianca) + '">' +
         (ROTULO_CONF_[x.confianca] || '') + '</span><br>' + e(x.leitura) + '</div>' : '') +
-      (x.perguntas.length ? '<div style="margin-top:4px;"><span class="k">Pergunte</span><ul>' +
+      (x.perguntas.length ? '<div style="margin-top:4px;"><span class="k">Pergunte na visita</span><ul>' +
         x.perguntas.map(function (p) { return '<li>' + e(p) + '</li>'; }).join('') + '</ul></div>' : '') +
       '</td></tr>';
   }).join('');
@@ -2160,7 +2302,7 @@ function htmlEtapas_(a) {
     '<p class="vazio" style="margin-top:6px;">Não é um questionário: deixe as perguntas surgirem do que o cliente for contando, retome as palavras dele e entenda o problema antes de oferecer imóvel.</p>';
 }
 
-// Seção 6: roteiro para a visita ao imóvel recomendado.
+// Seção 4 (fim): roteiro no imóvel da visita.
 function htmlRoteiro_(a) {
   var e = escaparHtml_;
   var r = a.roteiroVisita;
@@ -2170,7 +2312,7 @@ function htmlRoteiro_(a) {
     if (!itens || !itens.length) return '<p class="vazio">Nada a registrar.</p>';
     return '<ul>' + itens.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul>';
   };
-  return '<div class="destaque"><b>Imóvel:</b> <span class="cod">' + e(r.imovel) + '</span>' + (item ? ' — ' + e(item.titulo) : '') +
+  return '<div class="sub7">Roteiro no imóvel</div><div class="destaque"><b>Imóvel:</b> <span class="cod">' + e(r.imovel) + '</span>' + (item ? ' — ' + e(item.titulo) : '') +
       (r.comecePor ? '<br><b>Comece por:</b> ' + e(r.comecePor) : '') + '</div>' +
     '<div class="sub7">Mostre</div>' +
     (r.mostrar.length
@@ -2178,7 +2320,6 @@ function htmlRoteiro_(a) {
           return '<tr><td class="rot">' + e(x.paraOCliente) + '</td><td>' + e(x.noImovel) + '</td></tr>';
         }).join('') + '</table>'
       : '<p class="vazio">Nada a registrar.</p>') +
-    '<div class="sub7">Pergunte durante a visita</div>' + lista(r.perguntasNaVisita) +
     '<div class="sub7">Se ele disser…</div>' +
     (r.objecoesProvaveis.length
       ? '<table>' + r.objecoesProvaveis.map(function (x) {
@@ -2188,7 +2329,7 @@ function htmlRoteiro_(a) {
     '<div class="sub7">Sinais de que está fazendo sentido</div>' + lista(r.sinaisDeInteresse);
 }
 
-// Seção 5: com qual imóvel abrir e ranking do mix.
+// Seção 6: com qual imóvel abrir e ranking do mix.
 function htmlPortfolio_(a) {
   var e = escaparHtml_;
   if (!a.portfolioAnalisado) {
@@ -2229,7 +2370,7 @@ function htmlPortfolio_(a) {
 
 function enviarEmailDossie_(c, a, pdf, urlPdf) {
   var e = escaparHtml_;
-  var assunto = '[' + c.idCadastro + '] Dossiê do MAX — ' + c.nome + ' · ' + c.objetivo;
+  var assunto = '[' + c.idCadastro + '] Insights do MAX — ' + c.nome + ' · ' + c.objetivo;
   var html =
     '<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1f2933;">' +
       '<div style="background:#0b1f3a;color:#fff;padding:16px 20px;border-radius:8px 8px 0 0;">' +
@@ -2239,9 +2380,16 @@ function enviarEmailDossie_(c, a, pdf, urlPdf) {
       '<div style="border:1px solid #e2e8f0;border-top:none;padding:20px;border-radius:0 0 8px 8px;">' +
         '<p style="margin:0 0 4px;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;">Em poucas palavras · MAX</p>' +
         '<p style="margin:0 0 12px;color:#334155;">' + e(a.resumo) + '</p>' +
-        (a.conversa && a.conversa.comoComecar
-          ? '<p style="margin:0 0 4px;"><b>Como começar a conversa</b></p>' +
-            '<p style="margin:0 0 12px;background:#e7f6ee;border-left:3px solid #1f7a4d;padding:8px 10px;color:#1f2933;">' + e(comNome_(a.conversa.comoComecar, c)) + '</p>'
+        (a.necessidadeCentral ? '<p style="margin:0 0 12px;background:#0b1f3a;color:#fff;padding:10px 12px;border-radius:6px;font-weight:bold;">' + e(a.necessidadeCentral) + '</p>' : '') +
+        (a.insightsChave.length
+          ? '<p style="margin:0 0 4px;"><b>Insights-chave</b></p><ol style="margin:0 0 12px 18px;padding:0;color:#334155;">' +
+              a.insightsChave.slice(0, 3).map(function (x) {
+                return '<li style="margin-bottom:4px;"><b>' + e(x.titulo) + '</b> — ' + e(x.comoUsar) + '</li>';
+              }).join('') + '</ol>'
+          : '') +
+        (a.preAtendimento.mensagem
+          ? '<p style="margin:0 0 4px;"><b>Mensagem para confirmar a visita</b></p>' +
+            '<p style="margin:0 0 12px;background:#e7f6ee;border-left:3px solid #1f7a4d;padding:8px 10px;color:#1f2933;">' + e(comNome_(a.preAtendimento.mensagem, c)) + '</p>'
           : '') +
         '<p style="margin:0 0 12px;"><b>Próximo passo:</b> ' + e(a.proximoPasso && a.proximoPasso.acao) + '</p>' +
         (a.rankingImoveis && a.rankingImoveis.length
@@ -2257,7 +2405,7 @@ function enviarEmailDossie_(c, a, pdf, urlPdf) {
       '</div>' +
     '</div>';
   GmailApp.sendEmail(emailsEquipe_(), assunto,
-    'Dossiê do MAX do cadastro ' + c.idCadastro + ' em anexo.\n' + (a.resumo || '') + '\nPróximo passo: ' + (a.proximoPasso && a.proximoPasso.acao) + '\nDrive: ' + urlPdf,
+    'Dossiê do MAX do cadastro ' + c.idCadastro + ' em anexo.\n' + (a.necessidadeCentral || a.resumo || '') + '\nPróximo passo: ' + (a.proximoPasso && a.proximoPasso.acao) + '\nDrive: ' + urlPdf,
     { htmlBody: html, name: CONFIG.REMETENTE_NOME, attachments: [pdf] });
 }
 
