@@ -339,8 +339,8 @@
     document.head.appendChild(css);
     var d = document.createElement('div');
     d.id = 'cz-aviso'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', 'Aviso de cookies');
-    d.innerHTML = 'Usamos cookies e dados de navegação (como tempo na página, imóveis e fotos vistos e cidade aproximada) para mostrar opções mais adequadas e preparar o seu atendimento. ' +
-      '<a href="https://www.lidderimobiliaria.com.br/politica-de-privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.' +
+    d.innerHTML = 'Utilizamos cookies para melhorar sua experiência. Consulte nossa ' +
+      '<a href="/privacidade/" target="_blank" rel="noopener">Política de Privacidade</a>.' +
       '<div class="bt"><button type="button" class="no">Só o essencial</button><button type="button" class="ok">Aceitar</button></div>';
     d.querySelector('.ok').addEventListener('click', function () { decidir('sim'); });
     d.querySelector('.no').addEventListener('click', function () { decidir('nao'); });
