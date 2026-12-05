@@ -1006,6 +1006,11 @@
 
     // ── Outras opções do mix (“Tenho interesse”) ────────
     const CHAVE_INTERESSE = 'lidder_interesse';
+    // Recarregou a página: "Tenho interesse" e o formulário começam do zero (pedido do Leo).
+    try {
+      const nav = performance.getEntriesByType('navigation')[0];
+      if (nav && nav.type === 'reload') { sessionStorage.removeItem(CHAVE_INTERESSE); const f = document.getElementById('form'); if (f) f.reset(); }
+    } catch (e) {}
     const lerInteresse = () => { try { return JSON.parse(sessionStorage.getItem(CHAVE_INTERESSE)) || []; } catch (e) { return []; } };
     let interesse = lerInteresse();
     let outros = [];

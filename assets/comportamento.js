@@ -46,10 +46,37 @@
   if (consent === 'sim') { try { dados = JSON.parse(lerLS(CH_DADOS) || 'null'); } catch (e) { dados = null; } }
   if (!dados || !dados.v) dados = { v: id('v'), criado: agora(), visitas: [], respostas: {}, cadastros: [] };
 
+  // Recarregou a página (F5 / puxar para atualizar) = começa do zero (pedido do Leo,
+  // 2026-12-05): apaga as respostas marcadas e os dados de navegação desta visita.
+  // Fica só o identificador do aparelho e o resumo leve das visitas anteriores
+  // (quantas, quando, de onde veio, tempo e imóveis), para saber que o cliente voltou.
+  var recarregou = false;
+  try {
+    var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    recarregou = nav ? nav.type === 'reload' : !!(performance.navigation && performance.navigation.type === 1);
+  } catch (e) {}
+  function zerarVisita(v) {
+    v.ativoMs = 0; v.imoveis = []; v.secoes = {}; v.rolagem = 0; v.reviu = {}; v.cliques = {}; v.vistos = {}; v.fotos = {}; v.campos = {};
+    v.marcos = v.marcos && v.marcos.enviouCadastro ? { enviouCadastro: true } : {};
+  }
+  function enxugarVisita(v) {
+    if (v.leve) return;
+    var m = v.marcos || {};
+    v.secoes = {}; v.reviu = {}; v.cliques = {}; v.vistos = {}; v.fotos = {}; v.campos = {}; v.rolagem = 0;
+    v.marcos = {}; if (m.abriu_formulario) v.marcos.abriu_formulario = true; if (m.enviouCadastro) v.marcos.enviouCadastro = true;
+    v.leve = true;
+  }
+
   var ultima = dados.visitas[dados.visitas.length - 1];
   var visita;
-  if (ultima && agora() - (ultima.fim || ultima.ini) < NOVA_VISITA_MS) visita = ultima;
-  else {
+  if (ultima && agora() - (ultima.fim || ultima.ini) < NOVA_VISITA_MS) {
+    visita = ultima;
+    // Mesma visita (conta como 1 só), mas recarregada: zera o que foi medido e marcado.
+    if (recarregou) { zerarVisita(visita); dados.respostas = {}; }
+  } else {
+    // Visita nova: as anteriores ficam só como resumo leve e nada vem marcado.
+    dados.visitas.forEach(enxugarVisita);
+    dados.respostas = {};
     visita = { id: id('s'), ini: agora(), fim: agora(), ativoMs: 0, paginas: [], imoveis: [], secoes: {}, rolagem: 0,
                reviu: {}, cliques: {}, vistos: {}, fotos: {}, campos: {}, marcos: {}, origem: origem_() };
     dados.visitas.push(visita);
