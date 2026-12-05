@@ -161,7 +161,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.22';
+var VERSAO_CODIGO = '2026-12-05.23';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -2538,7 +2538,7 @@ function htmlPainel_(a, compacto) {
         (x.nota === null ? 's/ dados' : x.nota + '/10') + '</td></tr>';
   };
   var cartao = function (titulo, valor, porque, cor, fundo) {
-    return '<td valign="top" width="33%" bgcolor="' + fundo + '" style="background:' + fundo + ';border:1px solid #dfe5ee;border-top:3px solid ' + cor + ';padding:7px 9px;">' +
+    return '<td valign="top" width="33%" bgcolor="' + fundo + '" style="background:' + fundo + ';border:1px solid #dfe5ee;border-top:3px solid ' + cor + ';padding:5px 8px;">' +
       '<div style="font-size:' + (compacto ? 10 : 7.5) + unid + ';letter-spacing:.5px;text-transform:uppercase;color:#5b6b82;">' + titulo + '</div>' +
       '<div style="font-size:' + (compacto ? 14 : 11) + unid + ';font-weight:bold;color:#0b1f3a;margin-top:2px;">' + e(valor) + '</div>' +
       (porque && !compacto ? '<div style="font-size:8pt;color:#5b6b82;margin-top:2px;">' + e(porque) + '</div>' : '') + '</td>';
@@ -2564,7 +2564,7 @@ function htmlPainel_(a, compacto) {
       cartao('Ponto crítico', p.pontoCritico.rotulo, p.pontoCritico.porque, '#a3342a', '#fdf3f2') + esp +
       cartao('Próxima ação', (a.proximoPasso && a.proximoPasso.acao) || 'A definir', '', '#c8963e', '#fffaf0') +
     '</tr></table>' +
-    (compacto ? '' : '<p style="margin:2px 0 14px;color:#8a97a9;font-size:8pt;font-style:italic;">Nota do MAX = aderência ao mix 30% · urgência 20% · engajamento 20% · clareza 15% · orçamento 15% (só com dados). Mede a qualidade da oportunidade, não a chance de venda.</p>');
+    (compacto ? '' : '<div style="height:8px;"></div>');
 }
 
 function gerarPdfDossie_(c, a) {
@@ -2617,12 +2617,15 @@ function gerarPdfDossie_(c, a) {
     '.conf.alta{background:#e7f6ee;color:#1f7a4d;}.conf.baixa{background:#fff4e0;color:#8a6420;}' +
     '.ainda{color:#8a6420;font-style:italic;}' +
     '.rodape{color:#8a97a9;font-size:7.5pt;border-top:1px solid #dfe5ee;padding-top:5px;margin-top:4px;}' +
+    '.selo1{display:inline-block;background:#EF6236;color:#fff;font-weight:bold;font-size:7pt;padding:0 5px;border-radius:2px;letter-spacing:.3px;}' +
+    '.selo2{display:inline-block;background:#fff1ec;color:#C2431B;border:1px solid #f6c4b2;font-weight:bold;font-size:7pt;padding:0 4px;border-radius:2px;}' +
+    'tr.escolhido td{background:#fffaf6;}' +
     '</style></head><body>' +
     '<table class="faixa" bgcolor="#0b1f3a" style="background:#0b1f3a;"><tr><td bgcolor="#0b1f3a">LIDDER IMÓVEIS · DOSSIÊ PARA ATENDIMENTO · MAX</td></tr></table>' +
     '<div class="cliente"><div class="nome">' + e(c.nome) + '</div>' +
       '<div class="sub">' + e(c.idCadastro) + ' · captação ' + e(c.emailEnviadoEm || c.recebidoEm) + ' · WhatsApp ' + e(c.telefone || '—') +
         (c.visitaSolicitada ? ' · visita ' + e(c.visitaSolicitada) : '') + '</div></div>' +
-    '<div class="corpo">' + htmlPainel_(a, false) +
+    '<div class="corpo">' + htmlEscolhidos_(a, c) + htmlPainel_(a, false) +
     secao(1, 'Como pensar este atendimento',
       '<p style="margin:0 0 5px;">' + e(a.resumo) + '</p>' +
       (a.necessidadeCentral ? '<div class="central"><span class="k">O que ele realmente busca</span><br>' + e(a.necessidadeCentral) + '</div>' : '') +
@@ -2633,17 +2636,14 @@ function gerarPdfDossie_(c, a) {
     secao(2, 'O que ele mostra e não diz', htmlInsights_(a) + htmlNavegacao_(a, c)) +
     secao(3, 'Antes da visita: só confirmar', htmlPreAtendimento_(a, c)) +
     secao(4, 'Na visita: como fazer a diferença', htmlVisita_(a)) +
-    secao(5, 'Conduza a conversa pelas 4 etapas', htmlEtapas_(a)) +
-    secao(6, 'Imóveis para ele', htmlPortfolio_(a)) +
-    secao(7, 'O que ele respondeu no cadastro', '<table>' +
-      '<tr><td class="rot">Finalidade · quartos</td><td>' + e(c.objetivo) + ' · ' + e(c.quartos || 'não informou') + '</td>' +
-        '<td class="rot">Faixa · prazo</td><td>' + e(c.faixaInvestimento || 'não informou') + ' · ' + e(c.prazoCompra || 'não informou') + '</td></tr>' +
-      '<tr><td class="rot">Prioridades</td><td colspan="3">' + e(prio.length ? prio.map(function (p, i) { return (i + 1) + '. ' + p; }).join('  ') : 'não marcou') + '</td></tr>' +
-      '<tr><td class="rot">Imóveis escolhidos</td><td colspan="3">' + e([interessePdf.primeiro ? '1ª visita: ' + interessePdf.primeiro : ''].concat(interessePdf.outros).filter(String).join(' | ') || '—') + '</td></tr>' +
-      '</table>' +
+    secao(5, 'Conduza a conversa pelas 4 etapas (sem questionário: deixe as perguntas surgirem)', htmlEtapas_(a)) +
+    secao(6, 'Imóveis para ele', htmlPortfolio_(a, c)) +
+    secao(7, 'O que ele respondeu no cadastro',
+      '<div style="font-size:9pt;"><b>' + e(c.objetivo) + '</b> · ' + e(c.quartos ? c.quartos + ' quartos' : 'quartos não informados') +
+        ' · faixa ' + e(c.faixaInvestimento || 'não informada') + ' · prazo ' + e(c.prazoCompra || 'não informado') +
+        (prio.length ? '<br><b>Prioridades:</b> ' + e(prio.map(function (p, i) { return (i + 1) + '. ' + p; }).join('  ')) : '') + '</div>' +
       (c.motivo ? '<div class="citacao">“' + e(c.motivo) + '”</div>' : '')) +
-    '<div class="rodape">Documento interno. O MAX é o analista de IA da Lidder: tudo aqui são hipóteses a partir do que o cliente declarou e de como navegou — confirme na conversa e nunca diga ao cliente que ele foi analisado. ' +
-      'Gerado em ' + e(dataHora_(new Date())) + '.</div>' +
+    '<div class="rodape">Uso interno · hipóteses do MAX para confirmar na conversa (nunca diga ao cliente que ele foi analisado) · ' + e(dataHora_(new Date())) + '</div>' +
     '</div></body></html>';
 
   return Utilities.newBlob(html, 'text/html', 'dossie.html')
@@ -2730,23 +2730,60 @@ function htmlEtapas_(a) {
         '<td style="width:39%;">' + (ainda ? '<span class="ainda">Ainda não sabemos.</span>' : e(x.jaSabemos)) + '</td>' +
         '<td>' + e(x.perguntas[0] || '—') + '</td></tr>';
     }).join('') + '</table>' +
-    '<p class="vazio" style="margin-top:3px;font-size:8.5pt;">Não é questionário: deixe as perguntas surgirem do que ele contar e entenda antes de oferecer.</p>';
+    '';
+}
+
+// Topo do dossiê: os imóveis que o CLIENTE marcou ("Tenho interesse" /
+// "Agendar visita") e qual quer ver primeiro — o sinal mais forte que temos.
+function htmlEscolhidos_(a, c) {
+  var e = escaparHtml_;
+  var cods = codigosInteresse_(c);
+  var primeiro = String(c.visitarPrimeiro || cods[0] || '').trim();
+  if (primeiro && cods.indexOf(primeiro) < 0) cods.unshift(primeiro);
+  var rk = {};
+  (a.rankingImoveis || []).forEach(function (x) { rk[x.codigo] = x; });
+  var nome = function (cod) { return descreverImoveis_([cod])[0] || cod; };
+  var nota = function (cod) {
+    var x = rk[cod];
+    return x ? ' <span style="color:#5b6b82;font-size:8.5pt;white-space:nowrap;">· MAX ' + x.nota + '/100 (' + (ROTULO_COMPAT_[x.compatibilidade] || '') + ')</span>' : '';
+  };
+  var corpo;
+  if (!cods.length) {
+    corpo = '<div style="font-size:9.5pt;">Não marcou imóveis' + (c.imovelOrigem ? ' — veio pelo anúncio <b>' + e(c.imovelOrigem) + '</b>' : '') + '.</div>';
+  } else {
+    var outros = cods.filter(function (x) { return x !== primeiro; });
+    corpo = (primeiro ? '<div style="font-size:11pt;font-weight:bold;color:#0b1f3a;"><span class="selo1">QUER VER PRIMEIRO</span> ' + e(nome(primeiro)) + nota(primeiro) + '</div>' : '') +
+      (outros.length ? '<div style="font-size:9.5pt;margin-top:4px;"><span class="selo2">TAMBÉM MARCOU INTERESSE</span> ' +
+        outros.map(function (x) { return e(nome(x)) + nota(x); }).join(' &nbsp;|&nbsp; ') + '</div>' : '');
+  }
+  return '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 10px;page-break-inside:avoid;"><tr>' +
+    '<td bgcolor="#fff7f2" style="background:#fff7f2;border:2px solid #EF6236;border-radius:4px;padding:8px 12px;">' +
+      '<div style="font-size:7.5pt;letter-spacing:1px;color:#C2431B;font-weight:bold;margin-bottom:3px;">ESCOLHAS DO CLIENTE — O SINAL MAIS FORTE: ELE MESMO MARCOU</div>' +
+      corpo + '</td></tr></table>';
 }
 
 // Imóveis: com qual abrir e os mais compatíveis (os demais em uma linha).
-function htmlPortfolio_(a) {
+function htmlPortfolio_(a, c) {
   var e = escaparHtml_;
   if (!a.portfolioAnalisado) return '<p class="vazio">Nenhum imóvel ativo no ADM no momento da análise.</p>';
   var compat = function (c) { return '<span class="compat ' + e(c) + '">' + (ROTULO_COMPAT_[c] || e(c)) + '</span>'; };
   var ap = a.apresentacao;
-  var topo = a.rankingImoveis.slice(0, 4), resto = a.rankingImoveis.slice(4);
+  // Os escolhidos pelo cliente sempre aparecem na tabela (com selo), mesmo fora dos 4 primeiros.
+  c = c || {};
+  var escolhidos = codigosInteresse_(c), primeiro = String(c.visitarPrimeiro || escolhidos[0] || '').trim();
+  if (primeiro && escolhidos.indexOf(primeiro) < 0) escolhidos.push(primeiro);
+  var topo = a.rankingImoveis.filter(function (x, i) { return i < 4 || escolhidos.indexOf(x.codigo) >= 0; });
+  var resto = a.rankingImoveis.filter(function (x) { return topo.indexOf(x) < 0; });
+  var selo = function (cod) {
+    return cod === primeiro ? ' <span class="selo1">1ª VISITA</span>' : escolhidos.indexOf(cod) >= 0 ? ' <span class="selo2">ESCOLHIDO</span>' : '';
+  };
   return (ap.abrirCom ? '<div style="font-size:9pt;margin-bottom:4px;"><b>Abra com:</b> <span class="cod">' + e(ap.abrirCom) + '</span>' +
       (ap.alternativas.length ? ' · <b>tenha prontas:</b> ' + e(ap.alternativas.join(', ')) : '') +
       (ap.justificativa ? '<br><span style="color:#5b6b82;">' + e(ap.justificativa) + '</span>' : '') + '</div>' : '') +
     (topo.length
       ? '<table class="rank"><tr><th>Imóvel</th><th>Nota</th><th>Por que combina</th><th>Atenção</th></tr>' +
         topo.map(function (x) {
-          return '<tr><td style="width:30%;"><span class="cod">' + e(x.codigo) + '</span> <span class="papel ' + e(x.papel) + '">' + e(x.papel) + '</span><br>' +
+          return '<tr' + (escolhidos.indexOf(x.codigo) >= 0 ? ' class="escolhido"' : '') + '><td style="width:30%;"><span class="cod">' + e(x.codigo) + '</span> <span class="papel ' + e(x.papel) + '">' + e(x.papel) + '</span>' + selo(x.codigo) + '<br>' +
             '<span style="font-size:8.5pt;">' + e(x.titulo) + '</span></td>' +
             '<td class="nota"><span class="nota-n">' + x.nota + '</span>' + compat(x.compatibilidade) + '</td>' +
             '<td>' + e(x.porQueCombina || '—') + '</td><td>' + e(x.atencao || '—') + '</td></tr>';
@@ -2780,6 +2817,11 @@ function enviarEmailDossie_(c, a, pdf, urlPdf) {
         '<div style="background:#eff4ff;border:1px solid #c7d7fe;border-radius:6px;padding:12px 14px;margin-bottom:16px;">' +
           '<div style="font-size:17px;font-weight:bold;color:#1d4ed8;">' + e(c.telefone) + (c.email ? ' <span style="font-size:13px;color:#64748b;font-weight:normal;">· ' + e(c.email) + '</span>' : '') + '</div>' +
           (c.visitaSolicitada ? '<div style="font-size:15px;margin-top:6px;"><b>Visita solicitada:</b> ' + e(c.visitaSolicitada) + '</div>' : '') +
+          (function () {
+            var ti = textoInteresse_(c);
+            return (ti.primeiro ? '<div style="font-size:14px;margin-top:6px;"><span style="background:#EF6236;color:#fff;font-weight:bold;font-size:11px;padding:1px 6px;border-radius:3px;">QUER VER PRIMEIRO</span> <b>' + e(ti.primeiro) + '</b></div>' : '') +
+              (ti.outros.length ? '<div style="font-size:13px;margin-top:4px;color:#334155;"><b style="color:#C2431B;">Também marcou:</b> ' + e(ti.outros.join(' | ')) + '</div>' : '');
+          })() +
           '<div style="font-size:12px;color:#64748b;margin-top:6px;">Recebido em ' + e(c.recebidoEm) + (c.imovelOrigem ? ' · ' + e(c.imovelOrigem) : '') +
             (p.notaGeral !== null && p.notaGeral !== undefined ? ' · Nota do MAX ' + p.notaGeral + '/100 (' + e(p.temperatura) + ')' : '') + '</div>' +
         '</div>' +
