@@ -1,5 +1,6 @@
 User-agent: *
 Disallow: /adm/
 Disallow: /apps-script/
+Disallow: /relatorio/
 
 Sitemap: https://lidderimoveis.com/sitemap.xml
