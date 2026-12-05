@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>Relatório da visita — ADM · Lídder Imobiliária</title>
+  <title>Relatório da visita · Lídder Imobiliária</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <style>
     /* Mesma identidade do ADM: grafite #404040, laranja #EF6236. */
@@ -23,7 +23,6 @@
     .brand img { display: block; width: 125%; height: auto; margin: -5.3125% 0 0 -12.5%; }
     .tag { font-size: .7rem; font-weight: 700; letter-spacing: .28em; padding: 5px 10px; background: var(--band); color: #fff; }
     .sp { flex: 1; }
-    .voltar { color: #e4e4e4; text-decoration: none; border: 1px solid rgba(255,255,255,.25); padding: 7px 12px; border-radius: 8px; font-size: .85rem; }
     .wrap { max-width: 760px; margin: 0 auto; padding: 18px 14px 120px; }
     h1 { font-size: 1.35rem; margin: 4px 0 4px; letter-spacing: .01em; }
     .intro { color: var(--muted); font-size: .9rem; margin: 0 0 16px; line-height: 1.5; }
@@ -91,23 +90,20 @@
   <header class="top">
     <div class="top-in">
       <span class="brand"><img src="/assets/logo-lidder.webp" alt="Lídder Imobiliária" width="2000" height="848"></span>
-      <span class="tag">ADM</span>
-      <span class="sp"></span>
-      <a class="voltar" href="/adm/#agenda">‹ Agenda</a>
+      <span class="tag">CORRETOR</span>
     </div>
   </header>
 
   <main class="wrap">
     <div id="carregando" class="carregando">Carregando…</div>
     <div id="sem-acesso" class="card" hidden>
-      <h2>Entre no ADM primeiro</h2>
-      <p class="sub" id="sem-acesso-msg">Sua sessão expirou. Entre de novo e abra o relatório pela Agenda → Realizadas.</p>
-      <a class="btn btn-primary" href="/adm/#agenda">Ir para o ADM</a>
+      <h2>Não foi possível abrir o relatório</h2>
+      <p class="sub" id="sem-acesso-msg">Link inválido. Abra pelo botão do e-mail "FAZER O RELATÓRIO DA VISITA".</p>
     </div>
 
     <form id="form" hidden novalidate>
       <h1>RELATÓRIO DA VISITA</h1>
-      <p class="intro">Conte como foi enquanto está fresco. O MAX junta o seu relato com o cadastro e o dossiê do cliente e manda a análise da visita por e-mail para a equipe.</p>
+      <p class="intro">Conte como foi enquanto está fresco. O MAX junta o seu relato com o cadastro e o dossiê do cliente e manda a análise da visita por e-mail para você e para a equipe.</p>
 
       <section class="card visita" id="visita"></section>
 
@@ -153,7 +149,6 @@
       <p class="sub" id="feito-msg"></p>
       <dl class="resumo-dados" id="feito-dados"></dl>
       <div class="acoes-fim">
-        <a class="btn btn-primary" href="/adm/#agenda">Voltar à agenda</a>
         <button type="button" class="btn btn-soft" id="editar">Editar relatório</button>
       </div>
     </section>
@@ -165,8 +160,8 @@
     const ENDPOINT = window.LIDDER_ENDPOINT || '';
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const token = sessionStorage.getItem('lidder_adm_token') || '';
-    const idAg = new URLSearchParams(location.search).get('ag') || '';
+    // Chave única da visita, vinda do link do e-mail do corretor (sem senha do ADM).
+    const chave = new URLSearchParams(location.search).get('k') || '';
     const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
     const MAX_GRAVACAO_S = 5 * 60;
     let opcoes = null, porAudio = false;
@@ -184,9 +179,9 @@
     ];
 
     async function api(acao, dados = {}) {
-      const resp = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ acao, token, ...dados }) });
+      const resp = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ acao, chave, ...dados }) });
       const json = await resp.json();
-      if (json.erro === 'nao_autenticado') { semAcesso(); throw new Error('Sessão expirada. Entre de novo no ADM.'); }
+      if (json.erro === 'link_invalido') { semAcesso(); throw new Error('Link inválido.'); }
       return json;
     }
     function toast(msg) {
@@ -202,27 +197,26 @@
 
     // ── Carregar ─────────────────────────────────────────
     async function iniciar() {
-      if (!token) return semAcesso();
-      if (!idAg) return semAcesso('Abra o relatório pela Agenda → Histórico → Realizadas.');
+      if (!/^[a-f0-9]{32,64}$/.test(chave)) return semAcesso();
       try {
-        const r = await api('adm_relatorio', { idAgendamento: idAg });
+        const r = await api('relatorio_abrir');
         if (!r.ok) {
           return semAcesso(r.erro === 'acao_desconhecida'
-            ? 'O Apps Script ainda está na versão antiga: publique a nova versão (Gerenciar implantações → lápis → Nova versão).'
+            ? 'O sistema está sendo atualizado. Tente de novo em alguns minutos.'
             : r.erro === 'agendamento_nao_encontrado' ? 'Visita não encontrada.' : 'Não foi possível abrir o relatório (' + r.erro + ').');
         }
         opcoes = r.opcoes;
         montarVisita(r.visita, r.relatorio);
         montarGrupos(); montarNotas();
         if (r.relatorio) preencher(r.relatorio);
-        else $('corretor').value = localStorage.getItem('lidder_corretor') || '';
+        if (!$('corretor').value) $('corretor').value = r.visita.corretor || localStorage.getItem('lidder_corretor') || '';
         if (!r.transcricao) { $('gravar').disabled = true; $('audio-st').textContent = 'Gravação indisponível: falta a chave da OpenAI no Apps Script.'; }
         else if (!navigator.mediaDevices || !window.MediaRecorder) { $('gravar').hidden = true; $('audio-st').textContent = 'Este navegador não grava áudio. Use o microfone do teclado para ditar.'; }
         contar();
         $('carregando').hidden = true; $('form').hidden = false;
         if (r.visita.status !== 'REALIZADO') {
           $('gerar').disabled = true;
-          $('visita').insertAdjacentHTML('beforeend', '<div class="aviso erro">Esta visita não está marcada como realizada. Marque como Realizada na Agenda para fazer o relatório.</div>');
+          $('visita').insertAdjacentHTML('beforeend', '<div class="aviso erro">Esta visita ainda não está marcada como realizada no sistema. Peça para a gestão marcar e abra o link de novo.</div>');
         }
       } catch (err) {
         if ($('sem-acesso').hidden) semAcesso(err.message.includes('fetch') ? 'Sem conexão com o servidor. Tente de novo.' : err.message);
@@ -332,7 +326,7 @@
     const ERROS_AUDIO = {
       sem_chave_openai: 'Falta a chave da OpenAI no Apps Script.', formato_audio: 'Formato de áudio não aceito por este navegador.',
       audio_grande: 'Áudio grande demais. Grave em partes menores.', audio_sem_fala: 'Não deu para ouvir fala no áudio. Tente de novo mais perto do microfone.',
-      falha_transcricao: 'A transcrição falhou. Tente de novo ou digite.', acao_desconhecida: 'O Apps Script ainda está na versão antiga: publique a nova versão.'
+      falha_transcricao: 'A transcrição falhou. Tente de novo ou digite.', acao_desconhecida: 'O sistema está sendo atualizado. Tente de novo em alguns minutos.'
     };
     async function transcrever(blob) {
       $('gravar').disabled = true;
@@ -343,7 +337,7 @@
           fr.onload = () => ok(String(fr.result).split(',')[1] || '');
           fr.onerror = falha; fr.readAsDataURL(blob);
         });
-        const r = await api('adm_relatorio_audio', { idAgendamento: idAg, tipo: blob.type, base64 });
+        const r = await api('relatorio_audio', { tipo: blob.type, base64 });
         if (!r.ok) throw new Error(ERROS_AUDIO[r.erro] || 'A transcrição falhou (' + r.erro + ').');
         const atual = $('relato').value.trim();
         $('relato').value = (atual ? atual + '\n\n' : '') + r.texto;
@@ -360,7 +354,7 @@
     const ERROS_SALVAR = {
       relatorio_vazio: 'Escreva como foi a visita (ou grave um áudio) ou marque pelo menos a temperatura e a reação do cliente.',
       visita_nao_realizada: 'Esta visita não está marcada como realizada.', servidor_ocupado: 'Servidor ocupado. Tente de novo em instantes.',
-      acao_desconhecida: 'O Apps Script ainda está na versão antiga: publique a nova versão.'
+      acao_desconhecida: 'O sistema está sendo atualizado. Tente de novo em alguns minutos.'
     };
     $('form').addEventListener('submit', async (ev) => {
       ev.preventDefault();
@@ -377,7 +371,7 @@
       if (relatorio.corretor) localStorage.setItem('lidder_corretor', relatorio.corretor);
       const b = $('gerar'); b.disabled = true; b.textContent = 'Salvando…';
       try {
-        const r = await api('adm_relatorio_salvar', { idAgendamento: idAg, relatorio });
+        const r = await api('relatorio_salvar', { relatorio });
         if (!r.ok) throw new Error(ERROS_SALVAR[r.erro] || 'Não foi possível salvar (' + r.erro + ').');
         mostrarFeito(relatorio, r);
       } catch (err) {
@@ -389,10 +383,9 @@
     });
 
     function mostrarFeito(rel, r) {
-      const quem = (r.destinatarios || []).filter(Boolean);
-      $('feito-msg').innerHTML = 'Os dados foram salvos na planilha (aba RELATORIOS_VISITA). ' +
-        '<b>A análise da visita feita pelo MAX será enviada por e-mail</b>' +
-        (quem.length ? ' para ' + esc(quem.join(', ')) : ' para a gestão') + ' em até ' + (r.prazoMin || 10) + ' minutos, com o PDF anexo.';
+      $('feito-msg').innerHTML = 'Recebemos o seu relatório. ' +
+        '<b>A análise da visita feita pelo MAX será enviada por e-mail</b>' + (r.comCorretor ? ' para você e para a equipe' : ' para a equipe') +
+        ' em até ' + (r.prazoMin || 10) + ' minutos, com o PDF anexo. Pode fechar esta página.';
       const linha = (k, v) => v && (!Array.isArray(v) || v.length) ? '<div><dt>' + esc(k) + '</dt><dd style="margin:0">' + esc(Array.isArray(v) ? v.join(', ') : v) + '</dd></div>' : '';
       const notas = opcoes.notas.filter(n => rel.notas[n.campo]).map(n => n.rotulo + ': ' + rel.notas[n.campo] + '/5');
       $('feito-dados').innerHTML =
