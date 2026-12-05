@@ -47,7 +47,10 @@
 // RODÍZIO + RELATÓRIO DA VISITA:
 //   ADM → Destinatários → "Rodízio de atendimento" (aba RODIZIO): cada visita
 //   agendada recebe o próximo corretor ativo, em ordem (dá para trocar na
-//   Agenda). Marcada como REALIZADA, o corretor recebe por e-mail o link do
+//   Agenda). O corretor da vez também recebe o e-mail do cadastro e o dossiê
+//   daquele cliente (a lista de Destinatários virou "Gestores de Venda", que
+//   recebem todos). ADM → aba Corretores: painel de atendimentos e
+//   assertividade no uso da ferramenta. Marcada como REALIZADA, o corretor recebe por e-mail o link do
 //   relatório (/relatorio/?k=chave única da visita, sem senha). O ADM mostra
 //   RELATÓRIO PENDENTE ou confirmado; o teste diário lembra 1 vez após 20 h.
 //   Visita CONFIRMADA: 1 h depois do horário, o corretor recebe "VISITA
@@ -147,7 +150,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.13';
+var VERSAO_CODIGO = '2026-12-05.14';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -192,7 +195,9 @@ var CAB_CADASTROS = [
   'visitasAoSite', 'tempoNoSiteSeg', 'rolagemMaxPct', 'secoesMaisVistas',
   'fotosMaisVistas', 'respostasInterativas', 'viuSemClicar', 'resumoComportamento',
   'comportamentoJson',
-  'interacoesPagina'
+  'interacoesPagina',
+  // Rodízio: corretor da vez que recebeu este cadastro (e-mail, dossiê e visita)
+  'corretor', 'corretorEmail'
 ];
 
 var OBJETIVOS = { moradia: 'Moradia', investimento: 'Investimento' };
@@ -215,6 +220,20 @@ function emailGestao_() {
 
 // Quem recebe o e-mail do cadastro e o do dossiê: os destinatários ATIVOS do
 // ADM; sem nenhum ativo, cai no emailGestao_().
+// Cadastro e dossiê: Gestores de Venda (ativos) + o corretor da vez do cliente.
+function paraCadastro_(c) {
+  var para = emailsEquipe_();
+  var ce = String(c && c.corretorEmail || '').trim().toLowerCase();
+  if (ce && RE_EMAIL_.test(ce) && para.toLowerCase().split(',').indexOf(ce) < 0) para += ',' + ce;
+  return para;
+}
+function faixaCorretor_(c) {
+  if (!c || !c.corretorEmail) return '';
+  var cc = corretorPorEmail_(c.corretorEmail);
+  return '<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto 10px;background:#fff1ec;border:1px solid #f6c7b4;color:#C2431B;padding:10px 14px;border-radius:8px;font-size:14px;">' +
+    '<b>Corretor da vez (rodízio):</b> ' + escaparHtml_(String(c.corretor || '').replace(/^\'/, '')) + (cc && cc.telefone ? ' · ' + escaparHtml_(cc.telefone) : '') + '</div>';
+}
+
 function emailsEquipe_() {
   var lista = [];
   try {
@@ -408,7 +427,12 @@ function registrarCadastro_(v) {
     registro.codImobziInteresse = codImobziInteresse_(v);
     var cz = colunasComportamento_(v.comportamento);
     Object.keys(cz).forEach(function (k) { registro[k] = cz[k]; });
-    if (v.visitaData) registro.idAgendamento = reservarHorario_(v, registro.idCadastro);
+    // Rodízio: o corretor da vez recebe este cadastro, o dossiê e a visita.
+    var daVez = null;
+    try { daVez = sortearCorretor_(); } catch (err) { console.error('Rodízio: ' + err); }
+    registro.corretor = daVez ? daVez.nome : '';
+    registro.corretorEmail = daVez ? daVez.email : '';
+    if (v.visitaData) registro.idAgendamento = reservarHorario_(v, registro.idCadastro, daVez);
 
     aba.appendRow(CAB_CADASTROS.map(function (col) {
       return celulaSegura_(registro[col]);
@@ -525,9 +549,9 @@ function enviarEmailCadastro_(idCadastro) {
     var assunto = '[' + c.idCadastro + '] Novo cadastro — ' + c.nome + ' · ' + c.objetivo +
       (c.visitarPrimeiro ? ' · visitar ' + c.visitarPrimeiro : '') +
       (c.visitaSolicitada ? ' · ' + c.visitaSolicitada : '');
-    var para = emailsEquipe_();
-    GmailApp.sendEmail(para, assunto, emailTexto_(c), {
-      htmlBody: emailHtml_(c),
+    var para = paraCadastro_(c);
+    GmailApp.sendEmail(para, assunto, emailTexto_(c) + (c.corretor ? '\nCorretor da vez: ' + c.corretor : ''), {
+      htmlBody: faixaCorretor_(c) + emailHtml_(c),
       name: CONFIG.REMETENTE_NOME
     });
 
@@ -873,6 +897,7 @@ function rotaAdm_(d) {
   if (d.acao === 'adm_destinatarios_testar') return admTestarDestinatarios_();
   if (d.acao === 'adm_funil') return admFunil_(d.dias);
   if (d.acao === 'adm_rodizio') return admRodizio_();
+  if (d.acao === 'adm_corretores') return admCorretores_(d.dias);
   if (d.acao === 'adm_rodizio_salvar') return admSalvarRodizio_(d.corretores);
   if (d.acao === 'adm_agendamento_corretor') return admCorretorAgendamento_(d.idAgendamento, d.email);
   if (d.acao === 'adm_relatorio_reenviar') return admReenviarPedido_(d.idAgendamento);
@@ -1353,11 +1378,11 @@ function rotuloVisita_(data, hora) {
 }
 
 // Só chamado dentro do lock do recebimento.
-function reservarHorario_(v, idCadastro) {
+function reservarHorario_(v, idCadastro, daVez) {
   var aba = abaAgendamentos_();
   var id = 'AG-' + String(idCadastro).replace(/^LDR-/, '');
   var c; // rodízio de atendimento (falha aqui nunca impede o agendamento)
-  try { c = camposCorretor_(sortearCorretor_()); } catch (err) { console.error('Rodízio: ' + err); c = camposCorretor_(null); }
+  try { c = camposCorretor_(daVez !== undefined ? daVez : sortearCorretor_()); } catch (err) { console.error('Rodízio: ' + err); c = camposCorretor_(null); }
   aba.appendRow([id, "'" + v.visitaData, "'" + v.visitaHora, STATUS_AG.SOLICITADO, idCadastro,
     celulaSegura_(v.nome), celulaSegura_(v.telefone), celulaSegura_(v.visitarPrimeiro || v.imovelOrigem), dataHora_(new Date()), '',
     celulaImobzi_(celulaSegura_(mapaImobzi_()[v.visitarPrimeiro || v.imovelOrigem] || '')), '',
@@ -2552,7 +2577,7 @@ function enviarEmailDossie_(c, a, pdf, urlPdf) {
         '<p style="font-size:12px;color:#94a3b8;margin:12px 0 0;">O dossiê completo está em PDF, anexo. Cópia no Drive: <a href="' + e(urlPdf) + '">abrir</a>.</p>' +
       '</div>' +
     '</div>';
-  GmailApp.sendEmail(emailsEquipe_(), assunto,
+  GmailApp.sendEmail(paraCadastro_(c), assunto,
     'Dossiê do MAX do cadastro ' + c.idCadastro + ' em anexo.\n' + (a.necessidadeCentral || a.resumo || '') + '\nPróximo passo: ' + (a.proximoPasso && a.proximoPasso.acao) + '\nDrive: ' + urlPdf,
     { htmlBody: html, name: CONFIG.REMETENTE_NOME, attachments: [pdf] });
 }
@@ -3449,6 +3474,131 @@ function visitaResponder_(a, resultado) {
   var info = visitaInfo_(agendamentoPorId_(a.idAgendamento));
   info.pedidoRelatorio = r.pedido || null;
   return info;
+}
+
+// ── Painel de corretores (ADM → aba "Corretores") ───────────────
+// Por corretor do rodízio: atendimentos (cadastros da vez), e-mails recebidos,
+// visitas, confirmações e relatórios da visita. "Assertividade" (0–100) mede o
+// uso da ferramenta, principalmente do relatório:
+//   40% relatórios feitos / visitas realizadas
+//   30% qualidade média do relatório (relato, botões e notas preenchidos)
+//   15% relatórios feitos em até 24 h depois da visita
+//   15% confirmações respondidas sem precisar de lembrete
+
+function qualidadeRelatorio_(r) {
+  var palavras = String(r.relato || '').trim().split(/\s+/).filter(String).length;
+  var notas = OPCOES_RELATORIO_.notas.filter(function (n) { return Number(r[n.campo]) > 0; }).length;
+  var pts = 0;
+  pts += palavras >= 60 ? 30 : palavras >= 25 ? 20 : palavras >= 8 ? 10 : 0;
+  if (r.temperatura) pts += 10;
+  if (r.reacao) pts += 10;
+  if (r.quemFoi) pts += 10;
+  if (r.agradou || r.naoAgradou || r.objecoes) pts += 15;
+  if (r.proximoPasso) pts += 10;
+  pts += notas >= 4 ? 15 : notas >= 2 ? 8 : 0;
+  return { pontos: pts, palavras: palavras, notas: notas };
+}
+
+function admCorretores_(dias) {
+  dias = [7, 30, 90].indexOf(Number(dias)) >= 0 ? Number(dias) : 0; // 0 = tudo
+  var desde = dias ? Date.now() - dias * 86400000 : 0;
+  var porEmail = {};
+  var pegar = function (email, nome) {
+    email = String(email || '').trim().toLowerCase();
+    if (!email) return null;
+    if (!porEmail[email]) porEmail[email] = {
+      nome: nome || email, email: email, ativo: false, noRodizio: false,
+      atendimentos: 0, emails: 0, visitas: 0, confirmadas: 0, realizadas: 0, canceladas: 0,
+      confirmacoesPedidas: 0, confirmacoesRespondidas: 0, semLembrete: 0, lembretes: 0,
+      relatorios: 0, relatorios24h: 0, comAudio: 0, palavras: 0, qualidade: 0, chance: 0, comChance: 0,
+      temperatura: {}, objecoes: {}, proximoPasso: {}
+    };
+    if (nome && porEmail[email].nome === email) porEmail[email].nome = nome;
+    return porEmail[email];
+  };
+  listarRodizio_().forEach(function (c) { var x = pegar(c.email, c.nome); x.ativo = c.ativo; x.noRodizio = true; });
+
+  // Cadastros (atendimentos): e-mail do cadastro + dossiê.
+  var abaC = abaCadastros_();
+  var ultima = abaC.getLastRow();
+  if (ultima >= 2) {
+    var col = function (n) { return CAB_CADASTROS.indexOf(n); };
+    abaC.getRange(2, 1, ultima - 1, CAB_CADASTROS.length).getValues().forEach(function (r) {
+      var t = Number(r[col('recebidoTimestamp')]) || 0;
+      if (desde && t && t < desde) return;
+      var x = pegar(r[col('corretorEmail')], String(r[col('corretor')] || '').replace(/^'/, ''));
+      if (!x) return;
+      x.atendimentos++;
+      if (r[col('emailEnviadoEm')]) x.emails++;
+      if (r[col('status')] === STATUS.DOSSIE_OK) x.emails++;
+    });
+  }
+
+  var relPorAg = {};
+  try { lerRelatorios_().forEach(function (r) { relPorAg[r.idAgendamento] = r; }); } catch (e) { /* sem aba */ }
+
+  listarAgendamentos_().forEach(function (a) {
+    var t = inicioVisitaMs_(a);
+    if (desde && t && t < desde) return;
+    var x = pegar(a.corretorEmail, String(a.corretor || '').replace(/^'/, ''));
+    if (!x) return;
+    x.visitas++;
+    if (a.status === STATUS_AG.CONFIRMADO) x.confirmadas++;
+    if (a.status === STATUS_AG.CANCELADO) x.canceladas++;
+    var lemb = Number(a.confirmacaoLembretes) || 0;
+    if (a.confirmacaoPedidaEm) {
+      x.confirmacoesPedidas++; x.emails += 1 + lemb; x.lembretes += lemb;
+      if (a.respostaCorretorEm) { x.confirmacoesRespondidas++; if (!lemb) x.semLembrete++; }
+    }
+    if (a.relatorioPedidoEm) x.emails++;
+    if (a.relatorioLembreteEm) { x.emails++; x.lembretes++; }
+    if (a.status !== STATUS_AG.REALIZADO) return;
+    x.realizadas++;
+    var r = relPorAg[a.idAgendamento];
+    if (!r) return;
+    x.relatorios++;
+    if (r.status === STATUS_REL.ANALISE_OK) x.emails++; // análise do MAX
+    var q = qualidadeRelatorio_(r);
+    x.qualidade += q.pontos; x.palavras += q.palavras;
+    if (r.relatoPorAudio === 'SIM' || r.relatoPorAudio === true) x.comAudio++;
+    var salvo = dataHoraParaMs_(r.salvoEm);
+    if (t && salvo && salvo - t <= 24 * 3600000) x.relatorios24h++;
+    var ch = Number(r.chanceFechamento);
+    if (r.chanceFechamento !== '' && isFinite(ch)) { x.chance += ch; x.comChance++; }
+    var soma = function (obj, v) { if (v) obj[v] = (obj[v] || 0) + 1; };
+    soma(x.temperatura, String(r.temperatura || '').split(':')[0]);
+    soma(x.proximoPasso, r.proximoPasso);
+    listaCelula_(r.objecoes).forEach(function (o) { soma(x.objecoes, o); });
+  });
+
+  var pct = function (a, b) { return b ? Math.round(a / b * 100) : null; };
+  var topo = function (obj, n) {
+    return Object.keys(obj).map(function (k) { return { rotulo: k, n: obj[k] }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, n);
+  };
+  var lista = Object.keys(porEmail).map(function (k) {
+    var x = porEmail[k];
+    var taxaRel = pct(x.relatorios, x.realizadas);
+    var qualidade = x.relatorios ? Math.round(x.qualidade / x.relatorios) : null;
+    var rapidez = pct(x.relatorios24h, x.relatorios);
+    var semLemb = pct(x.semLembrete, x.confirmacoesPedidas);
+    var partes = [[taxaRel, 40], [qualidade, 30], [rapidez, 15], [semLemb, 15]].filter(function (p) { return p[0] !== null; });
+    var peso = partes.reduce(function (s, p) { return s + p[1]; }, 0);
+    var assert = x.realizadas && peso ? Math.round(partes.reduce(function (s, p) { return s + p[0] * p[1]; }, 0) / peso) : null;
+    return {
+      nome: x.nome, email: x.email, ativo: x.ativo, noRodizio: x.noRodizio,
+      atendimentos: x.atendimentos, emails: x.emails, visitas: x.visitas, confirmadas: x.confirmadas,
+      realizadas: x.realizadas, canceladas: x.canceladas,
+      confirmacoesPedidas: x.confirmacoesPedidas, confirmacoesRespondidas: x.confirmacoesRespondidas, lembretes: x.lembretes,
+      relatorios: x.relatorios, taxaRelatorio: taxaRel, qualidade: qualidade, relatorios24h: rapidez, semLembrete: semLemb,
+      comAudio: pct(x.comAudio, x.relatorios), palavrasMedia: x.relatorios ? Math.round(x.palavras / x.relatorios) : null,
+      chanceMedia: x.comChance ? Math.round(x.chance / x.comChance) : null,
+      assertividade: assert,
+      temperatura: topo(x.temperatura, 3), objecoes: topo(x.objecoes, 3), proximoPasso: topo(x.proximoPasso, 2)
+    };
+  }).sort(function (a, b) {
+    return (b.assertividade === null ? -1 : b.assertividade) - (a.assertividade === null ? -1 : a.assertividade) || b.atendimentos - a.atendimentos;
+  });
+  return { ok: true, dias: dias, corretores: lista };
 }
 
 // ── Página pública do relatório (/relatorio/?k=chave) ───────────
