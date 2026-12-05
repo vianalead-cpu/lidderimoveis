@@ -70,6 +70,10 @@
 //   forma curta e humana, e lê o que o cliente mostra mas não diz (insights-
 //   chave): mensagem curta para confirmar a visita, postura e momentos que
 //   fazem a diferença na visita, e cruza com o mix.
+//   PAINEL (topo do dossiê e do e-mail): nota do MAX 0–100 calculada no código
+//   (aderência 30, urgência 20, engajamento 20, clareza 15, orçamento 15),
+//   temperatura, estágio, humor da compra, necessidade, oportunidade, ponto
+//   crítico e quem decide. Vai para CADASTROS: notaMax, temperaturaMax, pontoCriticoMax.
 //   Cadastros em PENDENTE_IA → OpenAI analisa → PDF salvo na pasta do Drive
 //   "LIDDER — Dossiês" → 2º e-mail com o PDF anexo → status DOSSIE_OK.
 //   Falhou 3 vezes → ERRO_IA + e-mail de aviso.
@@ -150,7 +154,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.15';
+var VERSAO_CODIGO = '2026-12-05.16';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -197,7 +201,9 @@ var CAB_CADASTROS = [
   'comportamentoJson',
   'interacoesPagina',
   // Rodízio: corretor da vez que recebeu este cadastro (e-mail, dossiê e visita)
-  'corretor', 'corretorEmail'
+  'corretor', 'corretorEmail',
+  // Painel do MAX (topo do dossiê)
+  'notaMax', 'temperaturaMax', 'pontoCriticoMax'
 ];
 
 var OBJETIVOS = { moradia: 'Moradia', investimento: 'Investimento' };
@@ -1797,6 +1803,27 @@ var PROMPT_SISTEMA_ = [
   '   vivo"). NÃO são fala nem escolha do cliente: não trate como declarado. "tocouNaFraseDoCabecalho" = tocou numa delas para abrir o agendamento',
   '   (sinal de que a frase tocou num ponto dele; cruze com a última frase da lista).',
   '',
+  'PAINEL DE INDICADORES ("painel") — é a 1ª coisa que o corretor vê, no topo do dossiê, e precisa ser lido em 10 segundos.',
+  'Cada indicador é curto e vem com "porque" (1 frase com a pista concreta). Seja coerente com os insights e o ranking.',
+  'p) "indicadores" (notas de 0 a 10, com "confianca"; use "semDados" quando não houver base nenhuma — aí a nota é ignorada):',
+  '   - "urgencia" (momento de compra): 0–3 sem prazo ou mais de 6 meses e sem visita; 4–6 de 3 a 6 meses ou visita sem data;',
+  '     7–8 até 3 meses ou visita em poucos dias; 9–10 "o quanto antes" ou marco de vida com data, e visita em até 2 dias.',
+  '   - "engajamento" (quanto ele se envolveu): texto, imóveis marcados, respostas e reações na página, visitas ao site, tempo, visita marcada.',
+  '     0–3 formulário mínimo; 4–6 respostas básicas; 7–8 texto pessoal ou várias interações; 9–10 as duas coisas e visita marcada.',
+  '   - "clareza" (quanto ele já sabe o que quer): 0–3 respostas genéricas ou contraditórias; 4–6 sabe o essencial mas ainda explora;',
+  '     7–10 critérios claros e coerentes com o imóvel que escolheu.',
+  '   - "orcamento" (encaixe da faixa INFORMADA com o preço do imóvel que ele quer visitar): dentro com folga 8–10; no limite 5–7;',
+  '     acima 0–4. Sem faixa informada: "semDados". Nunca deduza renda.',
+  '   (A aderência ao mix e a nota geral são calculadas pelo sistema a partir do ranking e destes indicadores.)',
+  'q) "humor": o clima dele em relação à COMPRA, como aparece no texto e no comportamento, em 1 a 3 palavras (ex.: "Animado", "Esperançoso",',
+  '   "Cansado do aluguel", "Pressa tranquila", "Cauteloso", "Objetivo", "Explorando"); "tom" positivo, neutro ou atencao.',
+  '   Proibido rótulo clínico ou pejorativo ("ansioso", "deprimido", "inseguro", "desesperado", "indeciso").',
+  'r) "necessidade": a necessidade central em até 5 palavras (ex.: "Quarto para o bebê"). "oportunidade": o maior trunfo real para avançar,',
+  '   ligando cliente e imóvel, em até 6 palavras (ex.: "Desocupado, mudança antes de março"). "pontoCritico": o principal risco de a',
+  '   visita não avançar, em até 6 palavras (ex.: "Preço no topo da faixa"). "quemDecide": quem parece participar da decisão, só com pista',
+  '   (plural, "quem vai morar", visita no fim de semana), ex.: "Casal (a confirmar)"; sem pista: "A confirmar".',
+  '   "estagio": "explorando" (ainda conhecendo opções), "comparando" (entre poucas opções) ou "decidido" (sabe o que quer e quer ver).',
+  '',
   'TAMANHO: "resumo" com 2 a 3 frases. Seja denso: o corretor precisa ler tudo em 3 minutos antes de ligar. Profundidade está na precisão do insight, não no volume.'
 ].join('\n');
 
@@ -1812,12 +1839,50 @@ var SCHEMA_ETAPA_ = {
   }
 };
 
+// Painel de indicadores (topo do dossiê).
+var SCHEMA_INDICADOR_ = {
+  type: 'object', additionalProperties: false, required: ['nota', 'confianca', 'porque'],
+  properties: {
+    nota: { type: 'integer', description: '0 a 10.' },
+    confianca: { type: 'string', enum: ['alta', 'media', 'baixa', 'semDados'] },
+    porque: { type: 'string', description: '1 frase com a pista concreta.' }
+  }
+};
+var SCHEMA_ROTULO_ = {
+  type: 'object', additionalProperties: false, required: ['rotulo', 'porque'],
+  properties: { rotulo: { type: 'string', description: 'Até 6 palavras.' }, porque: { type: 'string', description: '1 frase com a pista.' } }
+};
+var SCHEMA_PAINEL_ = {
+  type: 'object', additionalProperties: false,
+  required: ['indicadores', 'humor', 'necessidade', 'oportunidade', 'pontoCritico', 'quemDecide', 'estagio'],
+  properties: {
+    indicadores: {
+      type: 'object', additionalProperties: false, required: ['urgencia', 'engajamento', 'clareza', 'orcamento'],
+      properties: { urgencia: SCHEMA_INDICADOR_, engajamento: SCHEMA_INDICADOR_, clareza: SCHEMA_INDICADOR_, orcamento: SCHEMA_INDICADOR_ }
+    },
+    humor: {
+      type: 'object', additionalProperties: false, required: ['rotulo', 'tom', 'porque'],
+      properties: {
+        rotulo: { type: 'string', description: '1 a 3 palavras sobre o clima dele em relação à compra.' },
+        tom: { type: 'string', enum: ['positivo', 'neutro', 'atencao'] },
+        porque: { type: 'string' }
+      }
+    },
+    necessidade: SCHEMA_ROTULO_,
+    oportunidade: SCHEMA_ROTULO_,
+    pontoCritico: SCHEMA_ROTULO_,
+    quemDecide: SCHEMA_ROTULO_,
+    estagio: { type: 'string', enum: ['explorando', 'comparando', 'decidido'] }
+  }
+};
+
 var SCHEMA_DOSSIE_ = {
   type: 'object',
   additionalProperties: false,
-  required: ['resumo', 'necessidadeCentral', 'palavrasDoCliente', 'insightsChave', 'navegacao', 'preAtendimento', 'visita',
+  required: ['painel', 'resumo', 'necessidadeCentral', 'palavrasDoCliente', 'insightsChave', 'navegacao', 'preAtendimento', 'visita',
              'etapas', 'rankingImoveis', 'apresentacao', 'roteiroVisita', 'proximoPasso', 'alertas'],
   properties: {
+    painel: SCHEMA_PAINEL_,
     resumo: { type: 'string', description: 'Quem é o cliente e o que busca, em 2 a 3 frases humanas.' },
     necessidadeCentral: { type: 'string', description: 'Uma frase: o que ele realmente busca além do imóvel.' },
     palavrasDoCliente: { type: 'array', items: { type: 'string' }, description: 'Até 4 expressões exatas do cliente para retomar.' },
@@ -2117,6 +2182,9 @@ function gerarDossie_(idCadastro, portfolio) {
       tentativasIA: tentativas,
       dossieEm: dataHora_(new Date()),
       rankingImoveis: resumoRanking_(analise),
+      notaMax: analise.painel.notaGeral === null ? '' : analise.painel.notaGeral,
+      temperaturaMax: analise.painel.temperatura,
+      pontoCriticoMax: analise.painel.pontoCritico.rotulo,
       dossie: JSON.stringify(analise).slice(0, 45000),
       dossiePdfUrl: arquivo.getUrl(),
       ultimoErro: ''
@@ -2223,7 +2291,53 @@ function normalizarPortfolioIA_(a, portfolio) {
   a.proximoPasso = a.proximoPasso || { acao: '', justificativa: '' };
   a.alertas = curta(a.alertas, 4);
   a.resumo = txt(a.resumo);
+  a.painel = normalizarPainel_(a.painel, ranking);
   return a;
+}
+
+// Painel do topo: limpa o que veio do MAX e CALCULA no código a aderência
+// (melhor nota do ranking) e a nota geral (média ponderada dos indicadores
+// com dados), para a nota ser estável e explicável.
+var PAINEL_ = {
+  PESOS: { aderencia: 30, urgencia: 20, engajamento: 20, clareza: 15, orcamento: 15 },
+  ROTULOS: { aderencia: 'Aderência ao mix', urgencia: 'Urgência', engajamento: 'Engajamento', clareza: 'Clareza do que quer', orcamento: 'Encaixe no orçamento' },
+  ESTAGIOS: { explorando: 'Explorando', comparando: 'Comparando', decidido: 'Decidido' }
+};
+function normalizarPainel_(p, ranking) {
+  p = p || {};
+  var txt = function (v) { return String(v || '').trim(); };
+  var rot = function (x, padrao) { x = x || {}; return { rotulo: txt(x.rotulo) || padrao, porque: txt(x.porque) }; };
+  var ind = {};
+  var src = p.indicadores || {};
+  ['urgencia', 'engajamento', 'clareza', 'orcamento'].forEach(function (k) {
+    var x = src[k] || {};
+    var n = Math.round(Number(x.nota));
+    var sem = x.confianca === 'semDados' || !isFinite(n);
+    ind[k] = { nota: sem ? null : Math.max(0, Math.min(10, n)), confianca: sem ? 'semDados' : (x.confianca || 'baixa'), porque: txt(x.porque) };
+  });
+  var top = (ranking || [])[0];
+  ind.aderencia = top
+    ? { nota: Math.round(top.nota / 10), confianca: top.compatibilidade === 'indeterminada' ? 'baixa' : 'media',
+        porque: 'Melhor opção do mix: ' + top.codigo + ' (' + top.nota + '/100).' }
+    : { nota: null, confianca: 'semDados', porque: 'Sem portfólio ativo.' };
+  var soma = 0, pesos = 0;
+  Object.keys(PAINEL_.PESOS).forEach(function (k) {
+    if (ind[k].nota === null) return;
+    soma += ind[k].nota * PAINEL_.PESOS[k]; pesos += PAINEL_.PESOS[k];
+  });
+  var geral = pesos ? Math.round(soma / pesos * 10) : null;
+  var hu = p.humor || {};
+  return {
+    notaGeral: geral,
+    temperatura: geral === null ? 'Sem dados' : geral >= 70 ? 'Quente' : geral >= 45 ? 'Morno' : 'Frio',
+    indicadores: ind,
+    humor: { rotulo: txt(hu.rotulo) || 'A confirmar', tom: hu.tom || 'neutro', porque: txt(hu.porque) },
+    necessidade: rot(p.necessidade, 'A confirmar'),
+    oportunidade: rot(p.oportunidade, 'A confirmar'),
+    pontoCritico: rot(p.pontoCritico, 'A confirmar'),
+    quemDecide: rot(p.quemDecide, 'A confirmar'),
+    estagio: PAINEL_.ESTAGIOS[p.estagio] ? p.estagio : 'explorando'
+  };
 }
 
 // Ordem e títulos das 4 etapas (Pilar B do estudo de inteligência comercial).
@@ -2290,6 +2404,60 @@ function pastaDossies_() {
 }
 
 // ── PDF ─────────────────────────────────────────────────────────
+
+// Painel de indicadores do MAX (topo do PDF e do e-mail). Só tabelas e
+// estilos inline com bgcolor: o conversor de PDF do Google e o Gmail
+// respeitam melhor assim.
+function htmlPainel_(a, compacto) {
+  var e = escaparHtml_;
+  var p = a.painel;
+  if (!p) return '';
+  var corNota = function (n) { return n === null ? '#8a97a9' : n >= 7 ? '#1f7a4d' : n >= 4 ? '#c8963e' : '#a3342a'; };
+  var corTemp = { Quente: '#c2410c', Morno: '#b7791f', Frio: '#1f5fd6' }[p.temperatura] || '#5b6b82';
+  var fs = compacto ? 12 : 9.5;
+  var unid = compacto ? 'px' : 'pt';
+  var barra = function (k) {
+    var x = p.indicadores[k];
+    var pct = x.nota === null ? 0 : x.nota * 10;
+    return '<tr>' +
+      '<td style="padding:3px 6px 3px 0;font-size:' + fs + unid + ';color:#334155;white-space:nowrap;border:0;">' + PAINEL_.ROTULOS[k] + '</td>' +
+      '<td style="padding:3px 0;width:46%;border:0;">' +
+        '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><tr>' +
+        (pct > 0 ? '<td width="' + pct + '%" bgcolor="' + corNota(x.nota) + '" style="background:' + corNota(x.nota) + ';height:9px;font-size:1px;line-height:9px;border:0;padding:0;">&nbsp;</td>' : '') +
+        (pct < 100 ? '<td bgcolor="#e5e9f0" style="background:#e5e9f0;height:9px;font-size:1px;line-height:9px;border:0;padding:0;">&nbsp;</td>' : '') +
+        '</tr></table></td>' +
+      '<td style="padding:3px 0 3px 6px;font-size:' + fs + unid + ';font-weight:bold;color:' + corNota(x.nota) + ';white-space:nowrap;border:0;text-align:right;">' +
+        (x.nota === null ? 's/ dados' : x.nota + '/10') + '</td></tr>';
+  };
+  var cartao = function (titulo, valor, porque, cor, fundo) {
+    return '<td valign="top" width="33%" bgcolor="' + fundo + '" style="background:' + fundo + ';border:1px solid #dfe5ee;border-top:3px solid ' + cor + ';padding:7px 9px;">' +
+      '<div style="font-size:' + (compacto ? 10 : 7.5) + unid + ';letter-spacing:.5px;text-transform:uppercase;color:#5b6b82;">' + titulo + '</div>' +
+      '<div style="font-size:' + (compacto ? 14 : 11) + unid + ';font-weight:bold;color:#0b1f3a;margin-top:2px;">' + e(valor) + '</div>' +
+      (porque && !compacto ? '<div style="font-size:8pt;color:#5b6b82;margin-top:2px;">' + e(porque) + '</div>' : '') + '</td>';
+  };
+  var corHumor = { positivo: '#1f7a4d', neutro: '#5b6b82', atencao: '#c8963e' }[p.humor.tom] || '#5b6b82';
+  var esp = '<td style="width:6px;border:0;padding:0;"></td>';
+  return '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 ' + (compacto ? 14 : 12) + unid + ';page-break-inside:avoid;"><tr>' +
+      '<td valign="middle" width="' + (compacto ? 30 : 24) + '%" bgcolor="#0b1f3a" style="background:#0b1f3a;text-align:center;padding:10px 6px;border:0;">' +
+        '<div style="font-size:' + (compacto ? 10 : 7.5) + unid + ';letter-spacing:1px;color:#f0c674;">NOTA DO MAX</div>' +
+        '<div style="font-size:' + (compacto ? 34 : 28) + unid + ';font-weight:bold;color:#ffffff;line-height:1.1;">' + (p.notaGeral === null ? '—' : p.notaGeral) + '</div>' +
+        '<div style="font-size:' + (compacto ? 10 : 8) + unid + ';color:#c9d3e3;">de 100</div>' +
+        '<div style="display:inline-block;margin-top:5px;background:' + corTemp + ';color:#fff;font-weight:bold;font-size:' + (compacto ? 12 : 9) + unid + ';padding:2px 10px;border-radius:10px;">' + e(p.temperatura) + '</div>' +
+        '<div style="font-size:' + (compacto ? 11 : 8.5) + unid + ';color:#c9d3e3;margin-top:4px;">' + e(PAINEL_.ESTAGIOS[p.estagio]) + '</div></td>' +
+      '<td valign="middle" style="padding:6px 0 6px 12px;border:0;"><table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">' +
+        ['aderencia', 'urgencia', 'engajamento', 'clareza', 'orcamento'].map(barra).join('') + '</table></td>' +
+    '</tr></table>' +
+    '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:0;margin:0 0 6px;page-break-inside:avoid;"><tr>' +
+      cartao('Humor da compra', p.humor.rotulo, p.humor.porque, corHumor, '#ffffff') + esp +
+      cartao('Necessidade', p.necessidade.rotulo, p.necessidade.porque, '#0b1f3a', '#ffffff') + esp +
+      cartao('Quem decide', p.quemDecide.rotulo, p.quemDecide.porque, '#5b6b82', '#ffffff') +
+    '</tr><tr><td colspan="5" style="height:6px;border:0;padding:0;"></td></tr><tr>' +
+      cartao('Oportunidade', p.oportunidade.rotulo, p.oportunidade.porque, '#1f7a4d', '#f2faf5') + esp +
+      cartao('Ponto crítico', p.pontoCritico.rotulo, p.pontoCritico.porque, '#a3342a', '#fdf3f2') + esp +
+      cartao('Próxima ação', (a.proximoPasso && a.proximoPasso.acao) || 'A definir', '', '#c8963e', '#fffaf0') +
+    '</tr></table>' +
+    (compacto ? '' : '<p style="margin:2px 0 14px;color:#8a97a9;font-size:8pt;font-style:italic;">Nota do MAX = aderência ao mix 30% · urgência 20% · engajamento 20% · clareza 15% · orçamento 15% (só com dados). Mede a qualidade da oportunidade, não a chance de venda.</p>');
+}
 
 function gerarPdfDossie_(c, a) {
   var e = escaparHtml_;
@@ -2365,7 +2533,7 @@ function gerarPdfDossie_(c, a) {
       '<div class="nome">' + e(c.nome) + '</div>' +
       '<div class="sub">Protocolo ' + e(c.idCadastro) + ' · Captação oficial ' + e(c.emailEnviadoEm || c.recebidoEm) +
         ' · WhatsApp ' + e(c.telefone || '—') + (c.email ? ' · ' + e(c.email) : '') + '</div></div>' +
-    '<div class="corpo">' +
+    '<div class="corpo">' + htmlPainel_(a, false) +
     secao(1, 'Em poucas palavras', 'ia',
       '<p class="resumo">' + e(a.resumo) + '</p>' +
       (a.necessidadeCentral ? '<div class="central"><span class="k">O que ele realmente busca</span><br>' + e(a.necessidadeCentral) + '</div>' : '') +
@@ -2539,7 +2707,7 @@ function htmlPortfolio_(a) {
 
 function enviarEmailDossie_(c, a, pdf, urlPdf) {
   var e = escaparHtml_;
-  var assunto = '[' + c.idCadastro + '] Insights do MAX — ' + c.nome + ' · ' + c.objetivo;
+  var assunto = '[' + c.idCadastro + '] ' + (a.painel && a.painel.notaGeral !== null ? 'MAX ' + a.painel.notaGeral + ' · ' + a.painel.temperatura + ' — ' : 'Insights do MAX — ') + c.nome + ' · ' + c.objetivo;
   var html =
     '<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1f2933;">' +
       '<div style="background:#0b1f3a;color:#fff;padding:16px 20px;border-radius:8px 8px 0 0;">' +
@@ -2547,6 +2715,7 @@ function enviarEmailDossie_(c, a, pdf, urlPdf) {
         '<div style="font-size:18px;font-weight:bold;margin-top:2px;">' + e(c.nome) + '</div>' +
       '</div>' +
       '<div style="border:1px solid #e2e8f0;border-top:none;padding:20px;border-radius:0 0 8px 8px;">' +
+        htmlPainel_(a, true) +
         '<p style="margin:0 0 4px;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;">Em poucas palavras · MAX</p>' +
         '<p style="margin:0 0 12px;color:#334155;">' + e(a.resumo) + '</p>' +
         (a.necessidadeCentral ? '<p style="margin:0 0 12px;background:#0b1f3a;color:#fff;padding:10px 12px;border-radius:6px;font-weight:bold;">' + e(a.necessidadeCentral) + '</p>' : '') +
