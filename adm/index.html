@@ -187,6 +187,12 @@
     .agd .ck { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ok); color: #fff; font-size: .8rem; }
     .agd-acoes { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
     .agd-acoes .btn { padding: 7px 10px; font-size: .82rem; }
+    .agd .remarcar-btn { margin-top: 6px; background: none; border: 0; padding: 0; font: inherit; font-size: .82rem; font-weight: 700; color: var(--orange-ink); cursor: pointer; text-decoration: underline; }
+    .agd .remarcada { color: var(--warn); font-weight: 600; }
+    .remarcar-box { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #fff8f4; border: 1px solid #f6d3c4; border-radius: 10px; padding: 10px 12px; font-size: .86rem; }
+    .remarcar-box select { padding: 7px 8px; border: 1.5px solid var(--line); border-radius: 8px; background: #fff; font: inherit; }
+    .remarcar-box .btn { padding: 7px 12px; font-size: .84rem; }
+    .remarcar-box small { flex-basis: 100%; color: var(--muted); }
     .agd-acoes .b-ok { border-color: #bfe5d1; color: var(--ok); background: #f1faf5; }
     .agd-acoes .b-ok:hover { background: var(--ok); color: #fff; border-color: var(--ok); }
     .agd-acoes .b-conf { border-color: #c7d7fb; color: #2563eb; background: #f3f7ff; }
@@ -1005,6 +1011,8 @@
         '<div class="quem"><b>' + esc(a.nome) + '</b><span class="tel">Celular ' + esc(a.telefone) + '</span><br>' +
           '<small>Imóvel ' + esc(a.imovel || '—') + (a.codImobzi ? ' (Imobzi ' + esc(a.codImobzi) + ')' : '') + ' · ' + esc(a.idCadastro) + ' · pedido em ' + esc(a.criadoEm) + '</small>' +
           corretorHtml(a) +
+          (a.remarcadaDe ? '<br><small class="remarcada">Remarcada pela gestão (antes: ' + esc(a.remarcadaDe) + ')</small>' : '') +
+          ((a.status === 'SOLICITADO' || a.status === 'CONFIRMADO') ? '<br><button type="button" class="remarcar-btn" data-remarcar="' + esc(a.idAgendamento) + '">📅 Alterar data e hora</button>' : '') +
           (passado && a.status === 'SOLICITADO' ? '<br><small class="atraso">A data já passou: marque o resultado.</small>' : '') + '</div>' +
         '<div>' + acoes + '</div>' +
       '</div>';
@@ -1098,6 +1106,47 @@
       } catch (err) {
         b.closest('.agd').querySelectorAll('button').forEach(x => x.disabled = false); b.textContent = txt; toast(err.message);
       }
+    });
+
+    // ── Alterar data e hora (só gestores, pelo ADM) ─────
+    // Mostra só horários livres no site; o horário antigo é liberado e o corretor recebe e-mail.
+    $('painel-agenda').addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-remarcar]'); if (!b) return;
+      const linha = b.closest('.agd');
+      const aberto = linha.querySelector('.remarcar-box');
+      if (aberto) { aberto.remove(); return; }
+      const a = agendaDados.agendamentos.find(x => x.idAgendamento === b.dataset.remarcar); if (!a) return;
+      const livres = agendaDados.livres || [];
+      const box = document.createElement('div'); box.className = 'remarcar-box';
+      if (!livres.length) {
+        box.innerHTML = '<span>Não há horários livres no site para remarcar. Ajuste em <b>Horários disponíveis</b>.</span>';
+        linha.appendChild(box); return;
+      }
+      box.innerHTML = '<span>Novo dia:</span><select class="r-dia">' +
+          livres.map(d => '<option value="' + esc(d.data) + '">' + esc(d.semana + ' ' + d.dia) + '</option>').join('') + '</select>' +
+        '<span>às</span><select class="r-hora"></select>' +
+        '<button type="button" class="btn btn-primary r-salvar">Salvar novo horário</button>' +
+        '<button type="button" class="btn btn-ghost r-fechar">Cancelar</button>' +
+        '<small>Hoje: ' + esc(semanaDe(a.data) + ' ' + brData(a.data) + ' às ' + a.hora) + '. O horário antigo volta a ficar livre no site e o corretor da visita recebe um e-mail com a nova data.</small>';
+      const dia = box.querySelector('.r-dia'), hora = box.querySelector('.r-hora');
+      const preencher = () => { const d = livres.find(x => x.data === dia.value); hora.innerHTML = (d ? d.horarios : []).map(h => '<option>' + esc(h) + '</option>').join(''); };
+      dia.addEventListener('change', preencher); preencher();
+      box.querySelector('.r-fechar').addEventListener('click', () => box.remove());
+      box.querySelector('.r-salvar').addEventListener('click', async (e) => {
+        const s = e.currentTarget;
+        const novo = semanaDe(dia.value) + ' ' + brData(dia.value) + ' às ' + hora.value;
+        if (!confirm('Alterar a visita de ' + a.nome + ' para ' + novo + '?\n\nO horário de ' + semanaDe(a.data) + ' ' + brData(a.data) + ' às ' + a.hora + ' volta a ficar livre no site e o corretor recebe um e-mail.')) return;
+        s.disabled = true; s.textContent = 'Salvando…';
+        try {
+          const r = await api('adm_agendamento_remarcar', { idAgendamento: a.idAgendamento, data: dia.value, hora: hora.value });
+          if (!r.ok) throw new Error(r.erro === 'acao_desconhecida' ? 'O Apps Script ainda está na versão antiga: publique a nova versão.'
+            : r.erro === 'horario_indisponivel' ? 'Esse horário acabou de ser ocupado. Escolha outro.'
+            : 'Não foi possível alterar (' + r.erro + ').');
+          agendaDados = r; desenharAgendamentos(); desenharPrevia();
+          toast('Visita remarcada para ' + novo + (r.aviso && r.aviso.ok ? ' · corretor avisado (' + r.aviso.para + ')' : ' · não foi possível avisar o corretor por e-mail'));
+        } catch (err) { s.disabled = false; s.textContent = 'Salvar novo horário'; toast(err.message); }
+      });
+      linha.appendChild(box);
     });
 
     $('painel-agenda').addEventListener('change', async (ev) => {
