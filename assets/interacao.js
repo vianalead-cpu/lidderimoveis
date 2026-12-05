@@ -4,7 +4,7 @@
 //
 //   1. "O que mais importa para você?"  → cartões de prioridade (até 3)
 //   2. Gostei / Não curti em cada foto  → ambientes que encantam ou incomodam
-//   3. Simulador de parcela             → capacidade de pagamento, se vai financiar
+//   3. (Simulador de parcela: retirado do site a pedido do Leo em 2026-12-05)
 //   4. "Quem vai morar?"                → composição da família
 //   5. "Este ou aquele?"                → estilo de vida e gosto
 //   6. Comparar lado a lado             → finalistas e critérios
@@ -394,7 +394,7 @@
     try { CZ().imovel(imovel.codigo); } catch (e) {}
     montarPrioridades();
     montarReacoes();
-    montarSimulador();
+    // montarSimulador(); — retirado a pedido do Leo (2026-12-05)
     montarMorar();
     montarEstOuAquele();
     montarTrabalho();
