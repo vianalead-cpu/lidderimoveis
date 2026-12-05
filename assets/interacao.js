@@ -9,7 +9,7 @@
 //   5. "Este ou aquele?"                → estilo de vida e gosto
 //   6. Comparar lado a lado             → finalistas e critérios
 //   7. "O que faltou?" ao sair          → motivo de não avançar
-//   8. Tempo até o trabalho             → bairro de referência, rotina
+//   8. (Tempo até o trabalho: retirado do site a pedido do Leo em 2026-12-05)
 //
 // Depende de: /assets/comportamento.js (LIDDER_CZ) e /assets/mix.js (LIDDER_MIX).
 // A página avisa quando o imóvel está na tela com o evento "lidder:imovel".
@@ -397,7 +397,7 @@
     // montarSimulador(); — retirado a pedido do Leo (2026-12-05)
     montarMorar();
     montarEstOuAquele();
-    montarTrabalho();
+    // montarTrabalho(); — retirado a pedido do Leo (2026-12-05)
     montarComparar();
   }
   document.addEventListener('lidder:imovel', function (e) { montarTudo(e.detail); });
