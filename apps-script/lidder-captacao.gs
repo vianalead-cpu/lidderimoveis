@@ -50,6 +50,9 @@
 //   Agenda). Marcada como REALIZADA, o corretor recebe por e-mail o link do
 //   relatório (/relatorio/?k=chave única da visita, sem senha). O ADM mostra
 //   RELATÓRIO PENDENTE ou confirmado; o teste diário lembra 1 vez após 20 h.
+//   Visita CONFIRMADA: 1 h depois do horário, o corretor recebe "VISITA
+//   REALIZADA / NÃO REALIZADA" (/visita/?k=chave); sem resposta, lembrete às
+//   9 h por até 6 dias. Realizada → pedido do relatório; não → CANCELADO.
 //   O corretor escreve ou grava em áudio (transcrito pela OpenAI) como foi a
 //   visita, marca feedbacks rápidos e dá notas de 1 a 5 ao cliente. Fica na
 //   aba RELATORIOS_VISITA; no gatilho de 5 min o MAX analisa (objeções,
@@ -144,7 +147,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.12';
+var VERSAO_CODIGO = '2026-12-05.13';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -807,6 +810,7 @@ function processarPendencias() {
   var inicio = Date.now();
   reenviarEmailsPendentes_();
   processarIA_(inicio);
+  try { processarConfirmacoes_(); } catch (err) { console.error('Confirmações de visita: ' + err); } // corretor confirma se a visita aconteceu
   processarRelatoriosIA_(inicio); // análise das visitas (relatório do corretor)
 }
 
@@ -1209,7 +1213,8 @@ function paginaPublica_(id) {
 
 var ABA_AGENDAMENTOS = 'AGENDAMENTOS';
 var CAB_AGENDAMENTOS = ['idAgendamento', 'data', 'hora', 'status', 'idCadastro', 'nome', 'telefone', 'imovel', 'criadoEm', 'canceladoEm', 'codImobzi', 'statusEm',
-  'corretor', 'corretorEmail', 'corretorFone', 'chaveRelatorio', 'relatorioPedidoEm', 'relatorioLembreteEm'];
+  'corretor', 'corretorEmail', 'corretorFone', 'chaveRelatorio', 'relatorioPedidoEm', 'relatorioLembreteEm',
+  'confirmacaoPedidaEm', 'confirmacaoLembretes', 'confirmacaoUltimoEm', 'respostaCorretorEm'];
 var STATUS_AG = { SOLICITADO: 'SOLICITADO', CONFIRMADO: 'CONFIRMADO', REALIZADO: 'REALIZADO', CANCELADO: 'CANCELADO', ERRO_CADASTRO: 'ERRO_CADASTRO' };
 // Status que seguram o horário (os demais devolvem o horário ao site).
 function ocupaHorario_(status) { return status === STATUS_AG.SOLICITADO || status === STATUS_AG.CONFIRMADO || status === STATUS_AG.REALIZADO; }
@@ -1356,7 +1361,7 @@ function reservarHorario_(v, idCadastro) {
   aba.appendRow([id, "'" + v.visitaData, "'" + v.visitaHora, STATUS_AG.SOLICITADO, idCadastro,
     celulaSegura_(v.nome), celulaSegura_(v.telefone), celulaSegura_(v.visitarPrimeiro || v.imovelOrigem), dataHora_(new Date()), '',
     celulaImobzi_(celulaSegura_(mapaImobzi_()[v.visitarPrimeiro || v.imovelOrigem] || '')), '',
-    c.corretor, c.corretorEmail, c.corretorFone, novaChaveRelatorio_(), '', '']);
+    c.corretor, c.corretorEmail, c.corretorFone, novaChaveRelatorio_(), '', '', '', '', '', '']);
   return id;
 }
 
@@ -3274,20 +3279,12 @@ function pedirRelatorio_(id, lembrete) {
   var aba = abaAgendamentos_();
   var linha = linhaAgendamento_(aba, 'idAgendamento', id);
   if (!linha) return { ok: false, erro: 'agendamento_nao_encontrado' };
-  var a = lerAgendamento_(aba, linha);
+  var a = garantirChaveCorretor_(aba, linha, lerAgendamento_(aba, linha));
   var campos = {};
-  if (!a.chaveRelatorio) a.chaveRelatorio = campos.chaveRelatorio = novaChaveRelatorio_();
-  if (!a.corretorEmail) {
-    var lock = LockService.getScriptLock();
-    if (lock.tryLock(20000)) {
-      try { var c = sortearCorretor_(); if (c) { var cc = camposCorretor_(c); Object.keys(cc).forEach(function (k) { campos[k] = cc[k]; }); a.corretor = c.nome; a.corretorEmail = c.email; } }
-      finally { lock.releaseLock(); }
-    }
-  }
   var link = CONFIG.SITE + '/relatorio/?k=' + a.chaveRelatorio;
   var para = a.corretorEmail || emailGestao_();
   var e = escaparHtml_;
-  var quando = DIAS_SEMANA_LONGO[Number(Utilities.formatDate(new Date(a.data + 'T12:00:00'), CONFIG.TZ, 'u'))] + ', ' + a.data.split('-').reverse().join('/') + ' às ' + a.hora;
+  var quando = quandoVisita_(a);
   var cliente = primeiroNome_(a.nome);
   var titulo = tituloImovel_(a.imovel);
   var assunto = (lembrete ? 'LEMBRETE: ' : '') + 'RELATÓRIO DA VISITA — ' + cliente + ' · ' + a.data.split('-').reverse().slice(0, 2).join('/') + ' ' + a.hora;
@@ -3334,6 +3331,126 @@ function dataHoraParaMs_(s) {
   return m ? new Date(m[3] + '-' + m[2] + '-' + m[1] + 'T' + m[4] + ':' + m[5] + ':00-03:00').getTime() : 0;
 }
 
+// ── Confirmação da visita pelo corretor ────────────────────────
+// Visita CONFIRMADA: 1 h depois do dia/horário marcado, o corretor da visita
+// recebe e-mail com "VISITA REALIZADA" / "NÃO REALIZADA" (página
+// /visita/?k=chave). Realizada → status REALIZADO e, em seguida, o e-mail do
+// RELATÓRIO DA VISITA. Não realizada → CANCELADO. Sem resposta: lembrete
+// todo dia às 9 h, por até 6 dias seguidos. Para assim que houver resposta
+// (ou se o ADM marcar o resultado à mão). Roda no gatilho de 5 min.
+var CONFIRMACAO = { HORAS_DEPOIS: 1, HORA_LEMBRETE: 9, MAX_LEMBRETES: 6 };
+
+function inicioVisitaMs_(a) {
+  if (!RE_DATA_.test(a.data) || !RE_HORA_.test(a.hora)) return 0;
+  return new Date(a.data + 'T' + a.hora + ':00-03:00').getTime(); // Brasília (sem horário de verão)
+}
+
+function processarConfirmacoes_() {
+  var agora = new Date();
+  var hoje = Utilities.formatDate(agora, CONFIG.TZ, 'yyyy-MM-dd');
+  var horaAgora = Number(Utilities.formatDate(agora, CONFIG.TZ, 'H'));
+  listarAgendamentos_().forEach(function (a) {
+    if (a.status !== STATUS_AG.CONFIRMADO) return;
+    try {
+      if (!a.confirmacaoPedidaEm) {
+        var t = inicioVisitaMs_(a);
+        if (t && agora.getTime() >= t + CONFIRMACAO.HORAS_DEPOIS * 3600000) pedirConfirmacaoVisita_(a.idAgendamento, false);
+        return;
+      }
+      var lembretes = Number(a.confirmacaoLembretes) || 0;
+      var ultimoDia = String(a.confirmacaoUltimoEm || a.confirmacaoPedidaEm).replace(/^(\d{2})\/(\d{2})\/(\d{4}).*$/, '$3-$2-$1');
+      if (horaAgora === CONFIRMACAO.HORA_LEMBRETE && lembretes < CONFIRMACAO.MAX_LEMBRETES && ultimoDia < hoje) {
+        pedirConfirmacaoVisita_(a.idAgendamento, true);
+      }
+    } catch (err) { console.error('Confirmação ' + a.idAgendamento + ': ' + err); }
+  });
+}
+
+function garantirChaveCorretor_(aba, linha, a) {
+  var campos = {};
+  if (!a.chaveRelatorio) a.chaveRelatorio = campos.chaveRelatorio = novaChaveRelatorio_();
+  if (!a.corretorEmail) {
+    var lock = LockService.getScriptLock();
+    if (lock.tryLock(20000)) {
+      try { var c = sortearCorretor_(); if (c) { var cc = camposCorretor_(c); Object.keys(cc).forEach(function (k) { campos[k] = cc[k]; }); a.corretor = c.nome; a.corretorEmail = c.email; } }
+      finally { lock.releaseLock(); }
+    }
+  }
+  if (Object.keys(campos).length) gravarAgendamento_(aba, linha, campos);
+  return a;
+}
+
+function quandoVisita_(a) {
+  return DIAS_SEMANA_LONGO[Number(Utilities.formatDate(new Date(a.data + 'T12:00:00'), CONFIG.TZ, 'u'))] + ', ' +
+    a.data.split('-').reverse().join('/') + ' às ' + a.hora;
+}
+
+function pedirConfirmacaoVisita_(id, lembrete) {
+  var aba = abaAgendamentos_();
+  var linha = linhaAgendamento_(aba, 'idAgendamento', id);
+  if (!linha) return { ok: false, erro: 'agendamento_nao_encontrado' };
+  var a = garantirChaveCorretor_(aba, linha, lerAgendamento_(aba, linha));
+  if (a.status !== STATUS_AG.CONFIRMADO) return { ok: false, erro: 'status_ja_definido' };
+  var lembretes = Number(a.confirmacaoLembretes) || 0;
+  var base = CONFIG.SITE + '/visita/?k=' + a.chaveRelatorio;
+  var para = a.corretorEmail || emailGestao_();
+  var e = escaparHtml_;
+  var cliente = primeiroNome_(a.nome);
+  var titulo = tituloImovel_(a.imovel);
+  var quando = quandoVisita_(a);
+  var assunto = (lembrete ? 'LEMBRETE ' + (lembretes + 1) + '/' + CONFIRMACAO.MAX_LEMBRETES + ': ' : '') +
+    'A visita com ' + cliente + ' aconteceu? · ' + a.data.split('-').reverse().slice(0, 2).join('/') + ' ' + a.hora;
+  var botao = function (url, txt, cor) {
+    return '<a href="' + e(url) + '" style="display:block;text-align:center;background:' + cor + ';color:#fff;font-weight:bold;text-decoration:none;padding:16px;border-radius:8px;font-size:17px;margin:0 0 10px;letter-spacing:.03em;">' + txt + '</a>';
+  };
+  var html =
+    '<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#262626;">' +
+      '<div style="background:#404040;color:#fff;padding:16px 20px;border-radius:8px 8px 0 0;border-bottom:3px solid #EF6236;">' +
+        '<div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#ffb59c;">' + (lembrete ? 'Lembrete · ' : '') + 'Confirme a visita</div>' +
+        '<div style="font-size:18px;font-weight:bold;margin-top:2px;">A visita com ' + e(cliente) + ' foi realizada?</div>' +
+      '</div>' +
+      '<div style="border:1px solid #e2e2e2;border-top:none;padding:20px;border-radius:0 0 8px 8px;">' +
+        (!a.corretorEmail ? '<p style="background:#fff1ec;color:#C2431B;padding:10px;border-radius:6px;margin:0 0 12px;">Nenhum corretor ativo no rodízio: encaminhe para quem fez a visita (ou cadastre o rodízio no ADM).</p>' : '') +
+        '<p style="margin:0 0 12px;">Olá' + (a.corretor ? ', ' + e(primeiroNome_(a.corretor)) : '') + '! Toque em uma opção para atualizar a agenda:</p>' +
+        '<p style="margin:0 0 16px;background:#f7f7f7;padding:10px 12px;border-radius:6px;line-height:1.5;">' +
+          '<b>Cliente:</b> ' + e(cliente) + '<br><b>Quando:</b> ' + e(quando) + '<br><b>Imóvel:</b> ' + e(a.imovel) + (titulo ? ' — ' + e(titulo) : '') + '</p>' +
+        botao(base + '&r=realizada', '✓ VISITA REALIZADA', '#1f9d63') +
+        botao(base + '&r=nao', '✕ NÃO REALIZADA', '#c0392b') +
+        '<p style="font-size:12px;color:#888;margin:14px 0 0;">Realizada: em seguida chega o pedido do RELATÓRIO DA VISITA. Não realizada: a visita fica como cancelada. ' +
+          'Enquanto não houver resposta, este pedido é repetido às 9 h por até ' + CONFIRMACAO.MAX_LEMBRETES + ' dias.</p>' +
+      '</div></div>';
+  GmailApp.sendEmail(para, assunto,
+    'A visita com ' + cliente + ' (' + quando + ', imóvel ' + a.imovel + ') foi realizada?\nVISITA REALIZADA: ' + base + '&r=realizada\nNÃO REALIZADA: ' + base + '&r=nao',
+    { htmlBody: html, name: CONFIG.REMETENTE_NOME });
+  var agora = dataHora_(new Date());
+  gravarAgendamento_(aba, linha, lembrete
+    ? { confirmacaoLembretes: lembretes + 1, confirmacaoUltimoEm: agora }
+    : { confirmacaoPedidaEm: agora, confirmacaoUltimoEm: agora, confirmacaoLembretes: 0 });
+  return { ok: true, para: para };
+}
+
+// Página /visita/?k=chave: dados da visita e resposta do corretor.
+function visitaInfo_(a) {
+  var titulo = tituloImovel_(a.imovel);
+  return { ok: true, visita: { data: a.data, hora: a.hora, status: a.status, nome: primeiroNome_(a.nome), imovel: a.imovel,
+    tituloImovel: titulo, corretor: String(a.corretor || '').replace(/^'/, ''), relatorioFeito: !!mapaRelatorios_()[a.idAgendamento] } };
+}
+
+function visitaResponder_(a, resultado) {
+  var status = resultado === 'realizada' ? STATUS_AG.REALIZADO : resultado === 'nao' ? STATUS_AG.CANCELADO : '';
+  if (!status) return { ok: false, erro: 'resposta_invalida' };
+  if (a.status === status) return visitaInfo_(a); // clique repetido
+  if (a.status !== STATUS_AG.CONFIRMADO && a.status !== STATUS_AG.SOLICITADO) return { ok: false, erro: 'status_ja_definido', status: a.status };
+  var r = admStatusAgendamento_(a.idAgendamento, status);
+  if (!r.ok) return r;
+  var aba = abaAgendamentos_();
+  var linha = linhaAgendamento_(aba, 'idAgendamento', a.idAgendamento);
+  if (linha) gravarAgendamento_(aba, linha, { respostaCorretorEm: dataHora_(new Date()) });
+  var info = visitaInfo_(agendamentoPorId_(a.idAgendamento));
+  info.pedidoRelatorio = r.pedido || null;
+  return info;
+}
+
 // ── Página pública do relatório (/relatorio/?k=chave) ───────────
 
 function agendamentoPorChave_(chave) {
@@ -3348,6 +3465,8 @@ function rotaRelatorio_(d) {
   var a = agendamentoPorChave_(d.chave);
   if (!a) return { ok: false, erro: 'link_invalido' };
   if (d.acao === 'relatorio_abrir') return admRelatorio_(a.idAgendamento);
+  if (d.acao === 'relatorio_visita') return visitaInfo_(a);
+  if (d.acao === 'relatorio_visita_responder') return visitaResponder_(a, String(d.resultado || ''));
   if (d.acao === 'relatorio_salvar') return admSalvarRelatorio_(a.idAgendamento, d.relatorio);
   if (d.acao === 'relatorio_audio') return admTranscreverAudio_(d);
   return { ok: false, erro: 'acao_desconhecida' };
