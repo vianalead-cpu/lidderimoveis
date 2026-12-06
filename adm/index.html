@@ -209,7 +209,10 @@
     .agd-acoes .rel-ok { color: var(--ok); font-weight: 700; font-size: .82rem; display: inline-flex; align-items: center; gap: 6px; }
     .agd-acoes .rel-pend { background: #fff6e5; color: #9a5b00; border: 1.5px solid #f3cf8a; border-radius: 8px; padding: 6px 10px; font-weight: 800; font-size: .8rem; letter-spacing: .02em; }
     .agd-acoes .b-reenviar { padding: 6px 10px; font-size: .8rem; color: var(--orange-ink); border-color: var(--orange); }
-    .agd .corr { color: var(--muted); }
+    .agd .corr { display: inline-block; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; margin: 6px 0 2px; padding: 4px 10px; border-radius: 99px;
+      background: #fff1ec; border: 1px solid #f6c4b2; color: var(--orange-ink); font-size: .84rem; }
+    .agd .corr b { color: var(--ink); font-size: .95rem; margin: 0 0 0 4px; }
+    .agd .corr.sem { background: #fdecea; border-color: #f0c4be; color: var(--danger); }
     /* Destinatários */
     .dest-cab, .dest { display: grid; grid-template-columns: 1.2fr 1.5fr 1fr 74px 96px; gap: 8px; align-items: center; }
     .dest-cab { font-size: .76rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 0 0 6px; }
@@ -1067,7 +1070,9 @@
 
     // Corretor da vez (fila do rodízio): definido pelo sistema, não é alterado no ADM.
     function corretorHtml(a) {
-      return '<br><small class="corr">Corretor: <b>' + esc(a.corretor || 'sem corretor') + '</b></small>';
+      return a.corretor
+        ? '<br><span class="corr">👤 Atendimento: <b>' + esc(a.corretor) + '</b></span>'
+        : '<br><span class="corr sem">👤 Sem corretor definido</span>';
     }
 
     function desenharHistorico() {
