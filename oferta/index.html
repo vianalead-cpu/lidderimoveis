@@ -151,9 +151,18 @@
     let dados = null, abertoNao = alvo && pedido === 'nao' ? alvo : 0, primeiraVez = true;
     const SIM = 'VOU_OFERECER', NAO = 'NAO_SERVE';
 
+    // Agenda por corretor ligada: estas páginas pedem o login do Painel do Corretor.
+    function painelToken() { try { const s = JSON.parse(localStorage.getItem('lidder_painel_token') || 'null'); return s && s.t && s.exp > Date.now() ? s.t : ''; } catch (e) { return ''; } }
+    function precisaLogin(json) {
+      if (json && json.erro === 'login_necessario') { location.replace('/painel/?volta=' + encodeURIComponent(location.pathname + location.search)); return true; }
+      if (json && json.erro === 'outro_corretor') { document.body.innerHTML = '<p style="font-family:sans-serif;padding:30px;max-width:460px;margin:auto">Esta visita é de outro corretor. Entre no painel com o seu login: <a href="/painel/">lidderimoveis.com/painel</a></p>'; return true; }
+      return false;
+    }
     async function api(acao, extra = {}) {
-      const resp = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ acao, chave, ...extra }) });
-      return resp.json();
+      const resp = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ acao, chave, painelToken: painelToken(), ...extra }) });
+      const json = await resp.json();
+      if (precisaLogin(json)) throw new Error('login');
+      return json;
     }
     function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2400); }
     function erro(msg) { $('carregando').hidden = true; $('tela').hidden = true; $('erro-card').hidden = false; if (msg) $('erro-msg').textContent = msg; }
