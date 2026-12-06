@@ -67,7 +67,8 @@
 //   visita, marca feedbacks rápidos e dá notas de 1 a 5 ao cliente. Fica na
 //   aba RELATORIOS_VISITA; no gatilho de 5 min o MAX analisa (objeções,
 //   o que mudou, próximo passo, imóveis para mostrar, condução da visita) e
-//   a equipe recebe o PDF "Análise da visita" por e-mail.
+//   gestores + corretor recebem o PDF "Dossiê Analítico Pós-Visita" por e-mail
+//   (nota do MAX antes → depois, o que mudou, imóveis do MIX e da BASE com COD IMOBZI).
 //   Opcional nas Propriedades: OPENAI_TRANSCRICAO (padrão gpt-4o-mini-transcribe).
 //
 // FASE 2 — DOSSIÊ POR IA (roda sozinha no gatilho de 5 min):
@@ -171,7 +172,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-06.2';
+var VERSAO_CODIGO = '2026-12-06.3';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -4122,7 +4123,8 @@ var ABA_RELATORIOS = 'RELATORIOS_VISITA';
 var CAB_RELATORIOS = ['idAgendamento', 'idCadastro', 'dataVisita', 'horaVisita', 'imovel', 'codImobzi', 'corretor',
   'salvoEm', 'vezesSalvo', 'status', 'tentativasIA', 'relato', 'relatoPorAudio', 'temperatura', 'reacao', 'quemFoi',
   'agradou', 'naoAgradou', 'objecoes', 'proximoPasso', 'notaInteresse', 'notaChance', 'notaClareza', 'notaFinanceiro',
-  'notaDecisao', 'analiseEm', 'chanceFechamento', 'resumoAnalise', 'analise', 'analisePdfUrl', 'ultimoErro'];
+  'notaDecisao', 'analiseEm', 'chanceFechamento', 'resumoAnalise', 'analise', 'analisePdfUrl', 'ultimoErro',
+  'notaMaxAntes', 'notaMaxPosVisita', 'temperaturaPosVisita'];
 var STATUS_REL = { PENDENTE_IA: 'PENDENTE_IA', ANALISE_OK: 'ANALISE_OK', ERRO_IA: 'ERRO_IA' };
 var RELATORIO = {
   MAX_RELATO: 8000,
@@ -4572,13 +4574,19 @@ function analisarVisita_(idAgendamento, portfolio) {
     var catalogo = catalogoImoveis_(lerBaseImobzi_(), portfolio);
     var a = normalizarVisita_(chamarOpenAIVisita_(montarEntradaVisita_(r, c, portfolio, anteriores, catalogo)), portfolio);
     sugerirImoveisPosVisita_(a, r, portfolio); // mix + base Imobzi, com COD IMOBZI e selo MIX/BASE
+    a.notaAntes = notaAntesVisita_(c);
+    a.notaPosVisita = notaPosVisita_(r, a);
     var pdf = gerarPdfVisita_(r, c, a);
     var arquivo = pastaDossies_().createFile(pdf);
-    enviarEmailVisita_(r, c, a, pdf, arquivo.getUrl());
+    var para = paraVisita_(r);
+    compartilharDossie_(arquivo, para); // botão "BAIXAR DOSSIÊ PÓS-VISITA" abre para quem recebeu
+    enviarEmailVisita_(r, c, a, pdf, arquivo.getUrl(), para);
     gravarRelatorio_(aba, r._linha, {
       status: STATUS_REL.ANALISE_OK, tentativasIA: tentativas, analiseEm: dataHora_(new Date()),
       chanceFechamento: a.chanceDeFechamento.nota, resumoAnalise: a.resumo, analise: JSON.stringify(a).slice(0, 45000),
-      analisePdfUrl: arquivo.getUrl(), ultimoErro: ''
+      analisePdfUrl: arquivo.getUrl(), ultimoErro: '',
+      notaMaxAntes: a.notaAntes === null ? '' : a.notaAntes, notaMaxPosVisita: a.notaPosVisita === null ? '' : a.notaPosVisita,
+      temperaturaPosVisita: ROTULO_TEMP_[a.temperatura.nivel] || a.temperatura.nivel
     });
     try { gravarSugestoes_(r, a); } catch (e2) { console.error('SUGESTOES_POS_VISITA: ' + e2); }
   } catch (err) {
@@ -4590,7 +4598,7 @@ function analisarVisita_(idAgendamento, portfolio) {
     });
     if (esgotou) {
       try {
-        GmailApp.sendEmail(emailGestao_(), '[' + r.idAgendamento + '] Falha na análise da visita',
+        GmailApp.sendEmail(emailGestao_(), '[' + r.idAgendamento + '] Falha no dossiê pós-visita',
           'O MAX falhou ' + IA.MAX_TENTATIVAS + ' vezes ao analisar o relatório da visita ' + r.idAgendamento + ' (cadastro ' + r.idCadastro + ').\n' +
           'Último erro: ' + msg + '\n\nO relatório está salvo na aba ' + ABA_RELATORIOS + '. Para tentar de novo, salve o relatório outra vez no ADM ' +
           '(ou mude o status para PENDENTE_IA e zere "tentativasIA").', { name: CONFIG.REMETENTE_NOME });
@@ -4605,6 +4613,46 @@ var ROTULO_ORIGEM_DADO_ = { cadastro: 'cadastro', site: 'site', visita: 'visita'
 var COR_TEMP_ = { quente: '#c2410c', morno: '#b7791f', frio: '#2563eb' };
 var ROTULO_OBJ_ = { estrutural: 'Estrutural', financeira: 'Financeira', geografica: 'Geográfica', funcional: 'Funcional',
   emocional: 'Emocional', familiar: 'Familiar', comercial: 'Comercial' };
+
+// Nota do MAX depois da visita (0–100), calculada no código, só com dados que existem:
+// aderência 30 (melhor imóvel sugerido ou reação ao visitado), interesse 20,
+// chance 20 (MAX + corretor), clareza 15, financeiro e decisão 15.
+function notaPosVisita_(r, a) {
+  var pct = function (v) { var n = Number(v); return n >= 1 && n <= 5 ? (n - 1) / 4 * 100 : null; };
+  var media = function (l) { l = l.filter(function (x) { return x !== null && x !== undefined; }); return l.length ? l.reduce(function (s, x) { return s + x; }, 0) / l.length : null; };
+  var reacao = { 'Amou o imóvel': 100, 'Gostou': 75, 'Ficou indiferente': 40, 'Não gostou': 15 }[r.reacao];
+  var melhorSug = (a.imoveisSugeridos || []).reduce(function (m, s) { return Math.max(m, Number(s.nota) || 0); }, 0);
+  var temp = { quente: 90, morno: 60, frio: 25 }[a.temperatura && a.temperatura.nivel];
+  var partes = [
+    [30, media([melhorSug || null, reacao === undefined ? null : reacao])],
+    [20, pct(r.notaInteresse) !== null ? pct(r.notaInteresse) : (temp === undefined ? null : temp)],
+    [20, media([a.chanceDeFechamento ? a.chanceDeFechamento.nota : null, pct(r.notaChance)])],
+    [15, pct(r.notaClareza)],
+    [15, media([pct(r.notaFinanceiro), pct(r.notaDecisao)])]
+  ].filter(function (p) { return p[1] !== null && isFinite(p[1]); });
+  var peso = partes.reduce(function (s, p) { return s + p[0]; }, 0);
+  if (!peso) return null;
+  return Math.round(partes.reduce(function (s, p) { return s + p[0] * p[1]; }, 0) / peso);
+}
+
+function notaAntesVisita_(c) {
+  var n = c ? Number(String(c.notaMax == null ? '' : c.notaMax).replace(/[^\d.]/g, '')) : NaN;
+  return c && String(c.notaMax || '').trim() !== '' && isFinite(n) ? Math.round(n) : null;
+}
+
+function paraVisita_(r) {
+  var para = emailsEquipe_();
+  var ag = agendamentoPorId_(r.idAgendamento);
+  var ce = String(ag && ag.corretorEmail || '').trim().toLowerCase();
+  if (ce && RE_EMAIL_.test(ce) && para.toLowerCase().split(',').indexOf(ce) < 0) para += ',' + ce;
+  return para;
+}
+
+function textoNotas_(antes, depois) {
+  if (depois === null || depois === undefined) return '';
+  if (antes === null || antes === undefined) return String(depois);
+  return antes + ' → ' + depois;
+}
 
 function gerarPdfVisita_(r, c, a) {
   var e = escaparHtml_;
@@ -4624,114 +4672,127 @@ function gerarPdfVisita_(r, c, a) {
   }).join('');
   var t = a.temperatura.nivel;
   var titulo = tituloImovel_(r.imovel);
+  var antes = a.notaAntes, depois = a.notaPosVisita;
+  var delta = antes !== null && depois !== null ? depois - antes : null;
+  var corDelta = delta === null ? '#5b6b82' : delta > 0 ? '#1f7a4d' : delta < 0 ? '#a3342a' : '#5b6b82';
+
+  var painel = '<table class="painel"><tr>' +
+      '<td><span class="pr">Nota do MAX</span><span class="g">' + (depois === null ? '—' : e(textoNotas_(antes, depois))) + '</span>' +
+        (delta !== null ? '<span class="d" style="color:' + corDelta + ';">' + (delta > 0 ? '+' : '') + delta + ' depois da visita</span>' : '<span class="d">antes → depois da visita</span>') + '</td>' +
+      '<td><span class="pr">Temperatura</span><span class="g" style="color:' + (COR_TEMP_[t] || '#0b1f3a') + ';">' + e(ROTULO_TEMP_[t] || t) + '</span></td>' +
+      '<td><span class="pr">Chance em 90 dias</span><span class="g">' + a.chanceDeFechamento.nota + '%</span><span class="d">' + e(ROTULO_CONF_[a.chanceDeFechamento.confianca] || '') + '</span></td>' +
+      '<td><span class="pr">Próxima ação</span><span class="m">' + e(a.proximoPasso.acao) + '</span><span class="d">' + e(a.proximoPasso.quando) + '</span></td>' +
+    '</tr></table>';
 
   var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' +
-    'body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:11pt;line-height:1.45;margin:0;}' +
-    '.faixa td{padding:14px 28px;color:#f0c674;font-size:9pt;letter-spacing:2px;font-weight:bold;}' +
-    '.cliente{padding:18px 28px 4px;}.cliente .rotulo{color:#5b6b82;font-size:9pt;letter-spacing:1px;text-transform:uppercase;}' +
-    '.cliente .nome{font-size:21pt;font-weight:bold;color:#0b1f3a;margin:2px 0 4px;}' +
-    '.cliente .sub{color:#5b6b82;font-size:10pt;padding-bottom:10px;border-bottom:2px solid #c8963e;}' +
-    '.corpo{padding:18px 28px;}.secao{margin:0 0 16px;}' +
-    'h2{font-size:12.5pt;margin:0 0 8px;padding-bottom:5px;border-bottom:1.5px solid #dfe5ee;color:#0b1f3a;page-break-after:avoid;}' +
+    'body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:10.5pt;line-height:1.4;margin:0;}' +
+    '.faixa td{padding:12px 26px;color:#f0c674;font-size:9pt;letter-spacing:2px;font-weight:bold;}' +
+    '.cliente{padding:14px 26px 2px;}.cliente .rotulo{color:#5b6b82;font-size:9pt;letter-spacing:1px;text-transform:uppercase;}' +
+    '.cliente .nome{font-size:20pt;font-weight:bold;color:#0b1f3a;margin:2px 0 4px;}' +
+    '.cliente .sub{color:#5b6b82;font-size:9.5pt;padding-bottom:8px;border-bottom:2px solid #c8963e;}' +
+    '.corpo{padding:12px 26px;}.secao{margin:0 0 13px;}' +
+    'h2{font-size:12pt;margin:0 0 7px;padding-bottom:4px;border-bottom:1.5px solid #dfe5ee;color:#0b1f3a;page-break-after:avoid;}' +
     '.num{display:inline-block;background:#0b1f3a;color:#fff;border-radius:4px;padding:0 6px;font-size:10pt;}' +
     '.selo{font-size:8pt;font-weight:normal;border-radius:3px;padding:1px 6px;vertical-align:middle;}' +
     '.selo.ia{background:#eaf1ff;color:#1f5fd6;}.selo.decl{background:#e7f6ee;color:#1f7a4d;}' +
-    'table{width:100%;border-collapse:collapse;}td,th{padding:5px 8px;border-bottom:1px solid #eef1f6;vertical-align:top;font-size:10pt;text-align:left;}' +
+    'table{width:100%;border-collapse:collapse;}td,th{padding:4px 7px;border-bottom:1px solid #eef1f6;vertical-align:top;font-size:9.5pt;text-align:left;}' +
     'th{font-size:8.5pt;color:#5b6b82;}td.rot{width:34%;color:#5b6b82;}tr{page-break-inside:avoid;}' +
-    'ul{margin:4px 0 0 18px;padding:0;}li{margin:0 0 4px;}.vazio{color:#8a97a9;font-style:italic;margin:0;}' +
-    '.placar td{border:0;text-align:center;padding:10px;}.placar .g{font-size:20pt;font-weight:bold;display:block;}' +
-    '.resumo{font-size:11.5pt;margin:0 0 8px;}.citacao{background:#f4f6fa;border-left:3px solid #c8963e;padding:8px 12px;margin:6px 0;white-space:pre-wrap;}' +
-    '.fala{background:#e7f6ee;border-left:3px solid #1f7a4d;padding:10px 12px;margin:6px 0;}' +
-    '.destaque{background:#eaf1ff;padding:10px 12px;border-radius:4px;}' +
-    '.insight{border:1px solid #dfe5ee;border-left:4px solid #c8963e;padding:8px 12px;margin:0 0 8px;page-break-inside:avoid;}' +
-    '.insight .t{font-weight:bold;color:#0b1f3a;}.insight .l{margin-top:3px;font-size:10pt;}.insight .l b{color:#5b6b82;font-weight:normal;}' +
-    '.insight .u{margin-top:4px;background:#e7f6ee;padding:4px 8px;font-size:10pt;}' +
+    'ul{margin:3px 0 0 18px;padding:0;}li{margin:0 0 3px;}.vazio{color:#8a97a9;font-style:italic;margin:0;}' +
+    '.painel{margin:0 0 12px;border:1px solid #dfe5ee;border-radius:6px;}.painel td{border:0;border-right:1px solid #eef1f6;text-align:center;padding:9px 6px;width:25%;}' +
+    '.painel .pr{display:block;font-size:8pt;color:#5b6b82;text-transform:uppercase;letter-spacing:.5px;}' +
+    '.painel .g{display:block;font-size:19pt;font-weight:bold;color:#0b1f3a;}.painel .m{display:block;font-size:11pt;font-weight:bold;color:#0b1f3a;margin-top:4px;}' +
+    '.painel .d{display:block;font-size:8.5pt;color:#5b6b82;}' +
+    '.resumo{font-size:11pt;margin:0 0 6px;}.citacao{background:#f4f6fa;border-left:3px solid #c8963e;padding:7px 11px;margin:5px 0;white-space:pre-wrap;font-size:9.5pt;}' +
+    '.fala{background:#e7f6ee;border-left:3px solid #1f7a4d;padding:9px 12px;margin:5px 0;}' +
+    '.destaque{background:#eaf1ff;padding:9px 12px;border-radius:4px;}' +
+    '.insight{border:1px solid #dfe5ee;border-left:4px solid #c8963e;padding:7px 11px;margin:0 0 7px;page-break-inside:avoid;}' +
+    '.insight .t{font-weight:bold;color:#0b1f3a;}.insight .l{margin-top:2px;font-size:9.5pt;}.insight .l b{color:#5b6b82;font-weight:normal;}' +
+    '.insight .u{margin-top:3px;background:#e7f6ee;padding:4px 8px;font-size:9.5pt;}' +
     '.conf{font-size:7.5pt;font-weight:normal;padding:0 5px;border-radius:3px;background:#eef1f6;color:#5b6b82;}' +
-    '.k{color:#5b6b82;font-size:9pt;text-transform:uppercase;letter-spacing:.5px;margin-top:8px;}' +
+    '.k{color:#5b6b82;font-size:8.5pt;text-transform:uppercase;letter-spacing:.5px;margin-top:7px;}' +
     '.elim{color:#a3342a;font-weight:bold;}.cols td{width:50%;border:0;padding:0 8px 0 0;}' +
-    '.rodape{color:#8a97a9;font-size:8.5pt;border-top:1px solid #dfe5ee;padding-top:8px;margin-top:6px;}' +
+    '.rodape{color:#8a97a9;font-size:8pt;border-top:1px solid #dfe5ee;padding-top:7px;margin-top:6px;}' +
     '</style></head><body>' +
-    '<table class="faixa" bgcolor="#0b1f3a" style="background:#0b1f3a;"><tr><td bgcolor="#0b1f3a">LIDDER IMÓVEIS · ANÁLISE DA VISITA · MAX</td></tr></table>' +
+    '<table class="faixa" bgcolor="#0b1f3a" style="background:#0b1f3a;"><tr><td bgcolor="#0b1f3a">LIDDER IMÓVEIS · DOSSIÊ ANALÍTICO PÓS-VISITA · MAX</td></tr></table>' +
     '<div class="cliente"><div class="rotulo">Cliente</div><div class="nome">' + e(nome) + '</div>' +
       '<div class="sub">Visita ' + e(r.idAgendamento) + ' em ' + e(dataTexto_(r.dataVisita).split('-').reverse().join('/')) + ' às ' + e(horaTexto_(r.horaVisita)) +
       ' · Imóvel visitado ' + e(r.imovel) + (titulo ? ' — ' + e(titulo) : '') + ' ' + seloCodImobzi_(codLimpo_(r.codImobzi)) +
       (r.corretor ? ' · Corretor: ' + e(r.corretor) : '') + ' · Cadastro ' + e(r.idCadastro || '—') + '</div></div>' +
-    '<div class="corpo">' +
+    '<div class="corpo">' + painel +
     secao(1, 'Em poucas palavras', 'ia',
-      '<table class="placar"><tr>' +
-        '<td><span class="g" style="color:' + (COR_TEMP_[t] || '#0b1f3a') + ';">' + e(ROTULO_TEMP_[t] || t) + '</span>temperatura</td>' +
-        '<td><span class="g">' + a.chanceDeFechamento.nota + '%</span>chance de fechar em 90 dias · ' + e(ROTULO_CONF_[a.chanceDeFechamento.confianca] || '') + '</td>' +
-      '</tr></table>' +
       '<p class="resumo">' + e(a.resumo) + '</p>' +
-      '<p style="margin:0;font-size:10pt;color:#5b6b82;"><b>Temperatura:</b> ' + e(a.temperatura.porque) + '<br><b>Chance:</b> ' + e(a.chanceDeFechamento.porque) + '</p>') +
-    secao(2, 'Próximo passo', 'ia',
-      '<div class="destaque"><b>' + e(a.proximoPasso.acao) + '</b> · ' + e(a.proximoPasso.quando) + '<br>' + e(a.proximoPasso.justificativa) + '</div>' +
-      (a.proximoPasso.mensagem ? '<div class="k">Mensagem para o WhatsApp</div><div class="fala">' + e(comNome_(a.proximoPasso.mensagem, c)) + '</div>' : '')) +
-    secao(3, 'O que ele mostrou e não disse', 'ia', htmlInsights_(a)) +
-    secao(4, 'Objeções', 'ia', a.objecoes.length
-      ? '<table><tr><th>Tipo</th><th>O que apareceu</th><th>Como tratar</th></tr>' + a.objecoes.map(function (o) {
-          return '<tr><td>' + e(ROTULO_OBJ_[o.tipo] || o.tipo) + (o.eliminatoria ? '<br><span class="elim">eliminatória</span>' : '') + '</td><td>' + e(o.oQueApareceu) + '</td><td>' + e(o.comoTratar) + '</td></tr>';
-        }).join('') + '</table>'
-      : '<p class="vazio">Nenhuma objeção apareceu no relato.</p>') +
-    secao(5, 'O que agradou e o que não agradou', 'ia',
-      '<table class="cols"><tr><td><div class="k">Agradou</div>' + lista(a.agradou) + '</td><td><div class="k">Não agradou</div>' + lista(a.desagradou) + '</td></tr></table>' +
-      '<div class="k">Sinais de intenção</div>' + lista(a.sinaisDeIntencao)) +
-    secao(6, 'O que mudou no perfil do cliente', 'ia',
+      '<p style="margin:0;font-size:9.5pt;color:#5b6b82;"><b>Temperatura:</b> ' + e(a.temperatura.porque) + '<br><b>Chance:</b> ' + e(a.chanceDeFechamento.porque) + '</p>') +
+    secao(2, 'O que mudou depois da visita', 'ia',
       (a.perfilAtualizado.length
         ? '<table><tr><th>Situação</th><th>Tema</th><th>O que sabemos agora</th><th>Origem</th></tr>' + a.perfilAtualizado.map(function (m) {
             return '<tr><td><b' + (m.situacao === 'eliminatorio' ? ' class="elim"' : '') + '>' + e(ROTULO_SITUACAO_[m.situacao] || m.situacao) + '</b></td><td>' + e(m.tema) +
               '</td><td>' + e(m.oQueSabemos) + '</td><td>' + e(ROTULO_ORIGEM_DADO_[m.origem] || m.origem) + '</td></tr>';
           }).join('') + '</table>'
         : '<p class="vazio">Nada mudou em relação ao que já sabíamos.</p>') +
-      '<div class="k">Fatos relatados</div>' + lista(a.fatos) + '<div class="k">Percepções do corretor</div>' + lista(a.percepcoes)) +
-    secao(7, 'Imóveis para oferecer agora', 'ia', htmlSugestoesPdf_(a)) +
-    secao(8, 'Sobre a condução da visita', 'ia',
-      '<div class="k">Funcionou</div>' + lista(a.atendimento.funcionou) + '<div class="k">Oportunidades</div>' + lista(a.atendimento.oportunidades) +
-      (a.atendimento.dica ? '<div class="k">Dica para o próximo contato</div><div class="destaque">' + e(a.atendimento.dica) + '</div>' : '')) +
-    secao(9, 'O que ainda falta descobrir', 'ia', lista(a.pendencias) + (a.alertas.length ? '<div class="k">Pontos de atenção</div>' + lista(a.alertas) : '')) +
-    secao(10, 'Relatório do corretor', 'decl', '<table>' +
+      '<table class="cols"><tr><td><div class="k">Fatos relatados</div>' + lista(a.fatos.slice(0, 4)) + '</td><td><div class="k">Percepções do corretor</div>' + lista(a.percepcoes.slice(0, 4)) + '</td></tr></table>') +
+    secao(3, 'Imóveis para oferecer agora', 'ia', htmlSugestoesPdf_(a)) +
+    secao(4, 'Próximo contato', 'ia',
+      '<div class="destaque"><b>' + e(a.proximoPasso.acao) + '</b> · ' + e(a.proximoPasso.quando) + '<br>' + e(a.proximoPasso.justificativa) + '</div>' +
+      (a.proximoPasso.mensagem ? '<div class="k">Mensagem para o WhatsApp</div><div class="fala">' + e(comNome_(a.proximoPasso.mensagem, c)) + '</div>' : '')) +
+    secao(5, 'Leitura do cliente', 'ia', htmlInsights_(a) +
+      '<div class="k">Objeções</div>' + (a.objecoes.length
+        ? '<table><tr><th>Tipo</th><th>O que apareceu</th><th>Como tratar</th></tr>' + a.objecoes.map(function (o) {
+            return '<tr><td>' + e(ROTULO_OBJ_[o.tipo] || o.tipo) + (o.eliminatoria ? '<br><span class="elim">eliminatória</span>' : '') + '</td><td>' + e(o.oQueApareceu) + '</td><td>' + e(o.comoTratar) + '</td></tr>';
+          }).join('') + '</table>'
+        : '<p class="vazio">Nenhuma objeção apareceu no relato.</p>')) +
+    secao(6, 'O que agradou e o que não agradou', 'ia',
+      '<table class="cols"><tr><td><div class="k">Agradou</div>' + lista(a.agradou) + '</td><td><div class="k">Não agradou</div>' + lista(a.desagradou) + '</td></tr></table>' +
+      (a.sinaisDeIntencao.length ? '<div class="k">Sinais de intenção</div>' + lista(a.sinaisDeIntencao) : '')) +
+    secao(7, 'Condução da visita e o que falta descobrir', 'ia',
+      '<table class="cols"><tr><td><div class="k">Funcionou</div>' + lista(a.atendimento.funcionou) + '</td><td><div class="k">Oportunidades</div>' + lista(a.atendimento.oportunidades) + '</td></tr></table>' +
+      (a.atendimento.dica ? '<div class="k">Dica para o próximo contato</div><div class="destaque">' + e(a.atendimento.dica) + '</div>' : '') +
+      '<div class="k">O que ainda falta descobrir</div>' + lista(a.pendencias) + (a.alertas.length ? '<div class="k">Pontos de atenção</div>' + lista(a.alertas) : '')) +
+    secao(8, 'Relatório do corretor', 'decl', '<table>' +
         linhaTab('Temperatura', r.temperatura) + linhaTab('Reação ao imóvel', r.reacao) + linhaTab('Quem foi à visita', listaCelula_(r.quemFoi).join(', ')) +
         linhaTab('Agradou', listaCelula_(r.agradou).join(', ')) + linhaTab('Não agradou', listaCelula_(r.naoAgradou).join(', ')) +
         linhaTab('Objeções marcadas', listaCelula_(r.objecoes).join(', ')) + linhaTab('Próximo passo combinado', r.proximoPasso) + notas + '</table>' +
-      (r.relato ? '<div class="k">Relato' + (r.relatoPorAudio === 'SIM' ? ' (falado e transcrito)' : '') + '</div><div class="citacao">' + e(r.relato) + '</div>' : '')) +
-    '<div class="rodape">Documento interno de apoio ao atendimento. As partes “Leitura do MAX” são hipóteses a partir do relato do corretor: confirme na conversa. ' +
+      (r.relato ? '<div class="k">Relato' + (r.relatoPorAudio === 'SIM' ? ' (falado e transcrito)' : '') + '</div><div class="citacao">' + e(String(r.relato).slice(0, 1500)) + (String(r.relato).length > 1500 ? '…' : '') + '</div>' : '')) +
+    '<div class="rodape">Documento interno de apoio ao atendimento. A nota do MAX é calculada pelo sistema (antes = dossiê da captação; depois = imóveis compatíveis, ' +
+      'interesse, chance, clareza, condição financeira e decisão). As partes “Leitura do MAX” são hipóteses a partir do relato do corretor: confirme na conversa. ' +
       'Não é avaliação definitiva nem decisão automatizada sobre o comprador. Gerado em ' + e(dataHora_(new Date())) + '.</div>' +
     '</div></body></html>';
-  return Utilities.newBlob(html, 'text/html', 'visita.html').getAs('application/pdf')
-    .setName('Visita-' + r.idAgendamento + '-' + (r.idCadastro || '') + '.pdf');
+  return Utilities.newBlob(html, 'text/html', 'dossie-pos-visita.html').getAs('application/pdf')
+    .setName('Dossie-PosVisita-' + r.idAgendamento + '-' + (r.idCadastro || '') + '.pdf');
 }
 
-function enviarEmailVisita_(r, c, a, pdf, urlPdf) {
+function enviarEmailVisita_(r, c, a, pdf, urlPdf, para) {
   var e = escaparHtml_;
   var nome = c ? c.nome : 'Cliente';
   var t = a.temperatura.nivel;
-  var assunto = '[' + (r.idCadastro || r.idAgendamento) + '] Análise da visita — ' + nome + ' · ' + (ROTULO_TEMP_[t] || t) + ', chance ' + a.chanceDeFechamento.nota + '%';
+  var notaTxt = textoNotas_(a.notaAntes, a.notaPosVisita);
+  var assunto = '[' + (r.idCadastro || r.idAgendamento) + '] ' + (notaTxt ? 'MAX PÓS-VISITA ' + notaTxt + ' · ' : 'DOSSIÊ PÓS-VISITA · ') + (ROTULO_TEMP_[t] || t) + ' — ' + nome;
+  var botao = function (href, cor, texto) {
+    return '<a href="' + e(href) + '" style="display:block;text-align:center;background:' + cor + ';color:#fff;font-weight:bold;text-decoration:none;padding:15px 12px;border-radius:8px;margin:0 0 10px;font-size:16px;letter-spacing:.02em;">' + texto + '</a>';
+  };
+  var zap = a.proximoPasso.mensagem ? comNome_(a.proximoPasso.mensagem, c) : '';
   var html =
-    '<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1f2933;">' +
+    '<div style="font-family:Arial,Helvetica,sans-serif;max-width:540px;margin:0 auto;color:#1f2933;">' +
       '<div style="background:#0b1f3a;color:#fff;padding:16px 20px;border-radius:8px 8px 0 0;">' +
-        '<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#f0c674;">Análise da visita · MAX · ' + e(r.idAgendamento) + '</div>' +
-        '<div style="font-size:18px;font-weight:bold;margin-top:2px;">' + e(nome) + '</div>' +
+        '<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#f0c674;">Dossiê analítico pós-visita · MAX · ' + e(r.idAgendamento) + '</div>' +
+        '<div style="font-size:20px;font-weight:bold;margin-top:2px;">' + e(nome) + '</div>' +
         '<div style="font-size:13px;color:#cbd5e1;">Imóvel visitado ' + e(r.imovel) + ' · COD IMOBZI ' + e(codLimpo_(r.codImobzi) || 'não informado') + (r.corretor ? ' · ' + e(r.corretor) : '') + '</div>' +
       '</div>' +
       '<div style="border:1px solid #e2e8f0;border-top:none;padding:20px;border-radius:0 0 8px 8px;">' +
         '<p style="margin:0 0 12px;"><span style="display:inline-block;background:' + (COR_TEMP_[t] || '#0b1f3a') + ';color:#fff;font-weight:bold;padding:4px 10px;border-radius:99px;">' +
-          e(ROTULO_TEMP_[t] || t) + '</span> &nbsp;<b>Chance de fechar: ' + a.chanceDeFechamento.nota + '%</b></p>' +
-        '<p style="margin:0 0 12px;color:#334155;">' + e(a.resumo) + '</p>' +
-        (a.objecoes.length ? '<p style="margin:0 0 4px;"><b>Objeções</b></p><ul style="margin:0 0 12px 18px;padding:0;color:#334155;">' +
-          a.objecoes.slice(0, 3).map(function (o) { return '<li>' + e(ROTULO_OBJ_[o.tipo] || o.tipo) + (o.eliminatoria ? ' (eliminatória)' : '') + ': ' + e(o.oQueApareceu) + '</li>'; }).join('') + '</ul>' : '') +
-        '<p style="margin:0 0 4px;"><b>Próximo passo:</b> ' + e(a.proximoPasso.acao) + ' · ' + e(a.proximoPasso.quando) + '</p>' +
-        (a.proximoPasso.mensagem ? '<p style="margin:0 0 12px;background:#e7f6ee;border-left:3px solid #1f7a4d;padding:8px 10px;">' + e(comNome_(a.proximoPasso.mensagem, c)) + '</p>' : '') +
+          e(ROTULO_TEMP_[t] || t) + '</span> &nbsp;' + (notaTxt ? '<b>Nota do MAX: ' + e(notaTxt) + '</b> &nbsp;' : '') + '<span style="color:#64748b;">chance ' + a.chanceDeFechamento.nota + '%</span></p>' +
+        '<p style="margin:0 0 14px;color:#334155;">' + e(a.resumo) + '</p>' +
         htmlSugestoesEmail_(a) +
-        (c ? '<a href="' + linkWhatsApp_(c) + '" style="display:block;text-align:center;background:#25D366;color:#fff;font-weight:bold;text-decoration:none;padding:12px;border-radius:6px;margin-bottom:10px;">Falar com ' + e(nome) + ' no WhatsApp</a>' : '') +
-        '<p style="font-size:12px;color:#94a3b8;margin:12px 0 0;">A análise completa está em PDF, anexo. Cópia no Drive: <a href="' + e(urlPdf) + '">abrir</a>.</p>' +
+        '<p style="margin:6px 0 4px;"><b>Próximo contato:</b> ' + e(a.proximoPasso.acao) + ' · ' + e(a.proximoPasso.quando) + '</p>' +
+        (zap ? '<p style="margin:0 0 14px;background:#e7f6ee;border-left:3px solid #1f7a4d;padding:8px 10px;">' + e(zap) + '</p>' : '') +
+        botao(urlPdf, '#EF6236', '⬇ BAIXAR DOSSIÊ PÓS-VISITA') +
+        (c && c.telefone ? botao(linkWhatsApp_(c, zap), '#25D366', 'Falar com ' + e(String(nome).split(/\s+/)[0]) + ' no WhatsApp') : '') +
+        '<p style="font-size:12px;color:#94a3b8;margin:10px 0 0;">O dossiê completo também vai em PDF, anexo. Cada imóvel traz o COD IMOBZI e se é do MIX (campanha) ou da BASE (CRM).</p>' +
       '</div>' +
     '</div>';
-  // Equipe (destinatários ativos) + o corretor que fez a visita.
-  var para = emailsEquipe_();
-  var ag = agendamentoPorId_(r.idAgendamento);
-  if (ag && ag.corretorEmail && para.toLowerCase().indexOf(String(ag.corretorEmail).toLowerCase()) < 0) para += ',' + ag.corretorEmail;
-  GmailApp.sendEmail(para, assunto,
-    'Análise da visita ' + r.idAgendamento + ' em anexo.\n' + a.resumo + '\nPróximo passo: ' + a.proximoPasso.acao + '\nDrive: ' + urlPdf,
+  GmailApp.sendEmail(para || paraVisita_(r), assunto,
+    'Dossiê analítico pós-visita ' + r.idAgendamento + ' — ' + nome + '\n' + a.resumo + '\nPróximo contato: ' + a.proximoPasso.acao +
+    '\n' + (a.imoveisSugeridos || []).map(function (s) { return s.ordem + 'º COD IMOBZI ' + (s.codImobzi || 'não informado') + ' (' + s.origem + ') ' + fichaSugestao_(s); }).join('\n') +
+    '\n\nBAIXAR DOSSIÊ PÓS-VISITA: ' + urlPdf + '\n(O PDF também vai em anexo.)',
     { htmlBody: html, name: CONFIG.REMETENTE_NOME, attachments: [pdf] });
 }
 

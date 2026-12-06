@@ -103,7 +103,7 @@
 
     <form id="form" hidden novalidate>
       <h1>RELATÓRIO DA VISITA</h1>
-      <p class="intro">Conte como foi enquanto está fresco. O MAX junta o seu relato com o cadastro e o dossiê do cliente e manda a análise da visita por e-mail para você e para a equipe.</p>
+      <p class="intro">Conte como foi enquanto está fresco. O MAX junta o seu relato com o cadastro e o dossiê do cliente, procura imóveis no mix e na base do CRM e manda o Dossiê Analítico Pós-Visita por e-mail para você e para a equipe.</p>
 
       <section class="card visita" id="visita"></section>
 
@@ -384,7 +384,7 @@
 
     function mostrarFeito(rel, r) {
       $('feito-msg').innerHTML = 'Recebemos o seu relatório. ' +
-        '<b>A análise da visita feita pelo MAX será enviada por e-mail</b>' + (r.comCorretor ? ' para você e para a equipe' : ' para a equipe') +
+        '<b>O Dossiê Analítico Pós-Visita do MAX será enviado por e-mail</b>' + (r.comCorretor ? ' para você e para a equipe' : ' para a equipe') +
         ' em até ' + (r.prazoMin || 10) + ' minutos, com o PDF anexo. Pode fechar esta página.';
       const linha = (k, v) => v && (!Array.isArray(v) || v.length) ? '<div><dt>' + esc(k) + '</dt><dd style="margin:0">' + esc(Array.isArray(v) ? v.join(', ') : v) + '</dd></div>' : '';
       const notas = opcoes.notas.filter(n => rel.notas[n.campo]).map(n => n.rotulo + ': ' + rel.notas[n.campo] + '/5');
