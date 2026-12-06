@@ -138,6 +138,24 @@
     .kpi { background: var(--bg); border-radius: 12px; padding: 12px; }
     .kpi b { display: block; font-size: 1.5rem; }
     .kpi span { font-size: .78rem; color: var(--muted); }
+    /* Dashboard (Início) */
+    .ola { font-size: 1.15rem; font-weight: 800; margin: 2px 0 10px; }
+    .ola small { display: block; font-size: .82rem; font-weight: 500; color: var(--muted); margin-top: 2px; }
+    .msgs { border: 2px solid var(--orange); }
+    .msgs h2 { display: flex; align-items: center; gap: 8px; }
+    .msgs h2 .n { background: var(--orange); color: #fff; font-size: .72rem; border-radius: 99px; padding: 2px 8px; }
+    .ms { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); font-size: .9rem; line-height: 1.4; }
+    .ms:first-of-type { border-top: 0; }
+    .ms .ic { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; }
+    .ms.alerta .ic { background: #fdecea; color: var(--danger); }
+    .ms.info .ic { background: #e8f0ff; color: #1d4ed8; }
+    .ms.ok .ic { background: var(--ok-soft); color: var(--ok); }
+    .ms .tx { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .ms .qd { display: block; font-size: .75rem; color: var(--muted); margin-top: 2px; }
+    .ms .ir { flex: none; font-size: .8rem; padding: 6px 10px; }
+    .kpi.clica { cursor: pointer; border: 1.5px solid transparent; text-align: left; font: inherit; }
+    .kpi.clica:hover { border-color: var(--orange); }
+    .kpi.destaque b { color: var(--danger); }
     .medidor { height: 12px; background: #eee; border-radius: 99px; overflow: hidden; margin: 8px 0 4px; position: relative; }
     .medidor i { display: block; height: 100%; background: var(--orange); border-radius: 99px; }
     .medidor .media { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--charcoal); }
@@ -193,7 +211,8 @@
       Já marque seus horários: eles passam a valer assim que a agenda por corretor for ligada.</div>
     <div class="faixa" id="faixa"></div>
 
-    <section id="v-pendencias"></section>
+    <section id="v-inicio"></section>
+    <section id="v-pendencias" hidden></section>
     <section id="v-agenda" hidden>
       <div class="sub-abas" role="tablist" id="ag-abas"></div>
       <div id="ag-lista"></div>
@@ -204,7 +223,8 @@
   </main>
 
   <nav class="nav" id="nav" role="tablist" hidden>
-    <button type="button" data-v="pendencias" aria-selected="true"><span class="ic">✅</span>Pendências<span class="bolha" id="n-pend" hidden></span></button>
+    <button type="button" data-v="inicio" aria-selected="true"><span class="ic">🏠</span>Início<span class="bolha" id="n-msg" hidden></span></button>
+    <button type="button" data-v="pendencias" aria-selected="false"><span class="ic">✅</span>Pendências<span class="bolha" id="n-pend" hidden></span></button>
     <button type="button" data-v="agenda" aria-selected="false"><span class="ic">📅</span>Visitas</button>
     <button type="button" data-v="clientes" aria-selected="false"><span class="ic">👥</span>Clientes</button>
     <button type="button" data-v="horarios" aria-selected="false"><span class="ic">🕘</span>Horários</button>
@@ -224,7 +244,7 @@
     const semanaDe = (iso) => SEMANA[new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))).getDay()];
     const primeiro = (n) => String(n || '').trim().split(/\s+/)[0] || '';
     const q = new URLSearchParams(location.search);
-    let token = '', D = null, view = 'pendencias', agAba = 'proximas', numDias = 30;
+    let token = '', D = null, view = 'inicio', agAba = 'proximas', numDias = 30;
 
     function lerToken() {
       try {
@@ -317,12 +337,12 @@
     // ── App ────────────────────────────────────────────
     async function abrirApp() {
       mostrar('tela-app');
-      $('v-pendencias').innerHTML = '<div class="carregando">Carregando…</div>';
+      $('v-inicio').innerHTML = '<div class="carregando">Carregando…</div>';
       try {
         const r = await api('painel_dados');
         if (!r.ok) throw new Error(ERROS[r.erro] || 'Não foi possível carregar.');
-        D = r; desenharTudo(); irParaAncora();
-      } catch (err) { $('v-pendencias').innerHTML = '<div class="vazio">' + esc(err.message) + '</div>'; }
+        D = r; desenharTudo(); irParaAncora(); carregarAssertividade();
+      } catch (err) { $('v-inicio').innerHTML = '<div class="vazio">' + esc(err.message) + '</div>'; }
     }
     async function recarregar() { try { const r = await api('painel_dados'); if (r.ok) { D = r; desenharTudo(); } } catch (e) { toast(e.message); } }
 
@@ -332,7 +352,7 @@
       if (v !== 'horarios') horSujo = false;
       view = v;
       document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === v)));
-      ['pendencias', 'agenda', 'clientes', 'horarios', 'numeros'].forEach(x => $('v-' + x).hidden = x !== v);
+      ['inicio', 'pendencias', 'agenda', 'clientes', 'horarios', 'numeros'].forEach(x => $('v-' + x).hidden = x !== v);
       if (v === 'numeros') carregarNumeros();
       if (v === 'horarios') desenharHorarios();
       window.scrollTo(0, 0);
@@ -367,7 +387,7 @@
         try { const r = await api('painel_pausa', { pausado: pausar }); if (!r.ok) throw new Error(r.erro === 'desativado_pela_gestao' ? 'A gestão desativou seu recebimento: só ela pode reativar.' : 'Não foi possível salvar.'); D = r; desenharTudo(); toast(pausar ? 'Pausado: você não recebe novos clientes' : 'Você voltou para o rodízio'); }
         catch (err) { e.target.checked = !pausar; toast(err.message); }
       });
-      desenharPendencias(); desenharAgenda(); desenharClientes();
+      desenharPendencias(); desenharAgenda(); desenharClientes(); desenharInicio();
       if (view === 'horarios' && !horSujo) desenharHorarios();
     }
 
@@ -638,6 +658,72 @@
       } catch (err) { estadoHor(err.message, true); b.disabled = false; b.textContent = 'Salvar horários'; }
     }
     window.addEventListener('beforeunload', (e) => { if (horSujo) { e.preventDefault(); e.returnValue = ''; } });
+
+    // ── Início (Dashboard) ─────────────────────────────
+    let assert30 = null;
+    async function carregarAssertividade() {
+      try { const r = await api('painel_estatisticas', { dias: 30 }); if (r.ok) { assert30 = { eu: r.eu ? r.eu.assertividade : null, equipe: r.mediaEquipe }; desenharInicio(); } } catch (e) { /* opcional */ }
+    }
+    function mensagensInicio() {
+      const c = D.corretor, m = [];
+      const p = pendencias();
+      const n = (o) => p.filter(x => x.o === o).length;
+      const aguardando = D.visitas.filter(a => a.status === 'SOLICITADO');
+      const atrasadas = aguardando.filter(a => passou(a) || (Date.now() - parseBr(a.criadoEm) > 4 * 3600000)).length;
+      if (c.desativadoPelaGestao) m.push({ nivel: 'alerta', texto: 'A gestão desativou o seu recebimento de clientes. Só ela pode reativar. Suas visitas já marcadas continuam com você.' });
+      else if (c.pausado) m.push({ nivel: 'alerta', texto: 'Você está PAUSADO: não recebe novos clientes e seus horários não aparecem no site.', ir: 'pausa', bt: 'Voltar a receber' });
+      if (aguardando.length) m.push({ nivel: 'alerta', texto: aguardando.length + (aguardando.length === 1 ? ' visita aguardando' : ' visitas aguardando') + ' a sua confirmação' + (atrasadas ? ' (' + atrasadas + ' passando do prazo)' : '') + '. Chame o cliente no WhatsApp e marque no painel.', ir: 'pendencias', bt: 'Ver' });
+      if (n(1)) m.push({ nivel: 'alerta', texto: n(1) + (n(1) === 1 ? ' visita confirmada já passou' : ' visitas confirmadas já passaram') + ': marque se aconteceu.', ir: 'pendencias', bt: 'Marcar' });
+      if (n(2)) m.push({ nivel: 'alerta', texto: n(2) + (n(2) === 1 ? ' relatório de visita pendente' : ' relatórios de visita pendentes') + '. Sem relatório não há dossiê pós-visita.', ir: 'pendencias', bt: 'Fazer' });
+      if (n(3)) m.push({ nivel: 'info', texto: n(3) + (n(3) === 1 ? ' visita com imóveis sugeridos' : ' visitas com imóveis sugeridos') + ' esperando Vou oferecer / Não serve.', ir: 'pendencias', bt: 'Ver' });
+      if (semHorarios()) m.push({ nivel: 'alerta', texto: 'Sua agenda está vazia nos próximos 3 dias: o site não oferece você aos clientes.', ir: 'horarios', bt: 'Marcar' });
+      return m;
+    }
+    function parseBr(s) { const x = String(s || '').match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})/); return x ? new Date(x[3] + '-' + x[2] + '-' + x[1] + 'T' + x[4] + ':' + x[5] + ':00-03:00').getTime() : Date.now(); }
+    const ICONE = { alerta: '!', info: 'i', ok: '✓' };
+    function desenharInicio() {
+      if (!D) return;
+      const c = D.corretor, hojeIso = D.hoje;
+      const em7 = new Date(Date.now() + 7 * 86400000 - 3 * 3600000).toISOString().slice(0, 10);
+      const ativas = D.visitas.filter(a => a.status === 'SOLICITADO' || a.status === 'CONFIRMADO');
+      const hoje = ativas.filter(a => a.data === hojeIso);
+      const prox7 = ativas.filter(a => a.data >= hojeIso && a.data <= em7);
+      const d30 = Date.now() - 30 * 86400000;
+      const cli30 = D.clientes.filter(x => x.ts >= d30).length;
+      const real30 = D.visitas.filter(a => a.status === 'REALIZADO' && inicioMs(a) >= d30).length;
+      const relPend = D.visitas.filter(a => a.status === 'REALIZADO' && !a.relatorio).length;
+      const aguard = D.visitas.filter(a => a.status === 'SOLICITADO').length;
+      const hor7 = D.horarios.dias.filter(d => d.data <= em7).reduce((s, d) => s + (D.horarios.marcados[d.data] || []).length, 0);
+      const msgs = mensagensInicio();
+      const avisos = D.avisos || [];
+      const novos = avisos.filter(a => a.nivel === 'alerta').length;
+      $('n-msg').textContent = msgs.length; $('n-msg').hidden = !msgs.length;
+      const kpi = (v, t, ir, destaque) => '<button type="button" class="kpi clica' + (destaque ? ' destaque' : '') + '" data-ir="' + ir + '"><b>' + esc(v) + '</b><span>' + esc(t) + '</span></button>';
+      const linhaMsg = (x) => '<div class="ms ' + x.nivel + '"><span class="ic">' + ICONE[x.nivel] + '</span><div class="tx">' + esc(x.texto) + (x.quando ? '<span class="qd">' + esc(x.quando) + '</span>' : '') + '</div>' +
+        (x.ir === 'pausa' ? '<button class="btn b-ok ir" data-voltar="1">' + esc(x.bt) + '</button>' : x.ir ? '<button class="btn b-soft ir" data-ir="' + x.ir + '">' + esc(x.bt || 'Abrir') + '</button>' :
+         x.idAgendamento && D.visitas.some(a => a.idAgendamento === x.idAgendamento) ? '<button class="btn b-soft ir" data-ver-visita="' + esc(x.idAgendamento) + '">Abrir</button>' :
+         x.idCadastro ? '<button class="btn b-soft ir" data-ver-cli="' + esc(x.idCadastro) + '">Abrir</button>' : '') + '</div>';
+      $('v-inicio').innerHTML =
+        '<div class="ola">Olá, ' + esc(primeiro(c.nome)) + '!<small>' + esc(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })) + '</small></div>' +
+        '<div class="card msgs"><h2>Mensagens importantes' + (msgs.length ? '<span class="n">' + msgs.length + '</span>' : '') + '</h2>' +
+          (msgs.length ? msgs.map(linhaMsg).join('') : '<p class="sub" style="margin:6px 0 0">Nada urgente agora. Tudo em dia ✓</p>') + '</div>' +
+        (hoje.length ? '<div class="card"><h2>Hoje</h2>' + hoje.map(a => '<div class="ms ' + (a.status === 'CONFIRMADO' ? 'ok' : 'alerta') + '"><span class="ic">' + (a.status === 'CONFIRMADO' ? '✓' : '!') + '</span><div class="tx"><b>' + esc(a.hora) + '</b> · ' + esc(primeiro(a.nome)) + ' · Imóvel ' + esc(a.imovel) + (a.codImobzi ? ' <span class="cod">COD IMOBZI ' + esc(a.codImobzi) + '</span>' : '') + '<span class="qd">' + esc(ROT[a.status]) + '</span></div><button class="btn b-soft ir" data-ver-visita="' + esc(a.idAgendamento) + '">Abrir</button></div>').join('') + '</div>' : '') +
+        '<div class="card"><h2>Resumo</h2><div class="kpis">' +
+          kpi(hoje.length, 'Visitas hoje', 'agenda') + kpi(prox7.length, 'Visitas nos próximos 7 dias', 'agenda') +
+          kpi(aguard, 'Aguardando sua confirmação', 'pendencias', aguard > 0) + kpi(relPend, 'Relatórios pendentes', 'pendencias', relPend > 0) +
+          kpi(cli30, 'Clientes recebidos (30 dias)', 'clientes') + kpi(real30, 'Visitas realizadas (30 dias)', 'agenda') +
+          kpi(hor7, 'Horários marcados (7 dias)', 'horarios', !hor7 && !c.pausado && c.ativo) +
+          kpi(assert30 && assert30.eu !== null && assert30.eu !== undefined ? assert30.eu : '—', 'Assertividade (30 dias)' + (assert30 && assert30.equipe !== null && assert30.equipe !== undefined ? ' · equipe ' + assert30.equipe : ''), 'numeros') +
+        '</div></div>' +
+        '<div class="card"><h2>Últimos eventos' + (novos ? '<span class="chip c-alerta" style="margin-left:8px">' + novos + ' importante' + (novos > 1 ? 's' : '') + '</span>' : '') + '</h2><p class="sub">Clientes novos, respostas dos clientes à seleção, imóveis novos do CRM e mudanças da gestão nas suas visitas (últimos 14 dias).</p>' +
+          (avisos.length ? avisos.map(linhaMsg).join('') : '<p class="sub" style="margin:0">Nenhum evento nos últimos 14 dias.</p>') + '</div>';
+    }
+    // data-ir e data-ver-visita já são tratados no clique geral (document.body).
+    $('v-inicio').addEventListener('click', (e) => {
+      if (e.target.closest('[data-voltar]')) { const sw = $('sw-ativo'); if (sw) { sw.checked = true; sw.dispatchEvent(new Event('change')); } return; }
+      const vc = e.target.closest('[data-ver-cli]');
+      if (vc) { irPara('clientes'); destacar('cli-' + vc.dataset.verCli); }
+    });
 
     // ── Números ────────────────────────────────────────
     async function carregarNumeros() {

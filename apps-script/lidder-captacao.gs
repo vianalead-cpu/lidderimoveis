@@ -190,7 +190,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-06.7';
+var VERSAO_CODIGO = '2026-12-06.8';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -6283,8 +6283,14 @@ function painelDados_(c) {
   var titulos = {};
   try { listarPortfolio_().forEach(function (im) { titulos[String(im.idImovel)] = String(im.titulo || ''); }); } catch (e) { /* sem mix */ }
   var sug = {};
+  var evSug = []; // eventos das sugestões (imóvel novo do CRM, reações do cliente)
   try {
     lerSugestoes_().forEach(function (s) {
+      var cod = codLimpo_(s.codImobzi) ? 'COD IMOBZI ' + codLimpo_(s.codImobzi) : (s.codigoMix ? 'imóvel ' + s.codigoMix : 'um imóvel');
+      if (s.fonte === 'ALERTA' && s.sugeridoEm) evSug.push({ id: String(s.idAgendamento), em: s.sugeridoEm, tipo: 'novo_imovel', nivel: 'info', t: 'Imóvel novo no CRM combina com {c}: ' + cod + (s.nota !== '' ? ' (nota ' + s.nota + ')' : '') + '. Marque Vou oferecer / Não serve.' });
+      if (s.clienteQuerVisitar === 'SIM' && s.querVisitarEm) evSug.push({ id: String(s.idAgendamento), em: s.querVisitarEm, tipo: 'quer_visitar', nivel: 'alerta', t: '{c} QUER VISITAR o ' + cod + '. Chame no WhatsApp.' });
+      else if ((s.reacaoCliente === 'Amei!' || s.reacaoCliente === 'Gostei') && s.reacaoEm) evSug.push({ id: String(s.idAgendamento), em: s.reacaoEm, tipo: 'reacao', nivel: 'ok', t: '{c} marcou "' + s.reacaoCliente + '" no ' + cod + '.' });
+      if (s.clienteAbriuEm) evSug.push({ id: String(s.idAgendamento), em: s.clienteAbriuEm, tipo: 'abriu_selecao', nivel: 'ok', t: '{c} abriu a seleção de imóveis que você enviou.', unico: true });
       var k = String(s.idAgendamento);
       var x = sug[k] = sug[k] || { total: 0, oferecer: 0, naoServe: 0, chaveOferta: '', chaveSelecao: '' };
       x.total++;
@@ -6334,6 +6340,7 @@ function painelDados_(c) {
     });
   }
   clientes.sort(function (a, b) { return b.ts - a.ts; });
+  var avisos = avisosPainel_(c, visitas, clientes, evSug, ctx.agora.getTime());
 
   // Horários: moldura + o que ele marcou + onde já tem visita.
   var meuDisp = mapaDisponibilidade_([c], ctx.moldura)[c.email];
@@ -6354,10 +6361,53 @@ function painelDados_(c) {
     ok: true, hoje: hoje, ligado: painelLigado_(), duracaoMin: AGENDA.DURACAO_MIN,
     corretor: { nome: c.nome, email: c.email, telefone: c.telefone, creci: c.creci, ativo: c.ativo, pausado: c.pausado, desativadoPelaGestao: !c.ativo, recebeuDireto: c.recebeuDireto,
       posicaoFila: pos >= 0 ? pos + 1 : null, naFila: fila.length, daVez: !!(daVez && daVez.email === c.email) },
-    visitas: visitas, clientes: clientes,
+    visitas: visitas, clientes: clientes, avisos: avisos,
     horarios: { dias: ctx.moldura.dias.map(function (d) { return { data: d.data, ds: d.ds, semana: d.semana, dia: d.dia, horarios: d.horarios, bloqueado: d.bloqueado }; }),
       marcados: meuDisp, ocupados: ocupados, padrao: c.padraoSemanal || null, antecedenciaHoras: ctx.moldura.cfg.antecedenciaHoras }
   };
+}
+
+// Mensagens do Dashboard do corretor: últimos 14 dias, mais novas primeiro.
+// Junta clientes novos, sugestões (imóvel novo do CRM, reações do cliente)
+// e o que a gestão fez nas visitas dele (LOG_ACOES). Só leitura.
+function avisosPainel_(c, visitas, clientes, evSug, agoraMs) {
+  var desde = agoraMs - 14 * 86400000;
+  var porVisita = {}, porCad = {};
+  visitas.forEach(function (a) { porVisita[a.idAgendamento] = a; });
+  clientes.forEach(function (x) { porCad[x.idCadastro] = x; });
+  var nomeDe = function (a) { return a ? String(a.nome || '').trim().split(/\s+/)[0] || 'Cliente' : 'Cliente'; };
+  var lista = [];
+  var add = function (ms, tipo, nivel, texto, idAg, idCad) {
+    if (!ms || ms < desde) return;
+    lista.push({ ms: ms, quando: Utilities.formatDate(new Date(ms), CONFIG.TZ, 'dd/MM HH:mm'), tipo: tipo, nivel: nivel, texto: texto, idAgendamento: idAg || '', idCadastro: idCad || '' });
+  };
+  clientes.forEach(function (x) {
+    var a = x.idAgendamento ? porVisita[x.idAgendamento] : null;
+    add(x.ts, 'novo_cliente', 'info', 'Novo cliente: ' + nomeDe(x) + (a ? ', pediu visita para ' + rotuloVisita_(a.data, a.hora) : ', sem visita marcada') + '.', x.idAgendamento, x.idCadastro);
+  });
+  var vistos = {};
+  evSug.forEach(function (e) {
+    var a = porVisita[e.id];
+    if (!a) return;
+    if (e.unico) { if (vistos[e.id]) return; vistos[e.id] = true; }
+    add(dataHoraParaMs_(e.em), e.tipo, e.nivel, e.t.replace('{c}', nomeDe(a)), e.id, a.idCadastro);
+  });
+  try {
+    var aba = abaLog_(), ultima = aba.getLastRow();
+    if (ultima >= 2) {
+      var ini = Math.max(2, ultima - 499);
+      aba.getRange(ini, 1, ultima - ini + 1, CAB_LOG.length).getValues().forEach(function (r) {
+        var o = {}; CAB_LOG.forEach(function (k, i) { o[k] = r[i] instanceof Date ? dataHora_(r[i]) : String(r[i]); });
+        var ms = dataHoraParaMs_(o.quando), a = porVisita[o.idAgendamento], det = String(o.detalhe || '').toLowerCase();
+        if (o.acao === 'remarcar' && a) add(ms, 'remarcada', 'alerta', 'A gestão remarcou a visita de ' + nomeDe(a) + ': ' + o.detalhe + '. Avise o cliente.', o.idAgendamento, a.idCadastro);
+        else if (o.acao === 'reatribuir' && a && det.indexOf('→ ' + c.email) >= 0) add(ms, 'reatribuida', 'alerta', 'A gestão passou para você a visita de ' + nomeDe(a) + ' (' + rotuloVisita_(a.data, a.hora) + ').', o.idAgendamento, a.idCadastro);
+        else if (o.acao === 'gestao_desativou' && det === c.email) add(ms, 'gestao_desativou', 'alerta', 'A gestão desativou o seu recebimento de clientes.', '', '');
+        else if (o.acao === 'gestao_ativou' && det === c.email) add(ms, 'gestao_ativou', 'ok', 'A gestão reativou o seu recebimento de clientes.', '', '');
+      });
+    }
+  } catch (e) { console.error('avisos painel: ' + e); }
+  lista.sort(function (x, y) { return y.ms - x.ms; });
+  return lista.slice(0, 20);
 }
 
 function minhaVisita_(c, id) {
