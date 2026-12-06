@@ -3,5 +3,7 @@ Disallow: /adm/
 Disallow: /apps-script/
 Disallow: /relatorio/
 Disallow: /visita/
+Disallow: /painel/
+Disallow: /oferta/
 
 Sitemap: https://lidderimoveis.com/sitemap.xml

@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#404040">
+  <title>Painel do Corretor · Lídder Imobiliária</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/painel/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/painel/icone-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Painel Lidder">
+  <style>
+    :root {
+      --charcoal: #404040; --charcoal-2: #2f2f2f; --band: #565658; --ink: #262626; --muted: #666; --line: #e2e2e2;
+      --bg: #f3f3f3; --card: #fff; --orange: #EF6236; --orange-ink: #C2431B; --orange-soft: #fff1ec;
+      --danger: #c0392b; --ok: #1f9d63; --ok-soft: #e7f6ee; --warn: #b7791f; --warn-soft: #fff6e0; --zap: #25D366;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-height: 100vh; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
+    button, input, select { font: inherit; color: inherit; }
+    a { color: var(--orange-ink); }
+
+    .top { background: var(--charcoal); color: #fff; border-bottom: 3px solid var(--orange); position: sticky; top: 0; z-index: 20; }
+    .top-in { max-width: 860px; margin: 0 auto; padding: 8px 16px; display: flex; align-items: center; gap: 12px; }
+    .brand { display: block; width: 96px; aspect-ratio: 1600 / 655; overflow: hidden; flex: none; }
+    .brand img { display: block; width: 125%; height: auto; margin: -5.3125% 0 0 -12.5%; }
+    @media (max-width: 380px) { .tag { display: none; } }
+    .tag { font-size: .62rem; font-weight: 700; letter-spacing: .2em; padding: 4px 8px; background: var(--band); white-space: nowrap; }
+    .sp { flex: 1; }
+    .quem-top { font-size: .82rem; color: #ddd; text-align: right; line-height: 1.2; }
+    .link-btn { background: none; border: 1px solid rgba(255,255,255,.25); color: #e4e4e4; padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: .8rem; }
+
+    .wrap { max-width: 860px; margin: 0 auto; padding: 14px 14px 30px; }
+    .card { background: var(--card); border-radius: 14px; padding: 16px; margin: 0 0 12px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    .card h2 { margin: 0 0 4px; font-size: 1.08rem; }
+    .sub { margin: 0 0 12px; color: var(--muted); font-size: .88rem; line-height: 1.45; }
+
+    .centro { min-height: calc(100vh - 140px); display: grid; place-items: center; padding: 20px 14px; }
+    .form-card { width: 100%; max-width: 380px; background: var(--card); border-radius: 16px; padding: 26px 22px; box-shadow: 0 20px 50px rgba(40,40,40,.10); }
+    .form-card h1 { margin: 0 0 6px; font-size: 1.25rem; }
+    .form-card p { margin: 0 0 18px; color: var(--muted); font-size: .92rem; line-height: 1.45; }
+    .label { display: block; font-weight: 600; font-size: .85rem; margin: 12px 0 6px; }
+    .input { width: 100%; padding: 12px 13px; font-size: 1rem; background: #fff; border: 1.5px solid var(--line); border-radius: 10px; }
+    .input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 4px rgba(239,98,54,.12); }
+    .msg { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; font-size: .9rem; background: #fdecea; color: var(--danger); }
+    .msg.ok { background: var(--ok-soft); color: var(--ok); }
+    .dica { font-size: .8rem; color: var(--muted); margin: 6px 0 0; }
+
+    .btn { border: 0; border-radius: 10px; padding: 11px 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; font-size: .92rem; line-height: 1.2; }
+    .btn:disabled { opacity: .55; cursor: wait; }
+    .btn.full { width: 100%; margin-top: 18px; padding: 13px; }
+    .b-dark { background: var(--charcoal); color: #fff; }
+    .b-orange { background: var(--orange); color: #fff; }
+    .b-soft { background: var(--orange-soft); color: var(--orange-ink); }
+    .b-ok { background: var(--ok); color: #fff; }
+    .b-zap { background: var(--zap); color: #fff; }
+    .b-ghost { background: #fff; border: 1.5px solid var(--line); color: var(--ink); }
+    .b-red { background: #fff; border: 1.5px solid #f0c4be; color: var(--danger); }
+    .b-link { background: none; color: var(--orange-ink); padding: 6px 0; font-weight: 600; text-decoration: underline; }
+    .acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .acoes .btn { flex: 1 1 auto; }
+
+    /* Faixa do corretor */
+    .faixa { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; font-size: .9rem; }
+    .faixa .fila b { color: var(--orange-ink); }
+    .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; font-size: .88rem; }
+    .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .trk { width: 42px; height: 24px; background: #ccc; border-radius: 99px; position: relative; transition: background .15s; flex: none; }
+    .trk::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+    .switch input:checked + .trk { background: var(--ok); }
+    .switch input:checked + .trk::after { transform: translateX(18px); }
+    .switch input:focus-visible + .trk { outline: 2px solid var(--orange); outline-offset: 2px; }
+    .aviso { background: var(--warn-soft); color: #7a5410; border-radius: 12px; padding: 12px 14px; font-size: .88rem; margin-bottom: 12px; line-height: 1.45; }
+
+    /* Navegação inferior */
+    .nav { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); display: flex; z-index: 30; padding-bottom: env(safe-area-inset-bottom); }
+    .nav button { flex: 1; border: 0; background: none; padding: 8px 2px 9px; font-size: .7rem; color: var(--muted); cursor: pointer; position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .nav button .ic { font-size: 1.25rem; line-height: 1; }
+    .nav button[aria-selected="true"] { color: var(--orange-ink); font-weight: 700; }
+    .nav button[aria-selected="true"]::before { content: ''; position: absolute; top: 0; left: 22%; right: 22%; height: 3px; background: var(--orange); border-radius: 0 0 3px 3px; }
+    .bolha { position: absolute; top: 4px; right: calc(50% - 22px); background: var(--orange); color: #fff; font-size: .65rem; font-weight: 700; min-width: 17px; height: 17px; border-radius: 99px; display: grid; place-items: center; padding: 0 4px; }
+    @media (min-width: 900px) { body { padding-bottom: 0; } .nav { position: static; max-width: 860px; margin: 14px auto 0; border: 0; border-radius: 14px; background: #fff; } }
+
+    /* Itens */
+    .item { border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px; margin-bottom: 10px; background: #fff; }
+    .item.alvo { border-color: var(--orange); box-shadow: 0 0 0 3px rgba(239,98,54,.15); }
+    .item-top { display: flex; gap: 10px; align-items: flex-start; }
+    .quando { flex: none; text-align: center; background: var(--bg); border-radius: 10px; padding: 6px 8px; min-width: 64px; }
+    .quando b { display: block; font-size: .95rem; }
+    .quando small { color: var(--muted); font-size: .78rem; }
+    .info { flex: 1; min-width: 0; }
+    .info .nome { font-weight: 700; font-size: 1.02rem; }
+    .info .linha { font-size: .85rem; color: var(--muted); margin-top: 3px; line-height: 1.4; overflow-wrap: anywhere; }
+    .chip { display: inline-block; font-size: .72rem; font-weight: 700; padding: 3px 8px; border-radius: 99px; letter-spacing: .02em; }
+    .c-SOLICITADO { background: var(--warn-soft); color: #7a5410; }
+    .c-CONFIRMADO { background: #e8f0ff; color: #1d4ed8; }
+    .c-REALIZADO { background: var(--ok-soft); color: var(--ok); }
+    .c-CANCELADO, .c-ERRO_CADASTRO { background: #f1f1f1; color: #777; }
+    .c-alerta { background: #fdecea; color: var(--danger); }
+    .tarefa { display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: .85rem; color: var(--orange-ink); margin-bottom: 8px; }
+    .vazio { text-align: center; color: var(--muted); padding: 26px 10px; font-size: .92rem; }
+    .vazio b { display: block; color: var(--ink); margin-bottom: 4px; font-size: 1rem; }
+    .carregando { text-align: center; color: var(--muted); padding: 30px; }
+    .sub-abas { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 12px; padding-bottom: 2px; }
+    .sub-aba { border: 1.5px solid var(--line); background: #fff; border-radius: 99px; padding: 6px 12px; font-size: .82rem; cursor: pointer; white-space: nowrap; }
+    .sub-aba[aria-selected="true"] { background: var(--charcoal); color: #fff; border-color: var(--charcoal); }
+    .sub-aba .n { margin-left: 5px; opacity: .75; }
+    .nota { display: inline-block; font-weight: 800; color: #fff; background: var(--charcoal); border-radius: 8px; padding: 2px 8px; font-size: .85rem; }
+    .cod { display: inline-block; background: #1d4ed8; color: #fff; font-weight: 700; font-size: .72rem; padding: 2px 6px; border-radius: 4px; }
+
+    /* Horários */
+    .dias { display: grid; gap: 10px; }
+    .dia { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+    .dia.fds { background: #fafafa; }
+    .dia-cab { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: .9rem; }
+    .dia-cab b { min-width: 86px; }
+    .dia-cab .qtd { color: var(--muted); font-size: .8rem; flex: 1; }
+    .dia-cab button { border: 0; background: none; color: var(--orange-ink); font-size: .8rem; font-weight: 600; cursor: pointer; padding: 4px; }
+    .slots { display: flex; flex-wrap: wrap; gap: 6px; }
+    .slot { border: 1.5px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 9px; font-size: .86rem; cursor: pointer; min-width: 62px; }
+    .slot.on { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 700; }
+    .slot.visita { background: var(--charcoal); border-color: var(--charcoal); color: #fff; cursor: not-allowed; }
+    .slot.passou { opacity: .35; cursor: not-allowed; }
+    .barra-salvar { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; gap: 8px; align-items: center; margin-top: 12px; box-shadow: 0 -6px 20px rgba(0,0,0,.06); }
+    @media (min-width: 900px) { .barra-salvar { bottom: 10px; } }
+    .barra-salvar .estado { flex: 1; font-size: .82rem; color: var(--muted); }
+    .barra-salvar .estado.sujo { color: var(--warn); font-weight: 600; }
+    .legenda { display: flex; flex-wrap: wrap; gap: 12px; font-size: .78rem; color: var(--muted); margin: 0 0 10px; }
+    .legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; border: 1.5px solid var(--line); }
+
+    /* Números */
+    .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    @media (min-width: 640px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
+    .kpi { background: var(--bg); border-radius: 12px; padding: 12px; }
+    .kpi b { display: block; font-size: 1.5rem; }
+    .kpi span { font-size: .78rem; color: var(--muted); }
+    .medidor { height: 12px; background: #eee; border-radius: 99px; overflow: hidden; margin: 8px 0 4px; position: relative; }
+    .medidor i { display: block; height: 100%; background: var(--orange); border-radius: 99px; }
+    .medidor .media { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--charcoal); }
+
+    .toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--charcoal); color: #fff; padding: 11px 16px; border-radius: 10px; font-size: .9rem; z-index: 50; max-width: 92vw; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="top-in">
+      <span class="brand"><img src="/assets/logo-lidder.webp" alt="Lídder Imobiliária" width="2000" height="848"></span>
+      <span class="tag">PAINEL DO CORRETOR</span>
+      <span class="sp"></span>
+      <span class="quem-top" id="quem-top"></span>
+      <button class="link-btn" id="sair" hidden>Sair</button>
+    </div>
+  </header>
+
+  <!-- LOGIN -->
+  <section class="centro" id="tela-login" hidden>
+    <form class="form-card" id="form-login" autocomplete="on">
+      <h1>Entrar no painel</h1>
+      <p>Seus clientes, visitas e horários de atendimento.</p>
+      <label class="label" for="l-email">E-mail</label>
+      <input class="input" type="email" id="l-email" autocomplete="username" required inputmode="email">
+      <label class="label" for="l-senha">Senha</label>
+      <input class="input" type="password" id="l-senha" autocomplete="current-password" required>
+      <button class="btn b-dark full" id="b-entrar">Entrar</button>
+      <button type="button" class="btn b-link" id="b-esqueci">Esqueci a senha</button>
+      <p class="msg" id="msg-login" role="alert" hidden></p>
+    </form>
+  </section>
+
+  <!-- CRIAR SENHA (link do convite) -->
+  <section class="centro" id="tela-senha" hidden>
+    <form class="form-card" id="form-senha">
+      <h1 id="s-titulo">Crie sua senha</h1>
+      <p id="s-texto">Carregando o convite…</p>
+      <input type="email" id="s-email" autocomplete="username" hidden>
+      <label class="label" for="s-senha">Nova senha</label>
+      <input class="input" type="password" id="s-senha" autocomplete="new-password" required minlength="8">
+      <p class="dica">Mínimo de 8 caracteres, com letras e números.</p>
+      <label class="label" for="s-senha2">Repita a senha</label>
+      <input class="input" type="password" id="s-senha2" autocomplete="new-password" required minlength="8">
+      <button class="btn b-orange full" id="b-senha">Criar senha e entrar</button>
+      <p class="msg" id="msg-senha" role="alert" hidden></p>
+    </form>
+  </section>
+
+  <!-- APP -->
+  <main class="wrap" id="tela-app" hidden>
+    <div class="aviso" id="aviso-desligado" hidden>A gestão ainda não ligou a <b>agenda por corretor</b>. Por enquanto o site usa a agenda geral da imobiliária.
+      Já marque seus horários: eles passam a valer assim que a agenda por corretor for ligada.</div>
+    <div class="faixa" id="faixa"></div>
+
+    <section id="v-pendencias"></section>
+    <section id="v-agenda" hidden>
+      <div class="sub-abas" role="tablist" id="ag-abas"></div>
+      <div id="ag-lista"></div>
+    </section>
+    <section id="v-clientes" hidden></section>
+    <section id="v-horarios" hidden></section>
+    <section id="v-numeros" hidden></section>
+  </main>
+
+  <nav class="nav" id="nav" role="tablist" hidden>
+    <button type="button" data-v="pendencias" aria-selected="true"><span class="ic">✅</span>Pendências<span class="bolha" id="n-pend" hidden></span></button>
+    <button type="button" data-v="agenda" aria-selected="false"><span class="ic">📅</span>Visitas</button>
+    <button type="button" data-v="clientes" aria-selected="false"><span class="ic">👥</span>Clientes</button>
+    <button type="button" data-v="horarios" aria-selected="false"><span class="ic">🕘</span>Horários</button>
+    <button type="button" data-v="numeros" aria-selected="false"><span class="ic">📊</span>Números</button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="/config.js"></script>
+  <script>
+    const ENDPOINT = window.LIDDER_ENDPOINT || '';
+    const CHAVE_TOKEN = 'lidder_painel_token';
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+    const brData = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+    const semanaDe = (iso) => SEMANA[new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))).getDay()];
+    const primeiro = (n) => String(n || '').trim().split(/\s+/)[0] || '';
+    const q = new URLSearchParams(location.search);
+    let token = '', D = null, view = 'pendencias', agAba = 'proximas', numDias = 30;
+
+    function lerToken() {
+      try {
+        const s = JSON.parse(localStorage.getItem(CHAVE_TOKEN) || 'null');
+        if (s && s.t && s.exp > Date.now()) return s.t;
+      } catch (e) { /* formato antigo */ }
+      localStorage.removeItem(CHAVE_TOKEN);
+      return '';
+    }
+    function guardarToken(t, exp) { token = t; localStorage.setItem(CHAVE_TOKEN, JSON.stringify({ t, exp })); }
+
+    async function api(acao, dados = {}) {
+      const resp = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ acao, token, ...dados }) });
+      const json = await resp.json();
+      if (json.erro === 'nao_autenticado' && acao !== 'painel_login') { sair(true); throw new Error('Sua sessão terminou. Entre de novo.'); }
+      return json;
+    }
+    function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200); }
+    function mostrar(tela) { ['tela-login', 'tela-senha', 'tela-app'].forEach(id => $(id).hidden = id !== tela); $('nav').hidden = tela !== 'tela-app'; $('sair').hidden = tela !== 'tela-app'; }
+    function msg(el, texto, ok) { el.textContent = texto; el.className = 'msg' + (ok ? ' ok' : ''); el.hidden = !texto; }
+
+    // Volta para a página que pediu o login (/visita/, /relatorio/, /oferta/).
+    function destinoVolta() {
+      const v = q.get('volta') || '';
+      return /^\/(visita|relatorio|oferta)\/\?k=[\w-]+(&[\w=&-]*)?$/.test(v) ? v : '';
+    }
+
+    // ── Login ──────────────────────────────────────────
+    const ERROS = {
+      login_invalido: 'E-mail ou senha incorretos.', bloqueado: 'Muitas tentativas erradas. Aguarde 15 minutos ou use "Esqueci a senha".',
+      convite_invalido: 'Este link expirou ou já foi usado. Peça um novo em "Esqueci a senha" ou à gestão.',
+      senha_curta: 'A senha precisa ter pelo menos 8 caracteres.', senha_fraca: 'Use letras e números, e não use o seu e-mail na senha.',
+      servidor_ocupado: 'Sistema ocupado, tente de novo em alguns segundos.', acao_desconhecida: 'O sistema está sendo atualizado. Tente de novo em alguns minutos.'
+    };
+    $('form-login').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const b = $('b-entrar'); b.disabled = true; b.textContent = 'Entrando…'; msg($('msg-login'), '');
+      try {
+        const r = await api('painel_login', { email: $('l-email').value.trim(), senha: $('l-senha').value });
+        if (!r.ok) throw new Error(ERROS[r.erro] || 'Não foi possível entrar agora.');
+        guardarToken(r.token, r.expira); $('l-senha').value = '';
+        const volta = destinoVolta(); if (volta) { location.replace(volta); return; }
+        abrirApp();
+      } catch (err) { msg($('msg-login'), err.message); }
+      finally { b.disabled = false; b.textContent = 'Entrar'; }
+    });
+    $('b-esqueci').addEventListener('click', async () => {
+      const email = $('l-email').value.trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg($('msg-login'), 'Digite seu e-mail acima e toque de novo em "Esqueci a senha".'); $('l-email').focus(); return; }
+      try { await api('painel_esqueci', { email }); } catch (e) { /* mesma resposta */ }
+      msg($('msg-login'), 'Se este e-mail estiver cadastrado, você vai receber em instantes um link para criar uma nova senha (vale 48 h).', true);
+    });
+
+    // ── Convite / nova senha ───────────────────────────
+    async function abrirConvite(convite) {
+      mostrar('tela-senha');
+      try {
+        const r = await api('painel_convite_info', { convite });
+        if (!r.ok) throw new Error(ERROS[r.erro] || 'Link inválido.');
+        $('s-titulo').textContent = r.tipo === 'reset' ? 'Crie uma nova senha' : 'Olá, ' + r.nome + '! Crie sua senha';
+        $('s-texto').textContent = 'Login: ' + r.email + '. Depois de criar a senha você entra direto no painel.';
+        $('s-email').value = r.email;
+      } catch (err) { $('s-texto').textContent = err.message; $('b-senha').disabled = true; }
+      $('form-senha').onsubmit = async (e) => {
+        e.preventDefault();
+        const s1 = $('s-senha').value, s2 = $('s-senha2').value;
+        if (s1 !== s2) { msg($('msg-senha'), 'As duas senhas não são iguais.'); return; }
+        if (s1.length < 8 || !/[A-Za-z]/.test(s1) || !/\d/.test(s1)) { msg($('msg-senha'), ERROS.senha_fraca); return; }
+        const b = $('b-senha'); b.disabled = true; b.textContent = 'Salvando…';
+        try {
+          const r = await api('painel_criar_senha', { convite, senha: s1 });
+          if (!r.ok) throw new Error(ERROS[r.erro] || 'Não foi possível salvar.');
+          guardarToken(r.token, r.expira);
+          history.replaceState(null, '', '/painel/');
+          msg($('msg-senha'), 'Senha criada! Enviamos a confirmação para o seu e-mail.', true);
+          setTimeout(abrirApp, 900);
+        } catch (err) { msg($('msg-senha'), err.message); b.disabled = false; b.textContent = 'Criar senha e entrar'; }
+      };
+    }
+
+    function sair(expirou) {
+      if (!expirou && token) api('painel_sair').catch(() => {});
+      token = ''; D = null; localStorage.removeItem(CHAVE_TOKEN);
+      $('quem-top').textContent = '';
+      mostrar('tela-login');
+      if (expirou) msg($('msg-login'), 'Sua sessão terminou. Entre de novo.');
+    }
+    $('sair').addEventListener('click', () => { if (confirm('Sair do painel neste aparelho?')) sair(false); });
+
+    // ── App ────────────────────────────────────────────
+    async function abrirApp() {
+      mostrar('tela-app');
+      $('v-pendencias').innerHTML = '<div class="carregando">Carregando…</div>';
+      try {
+        const r = await api('painel_dados');
+        if (!r.ok) throw new Error(ERROS[r.erro] || 'Não foi possível carregar.');
+        D = r; desenharTudo(); irParaAncora();
+      } catch (err) { $('v-pendencias').innerHTML = '<div class="vazio">' + esc(err.message) + '</div>'; }
+    }
+    async function recarregar() { try { const r = await api('painel_dados'); if (r.ok) { D = r; desenharTudo(); } } catch (e) { toast(e.message); } }
+
+    document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => irPara(b.dataset.v)));
+    function irPara(v) {
+      if (view === 'horarios' && v !== 'horarios' && horSujo && !confirm('Seus horários não foram salvos. Sair sem salvar?')) return;
+      if (v !== 'horarios') horSujo = false;
+      view = v;
+      document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === v)));
+      ['pendencias', 'agenda', 'clientes', 'horarios', 'numeros'].forEach(x => $('v-' + x).hidden = x !== v);
+      if (v === 'numeros') carregarNumeros();
+      if (v === 'horarios') desenharHorarios();
+      window.scrollTo(0, 0);
+    }
+    function irParaAncora() {
+      const h = decodeURIComponent(location.hash.slice(1));
+      if (!h) return;
+      const [k, v] = h.split('=');
+      if (k === 'horarios') irPara('horarios');
+      if (k === 'visita' && v) {
+        const a = D.visitas.find(x => x.idAgendamento === v);
+        if (a) { agAba = abaDaVisita(a); irPara('agenda'); desenharAgenda(); destacar('vis-' + v); }
+      }
+      if (k === 'cliente' && v) { irPara('clientes'); destacar('cli-' + v); }
+      history.replaceState(null, '', '/painel/');
+    }
+    function destacar(id) { const el = $(id); if (el) { el.classList.add('alvo'); el.scrollIntoView({ block: 'center' }); } }
+
+    function desenharTudo() {
+      const c = D.corretor;
+      $('quem-top').innerHTML = esc(primeiro(c.nome)) + (c.creci ? '<br><small>CRECI ' + esc(String(c.creci).replace(/^\s*creci\s*/i, '')) + '</small>' : '');
+      $('aviso-desligado').hidden = D.ligado;
+      $('faixa').innerHTML =
+        '<label class="switch" title="Desligado: você sai do rodízio e seus horários somem do site"><input type="checkbox" id="sw-ativo"' + (c.ativo ? ' checked' : '') + '><span class="trk"></span>' + (c.ativo ? 'Recebendo clientes' : 'Pausado') + '</label>' +
+        '<span class="fila">' + (!c.ativo ? 'Fora do rodízio enquanto estiver pausado.' : c.daVez ? '<b>Você é o próximo do rodízio.</b>' : c.posicaoFila ? 'Posição na fila: <b>' + c.posicaoFila + 'º de ' + c.naFila + '</b>' : '') +
+          (c.recebeuDireto ? ' · você recebeu um cliente direto e será pulado uma vez no rodízio' : '') + '</span>';
+      $('sw-ativo').addEventListener('change', async (e) => {
+        const pausar = !e.target.checked;
+        if (pausar && !confirm('Pausar? Você sai do rodízio e seus horários deixam de aparecer no site. As visitas já marcadas continuam com você.')) { e.target.checked = true; return; }
+        try { const r = await api('painel_pausa', { pausado: pausar }); if (!r.ok) throw new Error('Não foi possível salvar.'); D = r; desenharTudo(); toast(pausar ? 'Pausado: você não recebe novos clientes' : 'Você voltou para o rodízio'); }
+        catch (err) { e.target.checked = !pausar; toast(err.message); }
+      });
+      desenharPendencias(); desenharAgenda(); desenharClientes();
+      if (view === 'horarios' && !horSujo) desenharHorarios();
+    }
+
+    // ── Visitas ────────────────────────────────────────
+    const ROT = { SOLICITADO: 'Aguardando você confirmar', CONFIRMADO: 'Confirmada', REALIZADO: 'Realizada', CANCELADO: 'Cancelada', ERRO_CADASTRO: 'Erro no cadastro' };
+    const inicioMs = (a) => new Date(a.data + 'T' + a.hora + ':00-03:00').getTime();
+    const passou = (a) => Date.now() > inicioMs(a) + 45 * 60000;
+    function abaDaVisita(a) {
+      if (a.status === 'SOLICITADO' || a.status === 'CONFIRMADO') return 'proximas';
+      return a.status === 'REALIZADO' ? 'realizadas' : 'canceladas';
+    }
+    function clienteDe(a) { return D.clientes.find(c => c.idCadastro === a.idCadastro) || null; }
+    function telZap(tel) { let t = String(tel || '').replace(/\D/g, ''); if (t.length === 10 || t.length === 11) t = '55' + t; return t; }
+    function zapVisita(a) {
+      const quando = semanaDe(a.data) + ' ' + brData(a.data) + ' às ' + a.hora;
+      const imovel = a.tituloImovel || ('o imóvel' + (a.codImobzi ? ' cód. ' + a.codImobzi : ''));
+      const txt = a.status === 'SOLICITADO'
+        ? 'Olá, ' + primeiro(a.nome) + '! Aqui é ' + primeiro(D.corretor.nome) + ', corretor(a) da Lídder Imobiliária. Recebi seu pedido de visita para ' + quando + ' (' + imovel + '). Posso confirmar com você?'
+        : 'Olá, ' + primeiro(a.nome) + '! Aqui é ' + primeiro(D.corretor.nome) + ', da Lídder Imobiliária. Passando para lembrar da nossa visita ' + quando + ' (' + imovel + '). Até lá!';
+      return 'https://wa.me/' + telZap(a.telefone) + '?text=' + encodeURIComponent(txt);
+    }
+    function linkAgenda(a) {
+      const ini = a.data.replace(/-/g, '') + 'T' + a.hora.replace(':', '') + '00';
+      const fimD = new Date(inicioMs(a) + 45 * 60000);
+      const p = (n) => String(n).padStart(2, '0');
+      const fimBr = new Date(fimD.getTime() - 3 * 3600000);
+      const fim = fimBr.getUTCFullYear() + p(fimBr.getUTCMonth() + 1) + p(fimBr.getUTCDate()) + 'T' + p(fimBr.getUTCHours()) + p(fimBr.getUTCMinutes()) + '00';
+      return 'https://calendar.google.com/calendar/render?action=TEMPLATE&ctz=America/Sao_Paulo&text=' + encodeURIComponent('Visita Lidder — ' + primeiro(a.nome)) +
+        '&dates=' + ini + '/' + fim + '&details=' + encodeURIComponent('Imóvel ' + a.imovel + (a.tituloImovel ? ' — ' + a.tituloImovel : '') + (a.codImobzi ? ' (cód. Imobzi ' + a.codImobzi + ')' : '') + '\nCliente: ' + primeiro(a.nome));
+    }
+    function cartaoVisita(a, tarefa) {
+      const cli = clienteDe(a);
+      const bts = [];
+      if (a.telefone && (a.status === 'SOLICITADO' || a.status === 'CONFIRMADO')) bts.push('<a class="btn b-zap" href="' + esc(zapVisita(a)) + '" target="_blank" rel="noopener" data-zap="' + esc(a.idAgendamento) + '">WhatsApp</a>');
+      if (a.status === 'SOLICITADO') {
+        bts.push('<button class="btn b-ok" data-st="CONFIRMADO" data-ag="' + esc(a.idAgendamento) + '">👍 Confirmar</button>');
+        if (passou(a)) bts.push('<button class="btn b-dark" data-st="REALIZADO" data-ag="' + esc(a.idAgendamento) + '">✓ Realizada</button>');
+        bts.push('<button class="btn b-red" data-st="CANCELADO" data-ag="' + esc(a.idAgendamento) + '">👎 Cancelar</button>');
+        bts.push('<button class="btn b-red" data-st="ERRO_CADASTRO" data-ag="' + esc(a.idAgendamento) + '">✕ Erro no cadastro</button>');
+      }
+      if (a.status === 'CONFIRMADO') {
+        bts.push('<a class="btn b-ghost" href="' + esc(linkAgenda(a)) + '" target="_blank" rel="noopener">📆 Minha agenda</a>');
+        bts.push('<button class="btn b-ok" data-st="REALIZADO" data-ag="' + esc(a.idAgendamento) + '">✓ Realizada</button>');
+        bts.push('<button class="btn b-red" data-st="CANCELADO" data-ag="' + esc(a.idAgendamento) + '">' + (passou(a) ? '✕ Não realizada' : '👎 Cliente desistiu') + '</button>');
+      }
+      if (a.status === 'REALIZADO') {
+        if (!a.relatorio) bts.push('<a class="btn b-orange" href="/relatorio/?k=' + esc(a.chave) + '">📝 Fazer relatório da visita</a>');
+        else bts.push('<a class="btn b-ghost" href="/relatorio/?k=' + esc(a.chave) + '">📝 Ver / refazer relatório</a>');
+        if (a.relatorio && a.relatorio.temPdf) bts.push('<button class="btn b-soft" data-pdf="posvisita" data-ag="' + esc(a.idAgendamento) + '">📄 Dossiê pós-visita</button>');
+        if (a.sugestoes && a.sugestoes.chaveOferta) bts.push('<a class="btn b-ghost" href="/oferta/?k=' + esc(a.sugestoes.chaveOferta) + '">🏠 Imóveis sugeridos (' + a.sugestoes.total + ')</a>');
+        if (a.sugestoes && a.sugestoes.chaveSelecao && a.sugestoes.oferecer) bts.push('<button class="btn b-zap" data-selecao="' + esc(a.sugestoes.chaveSelecao) + '" data-ag="' + esc(a.idAgendamento) + '">Enviar seleção ao cliente</button>');
+      }
+      if (cli && cli.dossie) bts.push('<button class="btn b-soft" data-pdf="dossie" data-cad="' + esc(cli.idCadastro) + '">📄 Dossiê de atendimento</button>');
+      const relTxt = a.status !== 'REALIZADO' ? '' : a.relatorio
+        ? (a.relatorio.status === 'ANALISE_OK' ? ' · dossiê pós-visita pronto' : a.relatorio.status === 'ERRO_IA' ? ' · análise falhou: salve o relatório de novo' : ' · MAX analisando o relatório')
+        : ' · <b style="color:var(--danger)">relatório pendente</b>';
+      return '<div class="item" id="vis-' + esc(a.idAgendamento) + '">' +
+        (tarefa ? '<div class="tarefa">' + tarefa + '</div>' : '') +
+        '<div class="item-top"><div class="quando"><b>' + esc(semanaDe(a.data) + ' ' + brData(a.data)) + '</b><small>' + esc(a.hora) + '</small></div>' +
+        '<div class="info"><div class="nome">' + esc(a.nome) + '</div>' +
+          '<div class="linha">' + (a.telefone ? '<a href="tel:+' + esc(telZap(a.telefone)) + '">' + esc(a.telefone) + '</a> · ' : '') + 'Imóvel ' + esc(a.imovel || '—') + (a.tituloImovel ? ' — ' + esc(a.tituloImovel) : '') +
+            (a.codImobzi ? ' <span class="cod">COD IMOBZI ' + esc(a.codImobzi) + '</span>' : '') + '</div>' +
+          '<div class="linha"><span class="chip c-' + esc(a.status) + '">' + esc(ROT[a.status] || a.status) + '</span>' + (a.statusEm && a.status !== 'SOLICITADO' ? ' em ' + esc(a.statusEm) : ' · pedido em ' + esc(a.criadoEm)) + relTxt +
+            (a.remarcadaDe ? '<br>Remarcada pela gestão (antes: ' + esc(a.remarcadaDe) + ')' : '') + '</div>' +
+          (cli && cli.nota !== null && cli.nota !== '' ? '<div class="linha">MAX <span class="nota">' + esc(cli.nota) + '</span> ' + esc(cli.temperatura || '') + (cli.pontoCritico ? ' · ' + esc(cli.pontoCritico) : '') + '</div>' : '') +
+        '</div></div>' +
+        (bts.length ? '<div class="acoes">' + bts.join('') + '</div>' : '') + '</div>';
+    }
+
+    function pendencias() {
+      const lista = [];
+      D.visitas.forEach(a => {
+        if (a.status === 'SOLICITADO') lista.push({ a, t: passou(a) ? '⚠ A data já passou: marque o resultado' : '⏳ Confirme com o cliente e marque aqui', o: 0 });
+        else if (a.status === 'CONFIRMADO' && passou(a)) lista.push({ a, t: '❓ A visita aconteceu?', o: 1 });
+        else if (a.status === 'REALIZADO' && !a.relatorio) lista.push({ a, t: '📝 Falta o relatório da visita', o: 2 });
+        else if (a.status === 'REALIZADO' && a.sugestoes && a.sugestoes.total > a.sugestoes.oferecer + a.sugestoes.naoServe) lista.push({ a, t: '🏠 Marque os imóveis sugeridos (Vou oferecer / Não serve)', o: 3 });
+      });
+      return lista.sort((x, y) => x.o - y.o || (x.a.data + x.a.hora).localeCompare(y.a.data + y.a.hora));
+    }
+    function semHorarios() {
+      const prox = D.horarios.dias.slice(0, 3).map(d => d.data);
+      return D.corretor.ativo && !prox.some(d => (D.horarios.marcados[d] || []).length);
+    }
+    function desenharPendencias() {
+      const p = pendencias();
+      const vazia = semHorarios();
+      const n = p.length + (vazia ? 1 : 0);
+      $('n-pend').textContent = n; $('n-pend').hidden = !n;
+      const hoje = D.visitas.filter(a => a.data === D.hoje && a.status === 'CONFIRMADO');
+      $('v-pendencias').innerHTML =
+        (vazia ? '<div class="item"><div class="tarefa">🕘 Sua agenda está vazia nos próximos 3 dias</div><div class="linha" style="font-size:.88rem;color:var(--muted)">O site só oferece aos clientes os horários marcados por você.</div><div class="acoes"><button class="btn b-orange" data-ir="horarios">Marcar meus horários</button></div></div>' : '') +
+        (hoje.length ? '<div class="card"><h2>Hoje</h2><p class="sub">' + hoje.map(a => esc(a.hora + ' · ' + primeiro(a.nome) + ' · ' + a.imovel)).join('<br>') + '</p></div>' : '') +
+        (p.length ? p.map(x => cartaoVisita(x.a, x.t)).join('') :
+          (vazia ? '' : '<div class="card vazio"><b>Tudo em dia ✓</b>Quando chegar um cliente ou uma visita precisar de você, aparece aqui.</div>'));
+    }
+
+    function desenharAgenda() {
+      const grupos = {
+        proximas: D.visitas.filter(a => a.status === 'SOLICITADO' || a.status === 'CONFIRMADO'),
+        realizadas: D.visitas.filter(a => a.status === 'REALIZADO').reverse(),
+        canceladas: D.visitas.filter(a => a.status === 'CANCELADO' || a.status === 'ERRO_CADASTRO').reverse()
+      };
+      const nomes = { proximas: 'Próximas', realizadas: 'Realizadas', canceladas: 'Canceladas / erro' };
+      $('ag-abas').innerHTML = Object.keys(grupos).map(k => '<button type="button" class="sub-aba" data-ag-aba="' + k + '" aria-selected="' + (k === agAba) + '">' + nomes[k] + '<span class="n">' + grupos[k].length + '</span></button>').join('');
+      const l = grupos[agAba];
+      $('ag-lista').innerHTML = l.length ? l.map(a => cartaoVisita(a)).join('') : '<div class="card vazio"><b>Nenhuma visita aqui</b>As visitas dos últimos 120 dias aparecem nesta lista.</div>';
+    }
+    $('ag-abas').addEventListener('click', (e) => { const b = e.target.closest('[data-ag-aba]'); if (b) { agAba = b.dataset.agAba; desenharAgenda(); } });
+
+    // ── Clientes ───────────────────────────────────────
+    function desenharClientes() {
+      const l = D.clientes;
+      $('v-clientes').innerHTML = '<div class="card"><h2>Meus clientes</h2><p class="sub">Clientes que o rodízio mandou para você nos últimos 120 dias. Os dados são só seus: não compartilhe prints com terceiros.</p></div>' +
+        (l.length ? l.map(c => {
+          const zap = 'https://wa.me/' + telZap(c.telefone) + '?text=' + encodeURIComponent('Olá, ' + primeiro(c.nome) + '! Aqui é ' + primeiro(D.corretor.nome) + ', da Lídder Imobiliária. Recebi seu cadastro e vou te ajudar a encontrar o imóvel certo. Podemos conversar?');
+          return '<div class="item" id="cli-' + esc(c.idCadastro) + '"><div class="info">' +
+            '<div class="nome">' + esc(c.nome) + (c.nota !== null && c.nota !== '' ? ' <span class="nota">MAX ' + esc(c.nota) + '</span>' : '') + '</div>' +
+            '<div class="linha">' + (c.telefone ? '<a href="tel:+' + esc(telZap(c.telefone)) + '">' + esc(c.telefone) + '</a>' : '') + (c.email ? ' · ' + esc(c.email) : '') + '</div>' +
+            '<div class="linha">' + esc([c.objetivo, c.quartos ? c.quartos + ' quartos' : '', c.faixa, c.prazo].filter(Boolean).join(' · ')) + '</div>' +
+            (c.interessePrimeiro ? '<div class="linha"><b>Quer ver primeiro:</b> ' + esc(c.interessePrimeiro) + '</div>' : '') +
+            (c.interesseOutros && c.interesseOutros.length ? '<div class="linha"><b>Também marcou:</b> ' + esc(c.interesseOutros.join(' | ')) + '</div>' : '') +
+            (c.prioridades ? '<div class="linha"><b>Prioridades:</b> ' + esc(c.prioridades) + '</div>' : '') +
+            (c.temperatura || c.pontoCritico ? '<div class="linha"><b>MAX:</b> ' + esc([c.temperatura, c.pontoCritico].filter(Boolean).join(' · ')) + '</div>' : '') +
+            '<div class="linha">Cadastro ' + esc(c.idCadastro) + ' · recebido em ' + esc(c.recebidoEm) + (c.visitaSolicitada ? ' · visita ' + esc(c.visitaSolicitada) : '') + '</div>' +
+            '</div><div class="acoes">' +
+              (c.telefone ? '<a class="btn b-zap" href="' + esc(zap) + '" target="_blank" rel="noopener" data-zap-cad="' + esc(c.idCadastro) + '">WhatsApp</a>' : '') +
+              (c.dossie ? '<button class="btn b-soft" data-pdf="dossie" data-cad="' + esc(c.idCadastro) + '">📄 Dossiê do MAX</button>' : '<span class="chip c-SOLICITADO">Dossiê em preparo</span>') +
+              (c.idAgendamento ? '<button class="btn b-ghost" data-ver-visita="' + esc(c.idAgendamento) + '">📅 Ver visita</button>' : '') +
+            '</div></div>';
+        }).join('') : '<div class="card vazio"><b>Nenhum cliente ainda</b>Mantenha seus horários marcados e o rodízio ligado para receber clientes.</div>');
+    }
+
+    // ── Ações (status, PDF, WhatsApp, seleção) ─────────
+    const PERG = {
+      CONFIRMADO: 'Confirmar a visita de {n}? (combine antes com o cliente pelo WhatsApp)',
+      REALIZADO: 'Marcar a visita de {n} como REALIZADA? Em seguida abre o relatório da visita.',
+      CANCELADO: 'Marcar a visita de {n} como CANCELADA / NÃO REALIZADA? O horário volta a ficar livre no site.',
+      ERRO_CADASTRO: 'Marcar ERRO NO CADASTRO na visita de {n}? (telefone errado, cliente não reconhece o pedido) O horário volta a ficar livre.'
+    };
+    document.body.addEventListener('click', async (e) => {
+      const ir = e.target.closest('[data-ir]'); if (ir) { irPara(ir.dataset.ir); return; }
+      const ver = e.target.closest('[data-ver-visita]');
+      if (ver) { const a = D.visitas.find(x => x.idAgendamento === ver.dataset.verVisita); if (a) { agAba = abaDaVisita(a); irPara('agenda'); desenharAgenda(); destacar('vis-' + a.idAgendamento); } else toast('Visita fora do período do painel.'); return; }
+      const z = e.target.closest('[data-zap],[data-zap-cad]');
+      if (z) { api('painel_whatsapp', { idAgendamento: z.dataset.zap || '', idCadastro: z.dataset.zapCad || '' }).catch(() => {}); return; }
+      const st = e.target.closest('[data-st]');
+      if (st) {
+        const a = D.visitas.find(x => x.idAgendamento === st.dataset.ag); if (!a) return;
+        if (!confirm(PERG[st.dataset.st].replace('{n}', a.nome + ' (' + semanaDe(a.data) + ' ' + brData(a.data) + ' às ' + a.hora + ')'))) return;
+        const txt = st.textContent; st.disabled = true; st.textContent = 'Salvando…';
+        try {
+          const r = await api('painel_status', { idAgendamento: a.idAgendamento, status: st.dataset.st });
+          if (!r.ok) throw new Error(r.erro === 'status_ja_definido' ? 'Esta visita já foi marcada. Atualizando…' : 'Não foi possível salvar (' + r.erro + ').');
+          if (st.dataset.st === 'REALIZADO' && r.chave) { location.href = '/relatorio/?k=' + encodeURIComponent(r.chave); return; }
+          toast(st.dataset.st === 'CONFIRMADO' ? 'Visita confirmada 👍' : 'Visita atualizada · horário liberado no site');
+          await recarregar();
+        } catch (err) { toast(err.message); st.disabled = false; st.textContent = txt; recarregar(); }
+        return;
+      }
+      const pdf = e.target.closest('[data-pdf]');
+      if (pdf) {
+        const txt = pdf.textContent; pdf.disabled = true; pdf.textContent = 'Abrindo…';
+        // Abre a aba já no clique (o navegador do celular bloqueia janela aberta depois).
+        const janela = window.open('', '_blank');
+        try {
+          const r = await api('painel_pdf', { tipo: pdf.dataset.pdf, idCadastro: pdf.dataset.cad || '', idAgendamento: pdf.dataset.ag || '' });
+          if (!r.ok) throw new Error(r.erro === 'pdf_ainda_nao_gerado' ? 'O MAX ainda está preparando este dossiê. Tente em 1 minuto.' : 'Não foi possível abrir o PDF.');
+          const bin = atob(r.base64), bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+          if (janela) janela.location.href = url;
+          else { const l = document.createElement('a'); l.href = url; l.download = r.nome; document.body.appendChild(l); l.click(); l.remove(); }
+          setTimeout(() => URL.revokeObjectURL(url), 120000);
+        } catch (err) { if (janela) janela.close(); toast(err.message); }
+        finally { pdf.disabled = false; pdf.textContent = txt; }
+        return;
+      }
+      const sel = e.target.closest('[data-selecao]');
+      if (sel) {
+        const a = D.visitas.find(x => x.idAgendamento === sel.dataset.ag); if (!a) return;
+        const link = location.origin + '/selecao/?k=' + sel.dataset.selecao;
+        const txt = 'Olá, ' + primeiro(a.nome) + '! Separei alguns imóveis que combinam com o que você me contou na visita. Dá uma olhada e me diz o que achou: ' + link;
+        window.open('https://wa.me/' + telZap(a.telefone) + '?text=' + encodeURIComponent(txt), '_blank', 'noopener');
+        api('painel_whatsapp', { idAgendamento: a.idAgendamento }).catch(() => {});
+      }
+    });
+
+    // ── Horários ───────────────────────────────────────
+    let marc = {}, horSujo = false;
+    function estadoHor(t, sujo) { const e = $('h-estado'); if (e) { e.textContent = t; e.className = 'estado' + (sujo ? ' sujo' : ''); } }
+    function desenharHorarios() {
+      const H = D.horarios;
+      marc = {}; Object.keys(H.marcados || {}).forEach(d => marc[d] = (H.marcados[d] || []).slice());
+      horSujo = false;
+      const limite = Date.now() + (H.antecedenciaHoras || 0) * 3600000;
+      $('v-horarios').innerHTML =
+        '<div class="card"><h2>Meus horários disponíveis</h2><p class="sub">Toque nos horários em que você pode fazer visita nos próximos 14 dias. ' +
+        'O site só oferece ao cliente os horários marcados por algum corretor; se só você estiver livre, o cliente vai direto para você.</p>' +
+        '<div class="legenda"><span><i style="background:var(--ok);border-color:var(--ok)"></i>disponível</span><span><i></i>não disponível</span><span><i style="background:var(--charcoal);border-color:var(--charcoal)"></i>com visita (travado)</span></div>' +
+        '<div class="acoes" style="margin:0 0 12px"><button class="btn b-ghost" id="h-copiar">Copiar 1ª semana para a 2ª</button>' +
+          '<button class="btn b-ghost" id="h-padrao">' + (H.padrao ? 'Atualizar' : 'Salvar como') + ' padrão semanal</button>' +
+          (H.padrao ? '<button class="btn b-red" id="h-sem-padrao">Apagar padrão</button>' : '') + '</div>' +
+        '<p class="sub" style="margin:0">' + (H.padrao ? '✓ Você tem um <b>padrão semanal</b>: cada dia novo que entra na janela de 14 dias já vem marcado com ele.' : 'Dica: marque uma semana típica e toque em "Salvar como padrão semanal" para os dias novos virem marcados sozinhos.') + '</p></div>' +
+        '<div class="dias">' + H.dias.map(d => {
+          const ocup = (H.ocupados || {})[d.data] || [];
+          const fds = d.ds >= 6;
+          return '<div class="dia' + (fds ? ' fds' : '') + '" data-dia="' + d.data + '"><div class="dia-cab"><b>' + esc(d.semana + ' ' + d.dia) + '</b><span class="qtd"></span>' +
+            (d.horarios.length ? '<button type="button" data-tudo="' + d.data + '">Dia inteiro</button><button type="button" data-limpar="' + d.data + '">Limpar</button>' : '') + '</div>' +
+            '<div class="slots">' + (d.horarios.length ? d.horarios.map(h => {
+              const vis = ocup.includes(h);
+              const velho = new Date(d.data + 'T' + h + ':00-03:00').getTime() < limite;
+              return '<button type="button" class="slot' + (vis ? ' visita' : (marc[d.data] || []).includes(h) ? ' on' : '') + (velho && !vis ? ' passou' : '') + '" data-h="' + h + '"' + (vis || velho ? ' disabled' : '') + (vis ? ' title="Você tem visita neste horário"' : '') + '>' + h + '</button>';
+            }).join('') : '<span class="qtd" style="font-size:.82rem;color:var(--muted)">' + (d.bloqueado ? 'Dia bloqueado pela gestão' : 'Sem visitas neste dia (horário da imobiliária)') + '</span>') + '</div></div>';
+        }).join('') + '</div>' +
+        '<div class="barra-salvar"><span class="estado" id="h-estado">Tudo salvo</span><button class="btn b-dark" id="h-salvar">Salvar horários</button></div>';
+      contarDias();
+      const box = $('v-horarios');
+      box.querySelectorAll('.slot').forEach(b => b.addEventListener('click', () => {
+        const data = b.closest('.dia').dataset.dia, h = b.dataset.h;
+        const l = marc[data] = marc[data] || [];
+        const i = l.indexOf(h); if (i >= 0) l.splice(i, 1); else l.push(h);
+        b.classList.toggle('on', i < 0); sujar();
+      }));
+      box.querySelectorAll('[data-tudo],[data-limpar]').forEach(b => b.addEventListener('click', () => {
+        const data = b.dataset.tudo || b.dataset.limpar, d = D.horarios.dias.find(x => x.data === data);
+        const travados = (D.horarios.ocupados[data] || []);
+        marc[data] = b.dataset.tudo ? d.horarios.filter(h => !box.querySelector('[data-dia="' + data + '"] [data-h="' + h + '"]').classList.contains('passou')) : travados.slice();
+        box.querySelectorAll('[data-dia="' + data + '"] .slot:not(.visita)').forEach(s => s.classList.toggle('on', marc[data].includes(s.dataset.h)));
+        sujar();
+      }));
+      $('h-copiar').addEventListener('click', () => {
+        const dias = D.horarios.dias;
+        dias.slice(7, 14).forEach(d2 => {
+          const d1 = dias.slice(0, 7).find(x => x.ds === d2.ds); if (!d1) return;
+          const base = (marc[d1.data] || []).filter(h => d2.horarios.includes(h));
+          marc[d2.data] = Array.from(new Set(base.concat(D.horarios.ocupados[d2.data] || [])));
+          box.querySelectorAll('[data-dia="' + d2.data + '"] .slot:not(.visita)').forEach(s => s.classList.toggle('on', marc[d2.data].includes(s.dataset.h)));
+        });
+        sujar(); toast('1ª semana copiada. Confira e toque em Salvar.');
+      });
+      $('h-padrao').addEventListener('click', () => salvarHorarios(true));
+      const sp = $('h-sem-padrao'); if (sp) sp.addEventListener('click', () => { if (confirm('Apagar o padrão semanal? Os dias já marcados continuam como estão.')) salvarHorarios(null); });
+      $('h-salvar').addEventListener('click', () => salvarHorarios(false));
+    }
+    function sujar() { horSujo = true; estadoHor('Alterações não salvas', true); contarDias(); }
+    function contarDias() {
+      document.querySelectorAll('#v-horarios .dia').forEach(el => {
+        const n = (marc[el.dataset.dia] || []).length; const q = el.querySelector('.dia-cab .qtd');
+        if (q) q.textContent = n ? n + (n === 1 ? ' horário' : ' horários') : '';
+      });
+    }
+    async function salvarHorarios(comoPadrao) {
+      const dias = {};
+      D.horarios.dias.forEach(d => { if (d.horarios.length) dias[d.data] = (marc[d.data] || []).slice().sort(); });
+      const dados = { dias };
+      if (comoPadrao === true) {
+        const padrao = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
+        D.horarios.dias.slice(0, 7).forEach(d => { padrao[d.ds] = (marc[d.data] || []).slice().sort(); });
+        dados.padrao = padrao;
+      } else if (comoPadrao === null) dados.padrao = null;
+      const b = $('h-salvar'); b.disabled = true; b.textContent = 'Salvando…';
+      try {
+        const r = await api('painel_disponibilidade', dados);
+        if (!r.ok) throw new Error(ERROS[r.erro] || 'Não foi possível salvar.');
+        D = r; horSujo = false; desenharHorarios(); desenharPendencias();
+        estadoHor('Salvo · já vale no site' + (D.ligado ? '' : ' quando a agenda por corretor for ligada'));
+        toast(comoPadrao === true ? 'Horários e padrão semanal salvos' : comoPadrao === null ? 'Padrão semanal apagado' : 'Horários salvos');
+      } catch (err) { estadoHor(err.message, true); b.disabled = false; b.textContent = 'Salvar horários'; }
+    }
+    window.addEventListener('beforeunload', (e) => { if (horSujo) { e.preventDefault(); e.returnValue = ''; } });
+
+    // ── Números ────────────────────────────────────────
+    async function carregarNumeros() {
+      $('v-numeros').innerHTML = '<div class="carregando">Carregando…</div>';
+      try {
+        const r = await api('painel_estatisticas', { dias: numDias });
+        if (!r.ok) throw new Error('Não foi possível carregar.');
+        const x = r.eu || {};
+        const n = (v) => v === null || v === undefined ? '—' : v;
+        const p = (v) => v === null || v === undefined ? '—' : v + '%';
+        const per = [[7, '7 dias'], [30, '30 dias'], [90, '90 dias'], [0, 'Tudo']];
+        $('v-numeros').innerHTML =
+          '<div class="sub-abas">' + per.map(([d, t]) => '<button type="button" class="sub-aba" data-dias="' + d + '" aria-selected="' + (d === numDias) + '">' + t + '</button>').join('') + '</div>' +
+          '<div class="card"><h2>Assertividade no atendimento</h2><p class="sub">De 0 a 100: 40% relatórios feitos nas visitas realizadas, 30% qualidade do relatório, 15% relatórios em até 24 h e 15% visitas confirmadas sem precisar de lembrete.</p>' +
+            '<div style="font-size:2rem;font-weight:800">' + n(x.assertividade) + '<small style="font-size:.9rem;color:var(--muted);font-weight:600"> / 100</small></div>' +
+            (x.assertividade !== null && x.assertividade !== undefined ? '<div class="medidor"><i style="width:' + x.assertividade + '%"></i>' + (r.mediaEquipe !== null ? '<span class="media" style="left:' + r.mediaEquipe + '%" title="Média da equipe"></span>' : '') + '</div>' : '') +
+            (r.mediaEquipe !== null ? '<div class="sub" style="margin:0">Média da equipe: <b>' + r.mediaEquipe + '</b></div>' : '') + '</div>' +
+          '<div class="card"><h2>Atendimentos</h2><div class="kpis">' +
+            [['Clientes recebidos', n(x.atendimentos)], ['Visitas', n(x.visitas)], ['Realizadas', n(x.realizadas)], ['Canceladas', n(x.canceladas)],
+             ['Relatórios feitos', p(x.taxaRelatorio)], ['Relatórios em 24 h', p(x.relatorios24h)], ['Qualidade do relatório', n(x.qualidade)], ['Confirmou sem lembrete', p(x.semLembrete)],
+             ['Chance média (MAX)', p(x.chanceMedia)], ['Relatos por áudio', p(x.comAudio)]].map(([t, v]) => '<div class="kpi"><b>' + esc(v) + '</b><span>' + esc(t) + '</span></div>').join('') +
+          '</div></div>' +
+          (x.objecoes && x.objecoes.length ? '<div class="card"><h2>Objeções mais comuns dos seus clientes</h2><p class="sub">' + x.objecoes.map(o => esc(o.rotulo) + ' (' + o.n + ')').join('<br>') + '</p></div>' : '');
+        $('v-numeros').querySelectorAll('[data-dias]').forEach(b => b.addEventListener('click', () => { numDias = Number(b.dataset.dias); carregarNumeros(); }));
+      } catch (err) { $('v-numeros').innerHTML = '<div class="card vazio">' + esc(err.message) + '</div>'; }
+    }
+
+    // ── Início ─────────────────────────────────────────
+    if (!ENDPOINT) document.body.innerHTML = '<p style="padding:30px">Configuração ausente (config.js).</p>';
+    else if (q.get('convite')) abrirConvite(q.get('convite'));
+    else {
+      token = lerToken();
+      if (token) abrirApp(); else { mostrar('tela-login'); if (destinoVolta()) msg($('msg-login'), 'Entre no painel para abrir esta visita.', true); }
+    }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/painel/sw.js').catch(() => {});
+  </script>
+</body>
+</html>

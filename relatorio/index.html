@@ -178,9 +178,17 @@
       { campo: 'proximoPasso', rotulo: 'Próximo passo combinado', fonte: 'proximoPasso', unico: true }
     ];
 
+    // Agenda por corretor ligada: estas páginas pedem o login do Painel do Corretor.
+    function painelToken() { try { const s = JSON.parse(localStorage.getItem('lidder_painel_token') || 'null'); return s && s.t && s.exp > Date.now() ? s.t : ''; } catch (e) { return ''; } }
+    function precisaLogin(json) {
+      if (json && json.erro === 'login_necessario') { location.replace('/painel/?volta=' + encodeURIComponent(location.pathname + location.search)); return true; }
+      if (json && json.erro === 'outro_corretor') { document.body.innerHTML = '<p style="font-family:sans-serif;padding:30px;max-width:460px;margin:auto">Esta visita é de outro corretor. Entre no painel com o seu login: <a href="/painel/">lidderimoveis.com/painel</a></p>'; return true; }
+      return false;
+    }
     async function api(acao, dados = {}) {
-      const resp = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ acao, chave, ...dados }) });
+      const resp = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ acao, chave, painelToken: painelToken(), ...dados }) });
       const json = await resp.json();
+      if (precisaLogin(json)) throw new Error('login');
       if (json.erro === 'link_invalido') { semAcesso(); throw new Error('Link inválido.'); }
       return json;
     }

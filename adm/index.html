@@ -225,7 +225,23 @@
       .dest { grid-template-columns: 1fr 1fr; }
       .dest .d-nome, .dest .d-email { grid-column: 1 / -1; }
     }
-    .rod-cab, .rod { display: grid; grid-template-columns: 34px 1.2fr 1fr 1.5fr 74px 96px; gap: 8px; align-items: center; }
+    .rod-cab, .rod { display: grid; grid-template-columns: 34px 1.2fr 1fr 1.4fr 90px 74px 150px 86px; gap: 8px; align-items: center; }
+    .r-acesso { display: flex; flex-direction: column; gap: 4px; font-size: .74rem; line-height: 1.2; }
+    .r-acesso .ch { display: inline-block; font-weight: 700; padding: 3px 7px; border-radius: 99px; background: #f1f1f1; color: #666; }
+    .r-acesso .ch.LIBERADO { background: #e7f6ee; color: var(--ok); }
+    .r-acesso .ch.CONVITE_ENVIADO { background: #fff6e0; color: #7a5410; }
+    .r-acesso button { border: 0; background: none; color: var(--orange-ink); font-weight: 600; font-size: .74rem; padding: 0; cursor: pointer; text-align: left; text-decoration: underline; }
+    .painel-chave { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; }
+    .painel-chave .switch { font-weight: 700; }
+    .painel-res { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 12px 0 0; }
+    .painel-res div { background: #f7f7f7; border-radius: 10px; padding: 10px; font-size: .78rem; color: var(--muted); }
+    .painel-res b { display: block; font-size: 1.3rem; color: var(--ink); }
+    .modo-aviso { background: #fff6e0; color: #7a5410; border-radius: 10px; padding: 10px 12px; font-size: .86rem; margin: 0 0 12px; line-height: 1.45; }
+    .log-lista { font-size: .82rem; max-height: 420px; overflow: auto; }
+    .log-lista div { display: grid; grid-template-columns: 130px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid #f0f0f0; }
+    .log-lista small { color: var(--muted); }
+    .reatrib { margin-top: 6px; font-size: .8rem; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .reatrib select { padding: 5px 8px; border-radius: 8px; border: 1.5px solid var(--line); }
     .rod-cab { font-size: .76rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 0 0 6px; }
     .rod { padding: 8px 0; border-top: 1px solid #f0f0f0; }
     .rod .input { padding: 9px 11px; font-size: .93rem; }
@@ -234,7 +250,7 @@
     .rod .r-pos small { display: block; font-size: .52rem; letter-spacing: .04em; background: var(--orange); color: #fff; border-radius: 4px; padding: 2px 0; margin-top: 2px; }
     .rod.da-vez .input { border-color: var(--orange); }
     .rod .btn-ghost { padding: 8px 10px; }
-    @media (max-width: 720px) { .rod-cab { display: none; } .rod { grid-template-columns: 34px 1fr 1fr; } .rod .r-nome, .rod .r-email { grid-column: 2 / -1; } }
+    @media (max-width: 720px) { .rod-cab { display: none; } .rod { grid-template-columns: 34px 1fr 1fr; } .rod .r-nome, .rod .r-email, .rod .r-acesso { grid-column: 2 / -1; } }
     .dest-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
     .linha-op { display: flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--muted); margin-bottom: 6px; cursor: pointer; }
       /* Funil do site */
@@ -303,6 +319,7 @@
     </div>
 
     <section id="painel-agenda" hidden>
+      <div class="modo-aviso" id="agd-modo" hidden>Agenda por corretor <b>ligada</b>: o resultado de cada visita é marcado pelo corretor no Painel do Corretor. Aqui você acompanha, remarca data e hora e, se o corretor estiver pausado ou fora da lista, passa a visita para outro corretor livre.</div>
       <div class="ag-card">
         <h2>Agendamentos solicitados</h2>
         <p class="sub">Pedidos feitos pelo site (aqui aparecem só o primeiro nome e o final do celular; os dados completos estão na planilha e no e-mail da equipe). Marque o resultado: <b>Realizada</b> ou <b>Confirmada</b> (o horário continua reservado),
@@ -325,6 +342,7 @@
     </section>
 
     <section id="painel-horarios" hidden>
+      <div class="modo-aviso" id="hor-modo" hidden>Agenda por corretor <b>ligada</b>: estes são os horários de funcionamento (a moldura). Cada corretor marca no painel dele os horários em que está disponível, dentro desta moldura, e o site mostra só os horários com algum corretor livre.</div>
       <div class="ag-card">
         <h2>Horários disponíveis para visita</h2>
         <p class="sub">Ligue os dias e defina as faixas de horário. O site oferece uma visita a cada <b>45 minutos</b> dentro de cada faixa
@@ -345,7 +363,7 @@
       <div class="ag-card">
         <h2>Gestores de Venda</h2>
         <p class="sub">Cada gestor <b>ativo</b> desta lista recebe por e-mail o <b>cadastro</b> e o <b>dossiê</b> em PDF de <b>todos</b> os clientes captados.
-          Os corretores do rodízio (abaixo) recebem só os clientes da vez deles. Desative quem não deve receber por um tempo, sem apagar.</p>
+          Os corretores (cadastro na aba <b>Corretores</b>) recebem só os clientes da vez deles. Desative quem não deve receber por um tempo, sem apagar.</p>
         <div class="dest-cab"><span>Nome</span><span>E-mail</span><span>Função</span><span>Recebe</span><span></span></div>
         <div id="lista-dest"><div class="carregando">Carregando…</div></div>
         <datalist id="funcoes">
@@ -359,21 +377,35 @@
         <div class="previa" id="dest-padrao"></div>
       </div>
 
-      <div class="ag-card">
-        <h2>Rodízio de atendimento</h2>
-        <p class="sub">Corretores que atendem os clientes captados, em <b>fila automática</b>. Cada cadastro novo vai para o <b>1º da fila (DA VEZ)</b>,
-          que em seguida passa para a última posição. Só ele recebe o <b>cadastro</b>, o <b>dossiê</b> e a <b>visita</b> daquele cliente.
-          O corretor é definido pela fila e não é alterado no ADM (na Agenda só se altera a data e a hora da visita). Depois da visita, ele confirma se foi realizada e faz o <b>RELATÓRIO DA VISITA</b> pelo link do e-mail.</p>
-        <div class="rod-cab"><span></span><span>Nome</span><span>Celular (WhatsApp)</span><span>E-mail</span><span>Ativo</span><span></span></div>
-        <div id="lista-rod"><div class="carregando">Carregando…</div></div>
-        <div class="dest-acoes"><button type="button" class="btn btn-soft" id="add-rod">+ Adicionar corretor</button></div>
-        <div class="imovel-foot"><span class="estado" id="rod-estado"></span><span class="sp"></span>
-          <button type="button" class="btn btn-primary" id="salvar-rod">Salvar rodízio</button></div>
-        <div class="previa" id="rod-info"></div>
-      </div>
     </section>
 
     <section id="painel-corretores" hidden>
+      <div class="ag-card">
+        <h2>Painel do Corretor</h2>
+        <p class="sub">Cada corretor tem login próprio em <b>lidderimoveis.com/painel</b>: marca os horários dos próximos 14 dias, recebe os clientes do rodízio,
+          confirma as visitas, faz o relatório e lê os dossiês. Com a <b>agenda por corretor</b> ligada, o site só oferece horários marcados por algum corretor,
+          o resultado das visitas é marcado só no painel do corretor (aqui o ADM acompanha e remarca) e o corretor recebe por e-mail só avisos curtos.</p>
+        <div class="painel-chave">
+          <label class="switch"><input type="checkbox" id="sw-painel"><span class="trk" aria-hidden="true"></span> <span id="sw-painel-rot">Agenda por corretor desligada</span></label>
+          <button type="button" class="btn btn-soft" id="convites-todos">✉ Enviar convites pendentes</button>
+        </div>
+        <div class="painel-res" id="painel-res"></div>
+      </div>
+
+      <div class="ag-card">
+        <h2>Cadastro de corretores</h2>
+        <p class="sub">Corretores que atendem os clientes captados, em <b>fila automática</b> (rodízio). Ao cadastrar, salve e toque em <b>Enviar convite</b>:
+          o corretor recebe um e-mail para criar a senha (link de uso único, 48 h) e depois entra no painel. Cada cadastro novo vai para o <b>1º da fila (DA VEZ)</b>,
+          que passa para a última posição. Com a agenda por corretor ligada, só disputa o cliente quem está livre no horário escolhido; se só um estiver livre,
+          o cliente vai direto para ele, que é pulado uma vez na próxima rodada. O corretor não é trocado no ADM (exceto visita de corretor pausado ou removido).</p>
+        <div class="rod-cab"><span></span><span>Nome</span><span>Celular (WhatsApp)</span><span>E-mail (login)</span><span>CRECI</span><span>Ativo</span><span>Acesso ao painel</span><span></span></div>
+        <div id="lista-rod"><div class="carregando">Carregando…</div></div>
+        <div class="dest-acoes"><button type="button" class="btn btn-soft" id="add-rod">+ Adicionar corretor</button></div>
+        <div class="imovel-foot"><span class="estado" id="rod-estado"></span><span class="sp"></span>
+          <button type="button" class="btn btn-primary" id="salvar-rod">Salvar corretores</button></div>
+        <div class="previa" id="rod-info"></div>
+      </div>
+
       <div class="ag-card">
         <h2>Atendimentos por corretor</h2>
         <p class="sub">Clientes da vez, e-mails recebidos, visitas e relatórios de cada corretor do rodízio. A <b>assertividade</b> (0 a 100) mostra
@@ -386,6 +418,12 @@
           <button type="button" class="sub-aba" data-dias="0" aria-selected="false">Tudo</button>
         </div>
         <div id="corretores-corpo"><div class="carregando">Carregando…</div></div>
+      </div>
+
+      <div class="ag-card">
+        <h2>Registro de ações</h2>
+        <p class="sub">Quem fez o quê e quando: logins, convites, horários salvos, visitas confirmadas, canceladas e realizadas, relatórios, remarcações e trocas de corretor (aba LOG_ACOES da planilha).</p>
+        <div class="log-lista" id="log-lista"><div class="carregando">Carregando…</div></div>
       </div>
     </section>
 
@@ -895,7 +933,8 @@
       if (b.dataset.aba === 'funil') carregarFunil();
       if (b.dataset.aba === 'destinatarios' && !destSujo) carregarDestinatarios();
       if (b.dataset.aba === 'agenda' || b.dataset.aba === 'horarios') carregarAgenda();
-      if (b.dataset.aba === 'destinatarios' && !rodSujo) carregarRodizio();
+      if (b.dataset.aba === 'corretores' && !rodSujo) carregarRodizio();
+      if (b.dataset.aba === 'corretores') carregarLog();
     }));
 
     // ── Agenda de visitas ───────────────────────────────
@@ -1039,11 +1078,22 @@
           ST_AG[st].icone + ' ' + ST_AG[st].rotulo + '</button>').join('') + '</div>';
     }
 
+    const modoPainel = () => !!(agendaDados && agendaDados.painel);
+    function reatribuirHtml(a) {
+      const op = modoPainel() && agendaDados.painel.reatribuir && agendaDados.painel.reatribuir[a.idAgendamento];
+      if (!op) return '';
+      return '<div class="reatrib"><b style="color:var(--danger)">⚠ ' + (a.corretor ? esc(a.corretor) + ' está pausado ou fora da lista.' : 'Visita sem corretor.') + '</b>' +
+        (op.length ? '<select data-reatrib-sel="' + esc(a.idAgendamento) + '">' + op.map(c => '<option value="' + esc(c.email) + '">' + esc(c.nome) + '</option>').join('') + '</select>' +
+          '<button type="button" class="btn btn-soft" data-reatrib="' + esc(a.idAgendamento) + '">Passar a visita</button>' : '<span>Nenhum corretor livre neste horário: remarque a data.</span>') + '</div>';
+    }
     function desenharAgendamentos() {
+      $('agd-modo').hidden = !modoPainel(); $('hor-modo').hidden = !modoPainel();
       const pend = agendaDados.agendamentos.filter(a => a.status === 'SOLICITADO');
       $('n-agd').textContent = pend.length; $('n-agd').hidden = !pend.length;
       $('lista-agd').innerHTML = pend.length
-        ? pend.map(a => linhaAgd(a, botoesStatus(a, ['REALIZADO', 'CONFIRMADO', 'CANCELADO', 'ERRO_CADASTRO']))).join('')
+        ? pend.map(a => linhaAgd(a, modoPainel() ? '<div class="agd-acoes rel-box"><span class="rel-pend">⏳ AGUARDANDO O CORRETOR</span><small class="rel-st pend">O corretor confirma com o cliente e marca no painel dele.' +
+            (a.prazoLembreteEm ? ' Lembrete enviado em ' + esc(a.prazoLembreteEm) + '.' : '') + (a.prazoAlertaEm ? ' Gestores avisados em ' + esc(a.prazoAlertaEm) + '.' : '') + '</small></div>' + reatribuirHtml(a)
+            : botoesStatus(a, ['REALIZADO', 'CONFIRMADO', 'CANCELADO', 'ERRO_CADASTRO']))).join('')
         : '<div class="vazio"><b>Nenhum agendamento aguardando</b>Os pedidos feitos no site aparecem aqui até serem marcados.</div>';
       desenharHistorico();
     }
@@ -1057,7 +1107,7 @@
         '<small class="rel-st' + (r.status === 'ERRO_IA' ? ' erro' : '') + '">' + (a.corretor ? esc(a.corretor) + ' · ' : '') + 'salvo em ' + esc(r.salvoEm) + ' · ' + esc(ST_REL[r.status] || r.status) + '</small></div>';
       return '<div class="agd-acoes rel-box"><span class="rel-pend">⚠ RELATÓRIO DA VISITA PENDENTE</span>' +
         '<small class="rel-st pend">' + (a.relatorioPedidoEm ? 'Pedido enviado ao corretor em ' + esc(a.relatorioPedidoEm) + (a.relatorioLembreteEm ? ' · lembrete em ' + esc(a.relatorioLembreteEm) : '') : 'Pedido ainda não enviado') + '</small>' +
-        '<button type="button" class="btn btn-ghost b-reenviar" data-reenviar="' + esc(a.idAgendamento) + '">✉ ' + (a.relatorioPedidoEm ? 'Reenviar e-mail ao corretor' : 'Enviar pedido ao corretor') + '</button></div>';
+        (modoPainel() ? '' : '<button type="button" class="btn btn-ghost b-reenviar" data-reenviar="' + esc(a.idAgendamento) + '">✉ ' + (a.relatorioPedidoEm ? 'Reenviar e-mail ao corretor' : 'Enviar pedido ao corretor') + '</button>') + '</div>';
     }
 
     // Visita confirmada: 1 h depois do horário o corretor recebe "VISITA REALIZADA / NÃO REALIZADA" por e-mail.
@@ -1089,7 +1139,7 @@
               (a.statusEm || a.canceladoEm ? ' em ' + esc(a.statusEm || a.canceladoEm) : '') + '</span></div>' +
             (a.status === 'REALIZADO' ? situacaoRelatorio(a) : '') +
             (a.status === 'CONFIRMADO' ? confirmacaoHtml(a) : '') +
-            (a.status === 'CONFIRMADO' ? botoesStatus(a, ['REALIZADO', 'CANCELADO']).replace('Cancelada</button>', 'Cliente desistiu</button>') : ''))).join('')
+            (a.status === 'CONFIRMADO' ? (modoPainel() ? reatribuirHtml(a) : botoesStatus(a, ['REALIZADO', 'CANCELADO']).replace('Cancelada</button>', 'Cliente desistiu</button>')) : ''))).join('')
         : '<div class="vazio"><b>Nenhuma visita aqui</b>As visitas marcadas como "' + info.rotulo.toLowerCase() + '" aparecem nesta aba.</div>';
     }
 
@@ -1126,10 +1176,10 @@
       const aberto = linha.querySelector('.remarcar-box');
       if (aberto) { aberto.remove(); return; }
       const a = agendaDados.agendamentos.find(x => x.idAgendamento === b.dataset.remarcar); if (!a) return;
-      const livres = agendaDados.livres || [];
+      const livres = (modoPainel() && a.corretorEmail) ? (agendaDados.painel.livresPorCorretor[String(a.corretorEmail).toLowerCase()] || []) : (agendaDados.livres || []);
       const box = document.createElement('div'); box.className = 'remarcar-box';
       if (!livres.length) {
-        box.innerHTML = '<span>Não há horários livres no site para remarcar. Ajuste em <b>Horários disponíveis</b>.</span>';
+        box.innerHTML = '<span>' + (modoPainel() ? 'O corretor desta visita não tem outros horários livres marcados no painel dele.' : 'Não há horários livres no site para remarcar. Ajuste em <b>Horários disponíveis</b>.') + '</span>';
         linha.appendChild(box); return;
       }
       box.innerHTML = '<span>Novo dia:</span><select class="r-dia">' +
@@ -1159,6 +1209,18 @@
       linha.appendChild(box);
     });
 
+    $('painel-agenda').addEventListener('click', async (ev) => {
+      const b = ev.target.closest('[data-reatrib]'); if (!b) return;
+      const sel = document.querySelector('[data-reatrib-sel="' + b.dataset.reatrib + '"]');
+      const a = agendaDados.agendamentos.find(x => x.idAgendamento === b.dataset.reatrib); if (!a || !sel) return;
+      if (!confirm('Passar a visita de ' + a.nome + ' (' + semanaDe(a.data) + ' ' + brData(a.data) + ' às ' + a.hora + ') para ' + sel.options[sel.selectedIndex].text + '? Ele recebe um aviso por e-mail.')) return;
+      b.disabled = true; b.textContent = 'Salvando…';
+      try {
+        const r = await api('adm_agendamento_reatribuir', { idAgendamento: a.idAgendamento, email: sel.value });
+        if (!r.ok) throw new Error(r.erro === 'horario_indisponivel' ? 'Esse corretor acabou de ficar ocupado neste horário.' : r.erro === 'corretor_ativo' ? 'O corretor desta visita está ativo: não é possível trocar.' : 'Não foi possível trocar (' + r.erro + ').');
+        agendaDados = r; desenharAgendamentos(); toast('Visita passada para ' + sel.options[sel.selectedIndex].text);
+      } catch (err) { b.disabled = false; b.textContent = 'Passar a visita'; toast(err.message); }
+    });
     $('painel-agenda').addEventListener('click', async (ev) => {
       const b = ev.target.closest('[data-reenviar]'); if (!b) return;
       b.disabled = true; const txt = b.textContent; b.textContent = 'Enviando…';
@@ -1233,6 +1295,14 @@
         r.querySelector('.r-pos').innerHTML = (i + 1) + 'º' + (daVez ? '<small>DA VEZ</small>' : '');
       });
     }
+    const ACESSO_ROT = { LIBERADO: 'Acesso liberado', CONVITE_ENVIADO: 'Convite enviado', CONVITE_PENDENTE: 'Sem convite' };
+    function acessoHtml(c) {
+      if (!c.email) return '<span class="r-acesso"><small>Salve para enviar o convite</small></span>';
+      const ac = c.acesso || 'CONVITE_PENDENTE';
+      const det = ac === 'LIBERADO' ? (c.ultimoAcessoEm ? 'último acesso ' + c.ultimoAcessoEm.slice(0, 10) : 'senha criada') : (c.conviteEnviadoEm ? 'em ' + c.conviteEnviadoEm.slice(0, 10) : '');
+      return '<span class="r-acesso"><span class="ch ' + esc(ac) + '">' + esc(ACESSO_ROT[ac] || ac) + '</span>' + (det ? '<small>' + esc(det) + '</small>' : '') +
+        '<button type="button" data-convite="' + esc(c.email) + '">' + (ac === 'LIBERADO' ? 'Enviar link de nova senha' : ac === 'CONVITE_ENVIADO' ? 'Reenviar convite' : 'Enviar convite') + '</button></span>';
+    }
     function linhaRod(c = { nome: '', telefone: '', email: '', ativo: true }) {
       const row = document.createElement('div');
       row.className = 'rod' + (c.ativo ? '' : ' inativo');
@@ -1243,7 +1313,9 @@
         '<input class="input r-nome" placeholder="Nome do corretor" maxlength="80" aria-label="Nome" value="' + esc(c.nome) + '">' +
         '<input class="input r-fone" type="tel" placeholder="(62) 99999-0000" maxlength="25" aria-label="Celular" value="' + esc(c.telefone) + '">' +
         '<input class="input r-email" type="email" placeholder="corretor@exemplo.com" maxlength="120" aria-label="E-mail" value="' + esc(c.email) + '">' +
+        '<input class="input r-creci" placeholder="CRECI" maxlength="20" aria-label="CRECI" value="' + esc(c.creci || '') + '">' +
         '<label class="switch" title="Ativo: participa da fila (desligado = pausado, sem perder a posição)"><input type="checkbox" class="r-ativo"' + (c.ativo ? ' checked' : '') + '><span class="trk" aria-hidden="true"></span><span class="r-rot">' + (c.ativo ? 'Sim' : 'Não') + '</span></label>' +
+        acessoHtml(c) +
         '<button type="button" class="btn btn-ghost" aria-label="Remover">Remover</button>';
       row.querySelectorAll('input').forEach(el => el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
         const at = row.querySelector('.r-ativo').checked;
@@ -1252,7 +1324,7 @@
       }));
       row.querySelector('.btn-ghost').addEventListener('click', () => {
         const nome = row.querySelector('.r-nome').value;
-        if (nome && !confirm('Tirar ' + nome + ' do rodízio? (só vale depois de Salvar)')) return;
+        if (nome && !confirm('Tirar ' + nome + ' do cadastro? Ele sai do rodízio e perde o acesso ao painel (só vale depois de Salvar).')) return;
         row.remove(); sujarRod(); vazioRod();
       });
       return row;
@@ -1263,7 +1335,8 @@
     function lerRod() {
       return [...$('lista-rod').querySelectorAll('.rod')].map(r => ({
         nome: r.querySelector('.r-nome').value.trim(), telefone: r.querySelector('.r-fone').value.trim(),
-        email: r.querySelector('.r-email').value.trim().toLowerCase(), ativo: r.querySelector('.r-ativo').checked
+        email: r.querySelector('.r-email').value.trim().toLowerCase(), ativo: r.querySelector('.r-ativo').checked,
+        creci: r.querySelector('.r-creci').value.trim()
       })).filter(c => c.nome || c.email || c.telefone);
     }
     function desenharRod(r) {
@@ -1274,6 +1347,62 @@
       $('rod-info').innerHTML = ativos
         ? '<b>' + ativos + (ativos === 1 ? ' corretor ativo' : ' corretores ativos') + '.</b> Da vez agora: <b>' + esc(r.proximo) + '</b>. Quem recebe um cadastro vai para o fim da fila e o seguinte passa a ser o da vez. Corretor novo entra no fim da fila.'
         : '<b>Nenhum corretor ativo.</b> As visitas ficam sem corretor e o pedido do relatório vai para a gestão.';
+      desenharPainel(r.painel);
+    }
+    // ── Painel do Corretor: chave e resumo ──────────────
+    function desenharPainel(p) {
+      if (!p) return;
+      $('sw-painel').checked = p.ligado;
+      $('sw-painel-rot').textContent = p.ligado ? 'Agenda por corretor LIGADA' : 'Agenda por corretor desligada (site usa a grade geral)';
+      $('convites-todos').hidden = !p.convitesPendentes;
+      $('painel-res').innerHTML = [[p.total, 'corretores cadastrados'], [p.liberados, 'com acesso liberado'], [p.convitesPendentes, 'sem senha ainda'],
+        [p.comHorario, 'com horários marcados'], [p.horariosNoSite, 'horários com corretor livre (14 dias)']].map(([n, t]) => '<div><b>' + n + '</b>' + t + '</div>').join('');
+    }
+    $('sw-painel').addEventListener('change', async (e) => {
+      const ligar = e.target.checked;
+      const res = $('painel-res').innerText;
+      if (ligar && !confirm('Ligar a agenda por corretor?\n\n• O site passa a mostrar só os horários marcados pelos corretores no painel.\n• O resultado das visitas passa a ser marcado só pelo corretor.\n• O corretor recebe por e-mail só avisos (os dossiês ficam no painel; gestores continuam recebendo os PDFs).\n\nConfira antes se os corretores já criaram a senha e marcaram horários.')) { e.target.checked = false; return; }
+      if (!ligar && !confirm('Desligar a agenda por corretor? O site volta a usar a grade geral da aba Horários disponíveis e as ações voltam para o ADM.')) { e.target.checked = true; return; }
+      try {
+        const r = await api('adm_painel_ligar', { ligado: ligar });
+        if (!r.ok) throw new Error(r.erro === 'acao_desconhecida' ? 'O Apps Script ainda está na versão antiga: publique a nova versão.' : 'Não foi possível salvar.');
+        desenharRod(r); agendaDados = null; toast(ligar ? 'Agenda por corretor ligada' : 'Agenda por corretor desligada');
+      } catch (err) { e.target.checked = !ligar; toast(err.message); }
+    });
+    $('convites-todos').addEventListener('click', async (e) => {
+      if (rodSujo) { toast('Salve os corretores antes de enviar convites.'); return; }
+      if (!confirm('Enviar o convite (criar senha) para todos os corretores que ainda não têm acesso?')) return;
+      const b = e.currentTarget; b.disabled = true;
+      try { const r = await api('adm_corretor_convite_todos'); if (!r.ok) throw new Error('Não foi possível enviar.'); desenharRod(r); toast(r.enviados + ' convite(s) enviado(s)'); carregarLog(); }
+      catch (err) { toast(err.message); } finally { b.disabled = false; }
+    });
+    $('lista-rod').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-convite]'); if (!b) return;
+      if (rodSujo) { toast('Salve os corretores antes de enviar o convite.'); return; }
+      const novo = b.textContent.indexOf('nova senha') < 0;
+      if (!confirm((novo ? 'Enviar o convite para ' : 'Enviar um link para criar nova senha para ') + b.dataset.convite + '?')) return;
+      b.disabled = true; b.textContent = 'Enviando…';
+      try {
+        const r = await api('adm_corretor_convite', { email: b.dataset.convite });
+        if (!r.ok) throw new Error(r.erro === 'acao_desconhecida' ? 'O Apps Script ainda está na versão antiga: publique a nova versão.' : 'Não foi possível enviar (' + r.erro + ').');
+        desenharRod(r); toast((r.tipo === 'reset' ? 'Link de nova senha enviado para ' : 'Convite enviado para ') + r.enviado); carregarLog();
+      } catch (err) { toast(err.message); b.disabled = false; }
+    });
+    // ── Registro de ações (LOG_ACOES) ───────────────────
+    const ACAO_ROT = { login: 'entrou no painel', login_bloqueado: 'login travado (senhas erradas)', senha_criada: 'criou a senha', senha_trocada: 'trocou a senha', esqueci_senha: 'pediu nova senha',
+      convite_enviado: 'enviou convite', link_nova_senha: 'enviou link de nova senha', convites_enviados: 'enviou convites', rodizio_salvar: 'salvou o cadastro de corretores',
+      horarios_salvos: 'salvou horários', pausou: 'pausou (saiu do rodízio)', voltou: 'voltou ao rodízio', status_CONFIRMADO: 'confirmou visita', status_REALIZADO: 'marcou visita realizada',
+      status_CANCELADO: 'cancelou visita', status_ERRO_CADASTRO: 'marcou erro no cadastro', visita_realizada: 'respondeu: visita realizada', visita_nao: 'respondeu: visita não realizada',
+      relatorio_salvo: 'salvou relatório da visita', pdf_dossie: 'abriu dossiê', pdf_posvisita: 'abriu dossiê pós-visita', whatsapp_aberto: 'abriu WhatsApp do cliente',
+      remarcar: 'remarcou visita', reatribuir: 'passou visita para outro corretor', direto: 'cliente direto (único livre)', rodizio: 'cliente pelo rodízio',
+      agenda_por_corretor_ligada: 'ligou a agenda por corretor', agenda_por_corretor_desligada: 'desligou a agenda por corretor' };
+    async function carregarLog() {
+      try {
+        const r = await api('adm_log', { limite: 200 });
+        if (!r.ok) throw new Error(r.erro === 'acao_desconhecida' ? 'O Apps Script ainda está na versão antiga: publique a nova versão.' : 'Não foi possível carregar.');
+        $('log-lista').innerHTML = r.acoes.length ? r.acoes.map(a => '<div><small>' + esc(a.quando) + '</small><span><b>' + esc(a.nome) + '</b> ' + esc(ACAO_ROT[a.acao] || a.acao) +
+          (a.idAgendamento ? ' · ' + esc(a.idAgendamento) : '') + (a.detalhe ? ' <small>· ' + esc(a.detalhe) + '</small>' : '') + '</span></div>').join('') : '<div class="vazio">Nenhuma ação registrada ainda.</div>';
+      } catch (err) { $('log-lista').innerHTML = '<div class="vazio">' + esc(err.message) + '</div>'; }
     }
     async function carregarRodizio() {
       $('lista-rod').innerHTML = '<div class="carregando">Carregando…</div>';
@@ -1282,7 +1411,7 @@
         if (!r.ok) throw new Error(r.erro === 'acao_desconhecida'
           ? 'O Apps Script ainda está na versão antiga. Publique o código novo (Gerenciar implantações → lápis → Nova versão).'
           : 'Não foi possível carregar o rodízio.');
-        rodSujo = false; estadoRod(''); desenharRod(r);
+        rodSujo = false; estadoRod(''); desenharRod(r); window.__rodAntes = r.corretores.map(c => c.email);
       } catch (err) { $('lista-rod').innerHTML = '<div class="vazio">' + esc(err.message) + '</div>'; }
     }
     $('add-rod').addEventListener('click', () => {
@@ -1300,12 +1429,14 @@
         vistos.add(c.email);
       }
       const b = $('salvar-rod'); b.disabled = true; b.textContent = 'Salvando…';
+      const removidos = (window.__rodAntes || []).filter(e => !vistos.has(e));
+      if (removidos.length && !confirm('Remover ' + removidos.join(', ') + '? Perde o acesso ao painel na hora.')) { b.disabled = false; b.textContent = 'Salvar corretores'; return; }
       try {
         const r = await api('adm_rodizio_salvar', { corretores: lista });
         if (!r.ok) throw new Error(r.erro === 'acao_desconhecida' ? 'O Apps Script ainda está na versão antiga. Publique o código novo.'
           : (ERROS_ROD[r.erro] || 'Não foi possível salvar') + (r.email ? ': ' + r.email : '') + '.');
-        rodSujo = false; desenharRod(r); estadoRod('Salvo · já vale para a próxima visita agendada'); toast('Rodízio salvo');
-      } catch (err) { estadoRod(err.message, 'erro'); } finally { b.disabled = false; b.textContent = 'Salvar rodízio'; }
+        rodSujo = false; desenharRod(r); estadoRod('Salvo · corretor novo: toque em "Enviar convite"'); toast('Corretores salvos'); carregarLog();
+      } catch (err) { estadoRod(err.message, 'erro'); } finally { b.disabled = false; b.textContent = 'Salvar corretores'; }
     });
 
     // ── Painel de corretores (atendimentos e assertividade) ──
@@ -1321,7 +1452,7 @@
       } catch (err) { $('corretores-corpo').innerHTML = '<div class="vazio">' + esc(err.message) + '</div>'; }
     }
     function desenharCorretores(lista) {
-      if (!lista.length) { $('corretores-corpo').innerHTML = '<div class="vazio"><b>Nenhum corretor ainda</b>Cadastre o rodízio em Destinatários dos e-mails.</div>'; return; }
+      if (!lista.length) { $('corretores-corpo').innerHTML = '<div class="vazio"><b>Nenhum corretor ainda</b>Cadastre os corretores acima.</div>'; return; }
       const pctTxt = (v) => v === null || v === undefined ? '—' : v + '%';
       const barra = (rot, v) => '<div class="cz-barra"><span>' + esc(rot) + '</span><div class="fz-barra"><i style="width:' + (v || 0) + '%"></i></div><b>' + pctTxt(v) + '</b></div>';
       const lst = (itens) => itens && itens.length ? itens.map(x => esc(x.rotulo) + ' (' + x.n + ')').join(', ') : '—';
