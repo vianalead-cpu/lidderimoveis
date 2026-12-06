@@ -138,6 +138,67 @@
     .kpi { background: var(--bg); border-radius: 12px; padding: 12px; }
     .kpi b { display: block; font-size: 1.5rem; }
     .kpi span { font-size: .78rem; color: var(--muted); }
+    /* Cartão de visita (v2) */
+    .vc { background: #fff; border-radius: 16px; margin: 0 0 12px; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.04); overflow: hidden; border: 1px solid #ececec; }
+    .vc.alvo { border-color: var(--orange); box-shadow: 0 0 0 3px rgba(239,98,54,.18); }
+    .vc-tarefa { background: #fdecea; color: var(--danger); font-weight: 700; font-size: .82rem; padding: 8px 16px; }
+    .vc-cab { display: flex; gap: 12px; align-items: center; padding: 14px 16px 10px; }
+    .vc-data { flex: none; width: 58px; text-align: center; border-radius: 12px; background: var(--charcoal); color: #fff; padding: 6px 0 7px; line-height: 1.05; }
+    .vc-data span { display: block; font-size: .66rem; font-weight: 700; letter-spacing: .08em; opacity: .85; text-transform: uppercase; }
+    .vc-data b { display: block; font-size: 1.45rem; font-weight: 800; margin: 1px 0; }
+    .vc-data.hoje { background: var(--orange); }
+    .vc-quem { flex: 1; min-width: 0; }
+    .vc-nome { font-weight: 800; font-size: 1.12rem; line-height: 1.2; overflow-wrap: anywhere; }
+    .vc-hora { margin-top: 5px; font-size: .9rem; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .vc-max { flex: none; width: 56px; text-align: center; border-radius: 12px; padding: 6px 0; background: #f1f1f1; color: var(--ink); line-height: 1.05; }
+    .vc-max b { display: block; font-size: 1.35rem; font-weight: 800; }
+    .vc-max span { display: block; font-size: .64rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+    .vc-max.t-quente { background: #fff1ec; color: #c2410c; }
+    .vc-max.t-morno { background: var(--warn-soft); color: #8a5a12; }
+    .vc-max.t-frio { background: #eaf1ff; color: #1f5fd6; }
+    .vc-imovel { display: flex; gap: 10px; align-items: flex-start; margin: 0 16px; padding: 10px 12px; background: #f7f7f7; border-radius: 12px; }
+    .vc-im-ic { flex: none; font-size: 1.1rem; line-height: 1.3; }
+    .vc-im-tx { min-width: 0; }
+    .vc-im-tit { font-size: .9rem; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .vc-im-cods { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .mixcod { display: inline-block; background: #fff; border: 1px solid var(--line); color: var(--muted); font-weight: 700; font-size: .72rem; padding: 2px 6px; border-radius: 4px; }
+    .vc-meta { display: flex; flex-direction: column; gap: 4px; padding: 10px 16px 0; font-size: .85rem; color: var(--ink); }
+    .vc-meta a { color: var(--ink); font-weight: 600; text-decoration: none; }
+    .vc-meta .cinza { color: var(--muted); font-size: .78rem; }
+    .vc-meta .ruim { color: var(--danger); font-weight: 600; }
+    .vc-meta .ok { color: var(--ok); font-weight: 600; }
+    .vc-prim { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; padding: 14px 16px 0; }
+    .vc-prim .btn { padding: 13px 10px; font-size: .95rem; border-radius: 12px; }
+    .vc-sec { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px 0; }
+    .vc-sec .btn { flex: 1 1 auto; padding: 9px 12px; font-size: .85rem; }
+    .vc > :last-child { padding-bottom: 14px; }
+    .vc-mais { padding: 8px 16px 14px; }
+    .vc-mais summary { cursor: pointer; font-size: .82rem; color: var(--muted); font-weight: 600; list-style: none; display: inline-flex; align-items: center; gap: 4px; padding: 4px 0; }
+    .vc-mais summary::-webkit-details-marker { display: none; }
+    .vc-mais summary::after { content: '▾'; }
+    .vc-mais[open] summary::after { content: '▴'; }
+    .vc-mais .vc-sec { padding: 6px 0 0; }
+    .bi { font-size: 1em; line-height: 1; }
+    .vc-CANCELADO, .vc-ERRO_CADASTRO { opacity: .8; }
+    .vc-CANCELADO .vc-data, .vc-ERRO_CADASTRO .vc-data { background: #9a9a9a; }
+
+    /* Pendências agrupadas */
+    .pend-topo { background: var(--charcoal); color: #fff; border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; font-size: .95rem; }
+    .pend-topo > b { font-size: 1.6rem; color: var(--orange); margin-right: 2px; }
+    .pend-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .pchip { font-size: .78rem; font-weight: 700; border-radius: 99px; padding: 6px 10px; text-decoration: none; background: rgba(255,255,255,.12); color: #fff; }
+    .grupo { margin: 0 0 18px; }
+    .grupo-cab { display: flex; gap: 10px; align-items: flex-start; margin: 0 2px 10px; }
+    .grupo-ic { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-size: 1.1rem; }
+    .grupo h3 { margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 6px; }
+    .grupo p { margin: 2px 0 0; font-size: .82rem; color: var(--muted); line-height: 1.4; }
+    .grupo-n { font-size: .72rem; color: #fff; border-radius: 99px; padding: 2px 8px; }
+    .grupo .vc { border-left: 5px solid; }
+    .g-laranja .grupo-ic { background: var(--orange-soft); } .g-laranja .grupo-n { background: var(--orange); } .g-laranja .vc { border-left-color: var(--orange); }
+    .g-vermelho .grupo-ic { background: #fdecea; } .g-vermelho .grupo-n { background: var(--danger); } .g-vermelho .vc { border-left-color: var(--danger); }
+    .g-azul .grupo-ic { background: #eaf1ff; } .g-azul .grupo-n { background: #1d4ed8; } .g-azul .vc { border-left-color: #1d4ed8; }
+    .g-roxo .grupo-ic { background: #f1ebff; } .g-roxo .grupo-n { background: #6d3fd6; } .g-roxo .vc { border-left-color: #6d3fd6; }
+    .tudo-ok span { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto 8px; border-radius: 50%; background: var(--ok-soft); color: var(--ok); font-size: 1.4rem; font-weight: 800; }
     /* Dashboard (Início) */
     .ola { font-size: 1.15rem; font-weight: 800; margin: 2px 0 10px; }
     .ola small { display: block; font-size: .82rem; font-weight: 500; color: var(--muted); margin-top: 2px; }
@@ -418,55 +479,87 @@
       return 'https://calendar.google.com/calendar/render?action=TEMPLATE&ctz=America/Sao_Paulo&text=' + encodeURIComponent('Visita Lidder — ' + primeiro(a.nome)) +
         '&dates=' + ini + '/' + fim + '&details=' + encodeURIComponent('Imóvel ' + a.imovel + (a.tituloImovel ? ' — ' + a.tituloImovel : '') + (a.codImobzi ? ' (cód. Imobzi ' + a.codImobzi + ')' : '') + '\nCliente: ' + primeiro(a.nome));
     }
+    const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    const TEMP = { Quente: 't-quente', Morno: 't-morno', Frio: 't-frio' };
+    const ROT_CURTO = { SOLICITADO: 'Aguardando confirmação', CONFIRMADO: 'Confirmada', REALIZADO: 'Realizada', CANCELADO: 'Cancelada', ERRO_CADASTRO: 'Erro no cadastro' };
+    const bt = (cls, ic, txt, attrs) => '<button type="button" class="btn ' + cls + '" ' + attrs + '><span class="bi">' + ic + '</span>' + esc(txt) + '</button>';
+    const lk = (cls, ic, txt, href, extra) => '<a class="btn ' + cls + '" href="' + esc(href) + '"' + (extra || '') + '><span class="bi">' + ic + '</span>' + esc(txt) + '</a>';
+    function foneBr(t) { const d = String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); return d.length === 11 ? '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7) : d.length === 10 ? '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6) : String(t || ''); }
     function cartaoVisita(a, tarefa) {
       const cli = clienteDe(a);
-      const bts = [];
-      if (a.telefone && (a.status === 'SOLICITADO' || a.status === 'CONFIRMADO')) bts.push('<a class="btn b-zap" href="' + esc(zapVisita(a)) + '" target="_blank" rel="noopener" data-zap="' + esc(a.idAgendamento) + '">WhatsApp</a>');
+      const id = esc(a.idAgendamento);
+      const st = (s, cls, ic, txt) => bt(cls, ic, txt, 'data-st="' + s + '" data-ag="' + id + '"');
+      const zap = a.telefone ? lk('b-zap', '💬', 'WhatsApp', zapVisita(a), ' target="_blank" rel="noopener" data-zap="' + id + '"') : '';
+      const dossie = cli && cli.dossie ? bt('b-ghost', '📄', 'Dossiê do cliente', 'data-pdf="dossie" data-cad="' + esc(cli.idCadastro) + '"') : '';
+      const prim = [], sec = [], mais = [];
       if (a.status === 'SOLICITADO') {
-        bts.push('<button class="btn b-ok" data-st="CONFIRMADO" data-ag="' + esc(a.idAgendamento) + '">👍 Confirmar</button>');
-        if (passou(a)) bts.push('<button class="btn b-dark" data-st="REALIZADO" data-ag="' + esc(a.idAgendamento) + '">✓ Realizada</button>');
-        bts.push('<button class="btn b-red" data-st="CANCELADO" data-ag="' + esc(a.idAgendamento) + '">👎 Cancelar</button>');
-        bts.push('<button class="btn b-red" data-st="ERRO_CADASTRO" data-ag="' + esc(a.idAgendamento) + '">✕ Erro no cadastro</button>');
-      }
-      if (a.status === 'CONFIRMADO') {
-        bts.push('<a class="btn b-ghost" href="' + esc(linkAgenda(a)) + '" target="_blank" rel="noopener">📆 Minha agenda</a>');
-        bts.push('<button class="btn b-ok" data-st="REALIZADO" data-ag="' + esc(a.idAgendamento) + '">✓ Realizada</button>');
-        bts.push('<button class="btn b-red" data-st="CANCELADO" data-ag="' + esc(a.idAgendamento) + '">' + (passou(a) ? '✕ Não realizada' : '👎 Cliente desistiu') + '</button>');
-      }
-      if (a.status === 'REALIZADO') {
-        if (!a.relatorio) bts.push('<a class="btn b-orange" href="/relatorio/?k=' + esc(a.chave) + '">📝 Fazer relatório da visita</a>');
-        else bts.push('<a class="btn b-ghost" href="/relatorio/?k=' + esc(a.chave) + '">📝 Ver / refazer relatório</a>');
-        if (a.relatorio && a.relatorio.temPdf) bts.push('<button class="btn b-soft" data-pdf="posvisita" data-ag="' + esc(a.idAgendamento) + '">📄 Dossiê pós-visita</button>');
-        if (a.sugestoes && a.sugestoes.chaveOferta) bts.push('<a class="btn b-ghost" href="/oferta/?k=' + esc(a.sugestoes.chaveOferta) + '">🏠 Imóveis sugeridos (' + a.sugestoes.total + ')</a>');
-        if (a.sugestoes && a.sugestoes.chaveSelecao && a.sugestoes.oferecer) bts.push('<button class="btn b-zap" data-selecao="' + esc(a.sugestoes.chaveSelecao) + '" data-ag="' + esc(a.idAgendamento) + '">Enviar seleção ao cliente</button>');
-      }
-      if (cli && cli.dossie) bts.push('<button class="btn b-soft" data-pdf="dossie" data-cad="' + esc(cli.idCadastro) + '">📄 Dossiê de atendimento</button>');
+        if (passou(a)) { prim.push(st('REALIZADO', 'b-ok', '✓', 'Realizada'), st('CANCELADO', 'b-red', '✕', 'Não aconteceu')); sec.push(zap); }
+        else { prim.push(zap, st('CONFIRMADO', 'b-ok', '👍', 'Confirmar')); }
+        sec.push(dossie);
+        if (!passou(a)) mais.push(st('CANCELADO', 'b-red', '👎', 'Cliente desistiu / cancelar'));
+        mais.push(st('ERRO_CADASTRO', 'b-red', '✕', 'Erro no cadastro'));
+      } else if (a.status === 'CONFIRMADO') {
+        if (passou(a)) { prim.push(st('REALIZADO', 'b-ok', '✓', 'Realizada'), st('CANCELADO', 'b-red', '✕', 'Não aconteceu')); sec.push(zap, dossie); }
+        else { prim.push(zap, lk('b-dark', '📆', 'Pôr na agenda', linkAgenda(a), ' target="_blank" rel="noopener"')); sec.push(dossie); mais.push(st('REALIZADO', 'b-ok', '✓', 'Marcar como realizada'), st('CANCELADO', 'b-red', '👎', 'Cliente desistiu / cancelar')); }
+      } else if (a.status === 'REALIZADO') {
+        if (!a.relatorio) prim.push(lk('b-orange', '📝', 'Fazer relatório da visita', '/relatorio/?k=' + a.chave));
+        if (a.relatorio && a.relatorio.temPdf) prim.push(bt('b-dark', '📄', 'Dossiê pós-visita', 'data-pdf="posvisita" data-ag="' + id + '"'));
+        const sg = a.sugestoes;
+        if (sg && sg.chaveOferta) (sg.total > sg.oferecer + sg.naoServe ? prim : sec).push(lk(sg.total > sg.oferecer + sg.naoServe ? 'b-orange' : 'b-ghost', '🏠', 'Imóveis sugeridos (' + sg.total + ')', '/oferta/?k=' + sg.chaveOferta));
+        if (sg && sg.chaveSelecao && sg.oferecer) sec.push(bt('b-zap', '💬', 'Enviar seleção ao cliente', 'data-selecao="' + esc(sg.chaveSelecao) + '" data-ag="' + id + '"'));
+        sec.push(dossie);
+        if (a.relatorio) sec.push(lk('b-ghost', '📝', 'Ver / refazer relatório', '/relatorio/?k=' + a.chave));
+      } else sec.push(dossie);
+
+      const d = new Date(Number(a.data.slice(0, 4)), Number(a.data.slice(5, 7)) - 1, Number(a.data.slice(8, 10)));
+      const hoje = a.data === D.hoje;
+      const temNota = cli && cli.nota !== null && cli.nota !== '';
       const relTxt = a.status !== 'REALIZADO' ? '' : a.relatorio
-        ? (a.relatorio.status === 'ANALISE_OK' ? ' · dossiê pós-visita pronto' : a.relatorio.status === 'ERRO_IA' ? ' · análise falhou: salve o relatório de novo' : ' · MAX analisando o relatório')
-        : ' · <b style="color:var(--danger)">relatório pendente</b>';
-      return '<div class="item" id="vis-' + esc(a.idAgendamento) + '">' +
-        (tarefa ? '<div class="tarefa">' + tarefa + '</div>' : '') +
-        '<div class="item-top"><div class="quando"><b>' + esc(semanaDe(a.data) + ' ' + brData(a.data)) + '</b><small>' + esc(a.hora) + '</small></div>' +
-        '<div class="info"><div class="nome">' + esc(a.nome) + '</div>' +
-          '<div class="linha">' + (a.telefone ? '<a href="tel:+' + esc(telZap(a.telefone)) + '">' + esc(a.telefone) + '</a> · ' : '') + 'Imóvel ' + esc(a.imovel || '—') + (a.tituloImovel ? ' — ' + esc(a.tituloImovel) : '') +
-            (a.codImobzi ? ' <span class="cod">COD IMOBZI ' + esc(a.codImobzi) + '</span>' : '') + '</div>' +
-          '<div class="linha"><span class="chip c-' + esc(a.status) + '">' + esc(ROT[a.status] || a.status) + '</span>' + (a.statusEm && a.status !== 'SOLICITADO' ? ' em ' + esc(a.statusEm) : ' · pedido em ' + esc(a.criadoEm)) + relTxt +
-            (a.remarcadaDe ? '<br>Remarcada pela gestão (antes: ' + esc(a.remarcadaDe) + ')' : '') + '</div>' +
-          (cli && cli.nota !== null && cli.nota !== '' ? '<div class="linha">MAX <span class="nota">' + esc(cli.nota) + '</span> ' + esc(cli.temperatura || '') + (cli.pontoCritico ? ' · ' + esc(cli.pontoCritico) : '') + '</div>' : '') +
-        '</div></div>' +
-        (bts.length ? '<div class="acoes">' + bts.join('') + '</div>' : '') + '</div>';
+        ? (a.relatorio.status === 'ANALISE_OK' ? '<span class="ok">✓ Dossiê pós-visita pronto</span>' : a.relatorio.status === 'ERRO_IA' ? '<span class="ruim">⚠ Análise falhou: salve o relatório de novo</span>' : '<span>⏳ MAX analisando o relatório</span>')
+        : '<span class="ruim">⚠ Relatório pendente</span>';
+      const meta = [
+        a.telefone ? '<a href="tel:+' + esc(telZap(a.telefone)) + '">📞 ' + esc(foneBr(a.telefone)) + '</a>' : '',
+        cli && cli.pontoCritico ? '<span title="Ponto crítico apontado pelo MAX">⚠ ' + esc(cli.pontoCritico) + '</span>' : '',
+        relTxt,
+        a.remarcadaDe ? '<span class="ruim">↻ Remarcada pela gestão (antes: ' + esc(a.remarcadaDe) + ')</span>' : '',
+        '<span class="cinza">' + (a.statusEm && a.status !== 'SOLICITADO' ? esc(ROT_CURTO[a.status] || a.status) + ' em ' + esc(String(a.statusEm).slice(0, 16)) : 'Pedido em ' + esc(String(a.criadoEm).slice(0, 16))) + '</span>'
+      ].filter(Boolean);
+      const atraso = (a.status === 'SOLICITADO' || a.status === 'CONFIRMADO') && passou(a);
+      return '<article class="vc vc-' + esc(a.status) + (atraso ? ' vc-atraso' : '') + '" id="vis-' + id + '">' +
+        (tarefa ? '<div class="vc-tarefa">' + esc(tarefa) + '</div>' : '') +
+        '<div class="vc-cab">' +
+          '<div class="vc-data' + (hoje ? ' hoje' : '') + '"><span>' + (hoje ? 'HOJE' : esc(semanaDe(a.data).toUpperCase())) + '</span><b>' + esc(a.data.slice(8, 10)) + '</b><span>' + MESES[d.getMonth()] + '</span></div>' +
+          '<div class="vc-quem"><div class="vc-nome">' + esc(a.nome) + '</div>' +
+            '<div class="vc-hora">🕘 ' + esc(a.hora) + ' <span class="chip c-' + esc(a.status) + '">' + esc(ROT_CURTO[a.status] || a.status) + '</span></div></div>' +
+          (temNota ? '<div class="vc-max ' + (TEMP[cli.temperatura] || '') + '" title="Nota do MAX: chance de compra"><b>' + esc(cli.nota) + '</b><span>' + esc(cli.temperatura || 'MAX') + '</span></div>' : '') +
+        '</div>' +
+        (!a.imovel && !a.tituloImovel && !a.codImobzi ? '' : '<div class="vc-imovel"><span class="vc-im-ic">🏠</span><div class="vc-im-tx">' +
+          '<div class="vc-im-tit">' + esc(a.tituloImovel || ('Imóvel ' + (a.imovel || '—'))) + '</div>' +
+          '<div class="vc-im-cods">' + (a.imovel ? '<span class="mixcod">MIX ' + esc(a.imovel) + '</span>' : '') + (a.codImobzi ? '<span class="cod">COD IMOBZI ' + esc(a.codImobzi) + '</span>' : '') + '</div>' +
+        '</div></div>') +
+        '<div class="vc-meta">' + meta.join('') + '</div>' +
+        (prim.filter(Boolean).length ? '<div class="vc-prim">' + prim.filter(Boolean).join('') + '</div>' : '') +
+        (sec.filter(Boolean).length ? '<div class="vc-sec">' + sec.filter(Boolean).join('') + '</div>' : '') +
+        (mais.length ? '<details class="vc-mais"><summary>Outras opções</summary><div class="vc-sec">' + mais.join('') + '</div></details>' : '') +
+      '</article>';
     }
 
     function pendencias() {
       const lista = [];
       D.visitas.forEach(a => {
-        if (a.status === 'SOLICITADO') lista.push({ a, t: passou(a) ? '⚠ A data já passou: marque o resultado' : '⏳ Confirme com o cliente e marque aqui', o: 0 });
-        else if (a.status === 'CONFIRMADO' && passou(a)) lista.push({ a, t: '❓ A visita aconteceu?', o: 1 });
-        else if (a.status === 'REALIZADO' && !a.relatorio) lista.push({ a, t: '📝 Falta o relatório da visita', o: 2 });
-        else if (a.status === 'REALIZADO' && a.sugestoes && a.sugestoes.total > a.sugestoes.oferecer + a.sugestoes.naoServe) lista.push({ a, t: '🏠 Marque os imóveis sugeridos (Vou oferecer / Não serve)', o: 3 });
+        if (a.status === 'SOLICITADO') lista.push({ a, t: passou(a) ? '⚠ A data já passou: diga se a visita aconteceu' : '', o: passou(a) ? 1 : 0 });
+        else if (a.status === 'CONFIRMADO' && passou(a)) lista.push({ a, t: '', o: 1 });
+        else if (a.status === 'REALIZADO' && !a.relatorio) lista.push({ a, t: '', o: 2 });
+        else if (a.status === 'REALIZADO' && a.sugestoes && a.sugestoes.total > a.sugestoes.oferecer + a.sugestoes.naoServe) lista.push({ a, t: '', o: 3 });
       });
       return lista.sort((x, y) => x.o - y.o || (x.a.data + x.a.hora).localeCompare(y.a.data + y.a.hora));
     }
+    const GRUPOS_PEND = [
+      { o: 0, ic: '⏳', cor: 'g-laranja', tit: 'Confirmar visita', sub: 'Chame o cliente no WhatsApp, combine e toque em Confirmar.' },
+      { o: 1, ic: '❓', cor: 'g-vermelho', tit: 'A visita aconteceu?', sub: 'O horário já passou. Marque Realizada ou Não aconteceu.' },
+      { o: 2, ic: '📝', cor: 'g-azul', tit: 'Fazer relatório da visita', sub: 'O dossiê pós-visita só sai depois do relatório (texto ou áudio).' },
+      { o: 3, ic: '🏠', cor: 'g-roxo', tit: 'Responder imóveis sugeridos', sub: 'Marque Vou oferecer ou Não serve em cada imóvel.' }
+    ];
     function semHorarios() {
       const prox = D.horarios.dias.slice(0, 3).map(d => d.data);
       return D.corretor.ativo && !D.corretor.pausado && !prox.some(d => (D.horarios.marcados[d] || []).length);
@@ -476,12 +569,17 @@
       const vazia = semHorarios();
       const n = p.length + (vazia ? 1 : 0);
       $('n-pend').textContent = n; $('n-pend').hidden = !n;
-      const hoje = D.visitas.filter(a => a.data === D.hoje && a.status === 'CONFIRMADO');
+      const resumo = GRUPOS_PEND.map(g => ({ g, l: p.filter(x => x.o === g.o) })).filter(x => x.l.length);
       $('v-pendencias').innerHTML =
-        (vazia ? '<div class="item"><div class="tarefa">🕘 Sua agenda está vazia nos próximos 3 dias</div><div class="linha" style="font-size:.88rem;color:var(--muted)">O site só oferece aos clientes os horários marcados por você.</div><div class="acoes"><button class="btn b-orange" data-ir="horarios">Marcar meus horários</button></div></div>' : '') +
-        (hoje.length ? '<div class="card"><h2>Hoje</h2><p class="sub">' + hoje.map(a => esc(a.hora + ' · ' + primeiro(a.nome) + ' · ' + a.imovel)).join('<br>') + '</p></div>' : '') +
-        (p.length ? p.map(x => cartaoVisita(x.a, x.t)).join('') :
-          (vazia ? '' : '<div class="card vazio"><b>Tudo em dia ✓</b>Quando chegar um cliente ou uma visita precisar de você, aparece aqui.</div>'));
+        (n ? '<div class="pend-topo"><b>' + n + '</b> ' + (n === 1 ? 'coisa precisa' : 'coisas precisam') + ' de você' +
+          '<div class="pend-chips">' + resumo.map(x => '<a class="pchip ' + x.g.cor + '" href="#g-' + x.g.o + '">' + x.g.ic + ' ' + x.l.length + ' ' + esc(x.g.tit.toLowerCase()) + '</a>').join('') +
+          (vazia ? '<a class="pchip g-vermelho" href="#g-hor">🕘 agenda vazia</a>' : '') + '</div></div>' : '') +
+        (vazia ? '<section class="grupo g-vermelho" id="g-hor"><div class="grupo-cab"><span class="grupo-ic">🕘</span><div><h3>Sua agenda está vazia nos próximos 3 dias</h3><p>O site só oferece aos clientes os horários marcados por você.</p></div></div>' +
+          '<div class="vc-prim" style="margin:0"><button class="btn b-orange" data-ir="horarios"><span class="bi">🕘</span>Marcar meus horários</button></div></section>' : '') +
+        resumo.map(x => '<section class="grupo ' + x.g.cor + '" id="g-' + x.g.o + '"><div class="grupo-cab"><span class="grupo-ic">' + x.g.ic + '</span><div><h3>' + esc(x.g.tit) + ' <span class="grupo-n">' + x.l.length + '</span></h3><p>' + esc(x.g.sub) + '</p></div></div>' +
+          x.l.map(y => cartaoVisita(y.a, y.t)).join('') + '</section>').join('') +
+        (n ? '' : '<div class="card vazio tudo-ok"><span>✓</span><b>Tudo em dia</b>Quando chegar um cliente ou uma visita precisar de você, aparece aqui.</div>');
+      $('v-pendencias').querySelectorAll('.pchip').forEach(c => c.addEventListener('click', (e) => { e.preventDefault(); const el = $(c.getAttribute('href').slice(1)); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
     }
 
     function desenharAgenda() {
