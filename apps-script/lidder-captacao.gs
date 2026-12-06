@@ -116,6 +116,10 @@
 //   IMOBZI_TOKEN nas Propriedades). ADM → aba "Base Imobzi" mostra o total, a
 //   última cópia e tem o botão "Sincronizar agora". Detalhes na seção BASE IMOBZI.
 //   No editor: testarImobzi (confere a chave) e sincronizarImobziAgora.
+//   Etapa 2 (seção PÓS-VISITA): a análise da visita refaz o perfil, monta a
+//   busca, filtra e dá nota a MIX + BASE e o MAX escolhe 3 a 5 imóveis; cada
+//   um com COD IMOBZI em destaque e selo IMÓVEL DO MIX / IMÓVEL DA BASE. Aba
+//   SUGESTOES_POS_VISITA. No editor: preverBuscaPosVisita.
 //
 // TESTE DIÁRIO (7h): confere site, URL/versão do Apps Script, página do
 //   anúncio, horários livres e fila de cadastros; manda e-mail se algo falhar.
@@ -167,7 +171,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-06.1';
+var VERSAO_CODIGO = '2026-12-06.2';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -4335,7 +4339,8 @@ var PROMPT_VISITA_ = [
   'Você é o MAX, analista de clientes da Lidder Imóveis. Agora você analisa uma VISITA JÁ REALIZADA, a partir do relatório do corretor.',
   'Toda visita é uma nova fonte de conhecimento sobre o comprador: visita sem compra não é visita perdida.',
   'Você recebe: o relato do corretor (digitado ou falado e transcrito, pode ter erros de transcrição e frases soltas), os feedbacks rápidos e as notas de 1 a 5 que ele deu,',
-  'o imóvel visitado, o cadastro original do cliente, o que o dossiê anterior do MAX tinha concluído, relatórios de visitas anteriores do mesmo cliente (se houver) e o mix de imóveis ativos.',
+  'o imóvel visitado, o cadastro original do cliente (inclui o que ele mostrou navegando no site), o que o dossiê anterior do MAX tinha concluído, relatórios de visitas anteriores do mesmo cliente (se houver)',
+  'e o catálogo da base de imóveis da imobiliária (tipos, cidades e bairros que existem no CRM).',
   '',
   'Regras:',
   'a) Separe FATO (o que o corretor relatou que o cliente disse ou fez) de PERCEPÇÃO (impressão do corretor) e de HIPÓTESE sua. Nunca invente falas nem fatos.',
@@ -4343,10 +4348,13 @@ var PROMPT_VISITA_ = [
   'c) Classifique cada objeção em: estrutural (planta, tamanho, distribuição), financeira (preço, entrada, parcela, financiamento), geografica (bairro, distância, mobilidade),',
   '   funcional (garagem, cozinha, quartos, armazenamento), emocional (identificação, conforto, preferência), familiar (discordância ou influência de outras pessoas), comercial (documentação, negociação, condições).',
   '   Diga se é ELIMINATÓRIA ou se pode ser resolvida com informação, adaptação ou outro imóvel, e como tratar.',
-  'd) Compare com o dossiê anterior: o que se confirmou, o que mudou, o que apareceu de novo. Se não houver dossiê, diga o que a visita revelou.',
+  'd) perfilAtualizado: refaça o perfil cruzando cadastro, navegação no site e visita. Cada item tem tema (orçamento, localização, tamanho, quem decide, prazo, estilo de vida...),',
+  '   situacao (confirmado = a visita reforçou; mudou = a visita corrigiu o que sabíamos, diga o antes e o agora; novo = só apareceu na visita; eliminatorio = algo que tira um imóvel da lista),',
+  '   o que sabemos agora em uma frase e a origem principal (cadastro, site ou visita). De 4 a 8 itens, os mais úteis para escolher o próximo imóvel.',
   'e) As notas do corretor (1 a 5) e os botões são a percepção dele: use como dado, mas aponte se o relato contradiz alguma nota.',
-  'f) Recomende no máximo 3 imóveis do mix (use SÓ códigos que existem no portfólio recebido), só se resolverem algo que a visita revelou. Nunca recomende só por preço parecido ou por estar disponível.',
-  '   Pode ser lista vazia. Para cada um: por que, o que resolve, o que investigar e uma pergunta de conexão com o que ele revelou.',
+  'f) busca: os critérios para procurar os próximos imóveis no mix e na base do CRM, a partir do perfil atualizado. Use os nomes de tipos, cidades e bairros do catálogo recebido.',
+  '   Valores em reais inteiros; 0 quando não se sabe. Listas vazias quando não se sabe. Só ponha em bairrosEvitar, mínimos e teto o que o cliente deixou claro: critério errado tira bons imóveis da lista.',
+  '   precoMax é o teto real que ele mostrou (cadastro ou visita); estagio = pronto, na planta ou qualquer. Você NÃO escolhe imóveis agora: o sistema filtra e você escolhe depois.',
   'g) Avalie a condução do corretor de forma respeitosa e prática: o que funcionou, oportunidades de aprofundar que passaram, e uma dica para o próximo contato. Se o relato for curto demais para avaliar, diga isso.',
   'h) Próximo passo: escolha a ação mais adequada e escreva uma mensagem curta de WhatsApp para o corretor mandar (natural, humana, sem pressão, sem urgência falsa, máx. 400 caracteres), usando "[nome]" no lugar do nome do cliente.',
   'i) chanceDeFechamento é a SUA estimativa de 0 a 100 de o cliente comprar com a Lidder nos próximos 90 dias, com o grau de confiança. Relato curto = confiança baixa.',
@@ -4358,7 +4366,7 @@ var PROMPT_VISITA_ = [
 var SCHEMA_VISITA_ = {
   type: 'object', additionalProperties: false,
   required: ['resumo', 'temperatura', 'chanceDeFechamento', 'fatos', 'percepcoes', 'agradou', 'desagradou', 'sinaisDeIntencao',
-             'objecoes', 'insightsChave', 'oQueMudou', 'atendimento', 'proximoPasso', 'imoveisRecomendados', 'pendencias', 'alertas'],
+             'objecoes', 'insightsChave', 'perfilAtualizado', 'atendimento', 'proximoPasso', 'busca', 'pendencias', 'alertas'],
   properties: {
     resumo: { type: 'string', description: 'Como foi a visita e onde o cliente está agora, em 2 a 3 frases.' },
     temperatura: {
@@ -4394,11 +4402,14 @@ var SCHEMA_VISITA_ = {
         }
       }
     },
-    oQueMudou: {
-      type: 'array', description: 'Atualização do perfil em relação ao dossiê anterior.',
+    perfilAtualizado: {
+      type: 'array', description: 'Perfil refeito com cadastro + site + visita.',
       items: {
-        type: 'object', additionalProperties: false, required: ['tema', 'antes', 'agora'],
-        properties: { tema: { type: 'string' }, antes: { type: 'string' }, agora: { type: 'string' } }
+        type: 'object', additionalProperties: false, required: ['tema', 'situacao', 'oQueSabemos', 'origem'],
+        properties: {
+          tema: { type: 'string' }, situacao: { type: 'string', enum: ['confirmado', 'mudou', 'novo', 'eliminatorio'] },
+          oQueSabemos: { type: 'string' }, origem: { type: 'string', enum: ['cadastro', 'site', 'visita'] }
+        }
       }
     },
     atendimento: {
@@ -4415,12 +4426,17 @@ var SCHEMA_VISITA_ = {
         mensagem: { type: 'string', description: 'WhatsApp curto com [nome].' }
       }
     },
-    imoveisRecomendados: {
-      type: 'array',
-      items: {
-        type: 'object', additionalProperties: false, required: ['codigo', 'porQue', 'oQueResolve', 'oQueInvestigar', 'perguntaDeConexao'],
-        properties: { codigo: { type: 'string' }, porQue: { type: 'string' }, oQueResolve: { type: 'string' },
-          oQueInvestigar: { type: 'string' }, perguntaDeConexao: { type: 'string' } }
+    busca: {
+      type: 'object', additionalProperties: false,
+      required: ['tipos', 'cidades', 'bairros', 'bairrosEvitar', 'precoMin', 'precoMax', 'quartosMin', 'suitesMin', 'vagasMin', 'areaMin',
+        'estagio', 'indispensaveis', 'desejaveis'],
+      properties: {
+        tipos: { type: 'array', items: { type: 'string' } }, cidades: { type: 'array', items: { type: 'string' } },
+        bairros: { type: 'array', items: { type: 'string' } }, bairrosEvitar: { type: 'array', items: { type: 'string' } },
+        precoMin: { type: 'integer' }, precoMax: { type: 'integer' }, quartosMin: { type: 'integer' }, suitesMin: { type: 'integer' },
+        vagasMin: { type: 'integer' }, areaMin: { type: 'integer' }, estagio: { type: 'string', enum: ['qualquer', 'pronto', 'na planta'] },
+        indispensaveis: { type: 'array', items: { type: 'string' }, description: 'Palavras curtas: piscina, quintal, elevador...' },
+        desejaveis: { type: 'array', items: { type: 'string' } }
       }
     },
     pendencias: { type: 'array', items: { type: 'string' } },
@@ -4441,7 +4457,7 @@ function dossieAnteriorResumo_(c) {
   } catch (e) { return null; }
 }
 
-function montarEntradaVisita_(r, c, portfolio, anteriores) {
+function montarEntradaVisita_(r, c, portfolio, anteriores, catalogo) {
   var nome = c ? c.nome : '';
   var visitado = (portfolio || []).filter(function (p) { return p.codigo === String(r.imovel); })[0] || null;
   var notas = {};
@@ -4465,7 +4481,7 @@ function montarEntradaVisita_(r, c, portfolio, anteriores) {
     cadastroOriginal: cadastro,
     dossieAnteriorDoMAX: dossieAnteriorResumo_(c),
     visitasAnteriores: anteriores || [],
-    portfolio: portfolio || []
+    catalogoDaBase: catalogo || null
   };
 }
 
@@ -4497,21 +4513,23 @@ function chamarOpenAIVisita_(entrada) {
 
 // Confere a resposta: só códigos reais, nota 0–100, listas curtas.
 function normalizarVisita_(a, portfolio) {
-  var mapa = {};
-  (portfolio || []).forEach(function (p) { mapa[p.codigo] = p; });
   var curta = function (l, n) { return (Array.isArray(l) ? l : []).filter(function (x) { return x; }).slice(0, n); };
-  var vistos = {};
-  a.imoveisRecomendados = curta(a.imoveisRecomendados, 6).filter(function (x) {
-    var cod = String(x.codigo || '').trim();
-    if (!mapa[cod] || vistos[cod]) return false;
-    vistos[cod] = true; x.codigo = cod; x.titulo = mapa[cod].titulo; return true;
-  }).slice(0, 3);
+  var b = a.busca || {};
+  ['tipos', 'cidades', 'bairros', 'bairrosEvitar', 'indispensaveis', 'desejaveis'].forEach(function (k) {
+    b[k] = curta(b[k], 15).map(function (x) { return String(x).trim(); }).filter(String);
+  });
+  ['precoMin', 'precoMax', 'quartosMin', 'suitesMin', 'vagasMin', 'areaMin'].forEach(function (k) {
+    var v = Math.round(Number(b[k])); b[k] = isFinite(v) && v > 0 ? v : 0;
+  });
+  if (b.precoMin && b.precoMax && b.precoMin > b.precoMax) b.precoMin = 0;
+  if (['qualquer', 'pronto', 'na planta'].indexOf(b.estagio) < 0) b.estagio = 'qualquer';
+  a.busca = b;
   var n = Math.round(Number(a.chanceDeFechamento && a.chanceDeFechamento.nota));
   a.chanceDeFechamento.nota = isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
   ['fatos', 'percepcoes', 'agradou', 'desagradou', 'sinaisDeIntencao', 'pendencias', 'alertas'].forEach(function (k) { a[k] = curta(a[k], 8); });
   a.objecoes = curta(a.objecoes, 8);
   a.insightsChave = curta(a.insightsChave, 4);
-  a.oQueMudou = curta(a.oQueMudou, 6);
+  a.perfilAtualizado = curta(a.perfilAtualizado, 8);
   a.atendimento.funcionou = curta(a.atendimento.funcionou, 5);
   a.atendimento.oportunidades = curta(a.atendimento.oportunidades, 5);
   return a;
@@ -4551,7 +4569,9 @@ function analisarVisita_(idAgendamento, portfolio) {
     return x.idCadastro && String(x.idCadastro) === String(r.idCadastro) && String(x.idAgendamento) !== String(r.idAgendamento) && x.resumoAnalise;
   }).map(function (x) { return { data: dataTexto_(x.dataVisita), imovel: String(x.imovel), resumo: x.resumoAnalise, objecoes: listaCelula_(x.objecoes) }; });
   try {
-    var a = normalizarVisita_(chamarOpenAIVisita_(montarEntradaVisita_(r, c, portfolio, anteriores)), portfolio);
+    var catalogo = catalogoImoveis_(lerBaseImobzi_(), portfolio);
+    var a = normalizarVisita_(chamarOpenAIVisita_(montarEntradaVisita_(r, c, portfolio, anteriores, catalogo)), portfolio);
+    sugerirImoveisPosVisita_(a, r, portfolio); // mix + base Imobzi, com COD IMOBZI e selo MIX/BASE
     var pdf = gerarPdfVisita_(r, c, a);
     var arquivo = pastaDossies_().createFile(pdf);
     enviarEmailVisita_(r, c, a, pdf, arquivo.getUrl());
@@ -4560,6 +4580,7 @@ function analisarVisita_(idAgendamento, portfolio) {
       chanceFechamento: a.chanceDeFechamento.nota, resumoAnalise: a.resumo, analise: JSON.stringify(a).slice(0, 45000),
       analisePdfUrl: arquivo.getUrl(), ultimoErro: ''
     });
+    try { gravarSugestoes_(r, a); } catch (e2) { console.error('SUGESTOES_POS_VISITA: ' + e2); }
   } catch (err) {
     var msg = String(err && err.message || err).slice(0, 300);
     var esgotou = tentativas >= IA.MAX_TENTATIVAS;
@@ -4579,6 +4600,8 @@ function analisarVisita_(idAgendamento, portfolio) {
 }
 
 var ROTULO_TEMP_ = { quente: 'Quente', morno: 'Morno', frio: 'Frio' };
+var ROTULO_SITUACAO_ = { confirmado: 'Confirmado', mudou: 'Mudou', novo: 'Novo', eliminatorio: 'Eliminatório' };
+var ROTULO_ORIGEM_DADO_ = { cadastro: 'cadastro', site: 'site', visita: 'visita' };
 var COR_TEMP_ = { quente: '#c2410c', morno: '#b7791f', frio: '#2563eb' };
 var ROTULO_OBJ_ = { estrutural: 'Estrutural', financeira: 'Financeira', geografica: 'Geográfica', funcional: 'Funcional',
   emocional: 'Emocional', familiar: 'Familiar', comercial: 'Comercial' };
@@ -4631,7 +4654,7 @@ function gerarPdfVisita_(r, c, a) {
     '<table class="faixa" bgcolor="#0b1f3a" style="background:#0b1f3a;"><tr><td bgcolor="#0b1f3a">LIDDER IMÓVEIS · ANÁLISE DA VISITA · MAX</td></tr></table>' +
     '<div class="cliente"><div class="rotulo">Cliente</div><div class="nome">' + e(nome) + '</div>' +
       '<div class="sub">Visita ' + e(r.idAgendamento) + ' em ' + e(dataTexto_(r.dataVisita).split('-').reverse().join('/')) + ' às ' + e(horaTexto_(r.horaVisita)) +
-      ' · Imóvel ' + e(r.imovel) + (titulo ? ' — ' + e(titulo) : '') + (r.codImobzi ? ' (Imobzi ' + e(String(r.codImobzi).replace(/^'/, '')) + ')' : '') +
+      ' · Imóvel visitado ' + e(r.imovel) + (titulo ? ' — ' + e(titulo) : '') + ' ' + seloCodImobzi_(codLimpo_(r.codImobzi)) +
       (r.corretor ? ' · Corretor: ' + e(r.corretor) : '') + ' · Cadastro ' + e(r.idCadastro || '—') + '</div></div>' +
     '<div class="corpo">' +
     secao(1, 'Em poucas palavras', 'ia',
@@ -4654,19 +4677,14 @@ function gerarPdfVisita_(r, c, a) {
       '<table class="cols"><tr><td><div class="k">Agradou</div>' + lista(a.agradou) + '</td><td><div class="k">Não agradou</div>' + lista(a.desagradou) + '</td></tr></table>' +
       '<div class="k">Sinais de intenção</div>' + lista(a.sinaisDeIntencao)) +
     secao(6, 'O que mudou no perfil do cliente', 'ia',
-      (a.oQueMudou.length
-        ? '<table><tr><th>Tema</th><th>Antes</th><th>Agora</th></tr>' + a.oQueMudou.map(function (m) {
-            return '<tr><td>' + e(m.tema) + '</td><td>' + e(m.antes) + '</td><td>' + e(m.agora) + '</td></tr>';
+      (a.perfilAtualizado.length
+        ? '<table><tr><th>Situação</th><th>Tema</th><th>O que sabemos agora</th><th>Origem</th></tr>' + a.perfilAtualizado.map(function (m) {
+            return '<tr><td><b' + (m.situacao === 'eliminatorio' ? ' class="elim"' : '') + '>' + e(ROTULO_SITUACAO_[m.situacao] || m.situacao) + '</b></td><td>' + e(m.tema) +
+              '</td><td>' + e(m.oQueSabemos) + '</td><td>' + e(ROTULO_ORIGEM_DADO_[m.origem] || m.origem) + '</td></tr>';
           }).join('') + '</table>'
         : '<p class="vazio">Nada mudou em relação ao que já sabíamos.</p>') +
       '<div class="k">Fatos relatados</div>' + lista(a.fatos) + '<div class="k">Percepções do corretor</div>' + lista(a.percepcoes)) +
-    secao(7, 'Imóveis para mostrar agora', 'ia', a.imoveisRecomendados.length
-      ? a.imoveisRecomendados.map(function (x) {
-          return '<div class="insight"><div class="t">' + e(x.codigo) + ' — ' + e(x.titulo) + '</div>' +
-            '<div class="l"><b>Por quê:</b> ' + e(x.porQue) + '</div><div class="l"><b>O que resolve:</b> ' + e(x.oQueResolve) + '</div>' +
-            '<div class="l"><b>Investigar:</b> ' + e(x.oQueInvestigar) + '</div><div class="u"><b>Pergunta de conexão:</b> ' + e(x.perguntaDeConexao) + '</div></div>';
-        }).join('')
-      : '<p class="vazio">Nenhum imóvel do mix resolve melhor o que a visita revelou.</p>') +
+    secao(7, 'Imóveis para oferecer agora', 'ia', htmlSugestoesPdf_(a)) +
     secao(8, 'Sobre a condução da visita', 'ia',
       '<div class="k">Funcionou</div>' + lista(a.atendimento.funcionou) + '<div class="k">Oportunidades</div>' + lista(a.atendimento.oportunidades) +
       (a.atendimento.dica ? '<div class="k">Dica para o próximo contato</div><div class="destaque">' + e(a.atendimento.dica) + '</div>' : '')) +
@@ -4693,7 +4711,7 @@ function enviarEmailVisita_(r, c, a, pdf, urlPdf) {
       '<div style="background:#0b1f3a;color:#fff;padding:16px 20px;border-radius:8px 8px 0 0;">' +
         '<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#f0c674;">Análise da visita · MAX · ' + e(r.idAgendamento) + '</div>' +
         '<div style="font-size:18px;font-weight:bold;margin-top:2px;">' + e(nome) + '</div>' +
-        '<div style="font-size:13px;color:#cbd5e1;">Imóvel ' + e(r.imovel) + (r.corretor ? ' · ' + e(r.corretor) : '') + '</div>' +
+        '<div style="font-size:13px;color:#cbd5e1;">Imóvel visitado ' + e(r.imovel) + ' · COD IMOBZI ' + e(codLimpo_(r.codImobzi) || 'não informado') + (r.corretor ? ' · ' + e(r.corretor) : '') + '</div>' +
       '</div>' +
       '<div style="border:1px solid #e2e8f0;border-top:none;padding:20px;border-radius:0 0 8px 8px;">' +
         '<p style="margin:0 0 12px;"><span style="display:inline-block;background:' + (COR_TEMP_[t] || '#0b1f3a') + ';color:#fff;font-weight:bold;padding:4px 10px;border-radius:99px;">' +
@@ -4703,8 +4721,7 @@ function enviarEmailVisita_(r, c, a, pdf, urlPdf) {
           a.objecoes.slice(0, 3).map(function (o) { return '<li>' + e(ROTULO_OBJ_[o.tipo] || o.tipo) + (o.eliminatoria ? ' (eliminatória)' : '') + ': ' + e(o.oQueApareceu) + '</li>'; }).join('') + '</ul>' : '') +
         '<p style="margin:0 0 4px;"><b>Próximo passo:</b> ' + e(a.proximoPasso.acao) + ' · ' + e(a.proximoPasso.quando) + '</p>' +
         (a.proximoPasso.mensagem ? '<p style="margin:0 0 12px;background:#e7f6ee;border-left:3px solid #1f7a4d;padding:8px 10px;">' + e(comNome_(a.proximoPasso.mensagem, c)) + '</p>' : '') +
-        (a.imoveisRecomendados.length ? '<p style="margin:0 0 4px;"><b>Imóveis para mostrar agora</b></p><ol style="margin:0 0 12px 18px;padding:0;color:#334155;">' +
-          a.imoveisRecomendados.map(function (x) { return '<li><b>' + e(x.codigo) + '</b> — ' + e(x.titulo) + ': ' + e(x.oQueResolve) + '</li>'; }).join('') + '</ol>' : '') +
+        htmlSugestoesEmail_(a) +
         (c ? '<a href="' + linkWhatsApp_(c) + '" style="display:block;text-align:center;background:#25D366;color:#fff;font-weight:bold;text-decoration:none;padding:12px;border-radius:6px;margin-bottom:10px;">Falar com ' + e(nome) + ' no WhatsApp</a>' : '') +
         '<p style="font-size:12px;color:#94a3b8;margin:12px 0 0;">A análise completa está em PDF, anexo. Cópia no Drive: <a href="' + e(urlPdf) + '">abrir</a>.</p>' +
       '</div>' +
@@ -4726,6 +4743,420 @@ function refazerUltimaAnaliseVisita() {
   gravarRelatorio_(abaRelatorios_(), r._linha, { status: STATUS_REL.PENDENTE_IA, tentativasIA: 0 });
   analisarVisita_(r.idAgendamento);
   Logger.log('Análise refeita para ' + r.idAgendamento + '. Confira o e-mail e a aba ' + ABA_RELATORIOS + '.');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PÓS-VISITA — BUSCA NO MIX + BASE IMOBZI (etapa 2 do Dossiê Pós-Visita)
+// ═══════════════════════════════════════════════════════════════
+// 1) Na análise da visita o MAX devolve o perfil atualizado e a BUSCA (tipos,
+//    bairros, faixa de preço, mínimos, eliminatórios).
+// 2) O código filtra e dá nota 0–100 a cada imóvel do MIX (aba PORTFOLIO) e da
+//    BASE (aba BASE_IMOBZI), pelas 5 dimensões do estudo de inteligência
+//    comercial (necessidade 30, localização 25, financeiro 20, critérios 15,
+//    momento 10), só com os dados que existem. Corta eliminatórios.
+// 3) O MAX escolhe de 3 a 5 entre os 15 melhores (só pelos ids recebidos) e
+//    explica. Regra do Leo: todo imóvel mostra o COD IMOBZI em destaque e o selo
+//    "IMÓVEL DO MIX" (na campanha) ou "IMÓVEL DA BASE" (CRM, fora da campanha).
+// As sugestões ficam na aba SUGESTOES_POS_VISITA.
+var POS_VISITA = { CANDIDATOS: 15, MIN_MIX: 5, MAX_ESCOLHIDOS: 5, BAIRROS_CATALOGO: 250 };
+var ORIGEM_ = { MIX: 'MIX', BASE: 'BASE' };
+var ROTULO_ORIGEM_ = { MIX: 'IMÓVEL DO MIX · na campanha', BASE: 'IMÓVEL DA BASE · fora da campanha' };
+var ABA_SUGESTOES = 'SUGESTOES_POS_VISITA';
+var CAB_SUGESTOES = ['idAgendamento', 'idCadastro', 'sugeridoEm', 'ordem', 'origem', 'codImobzi', 'codigoMix', 'tipo', 'bairro', 'cidade',
+  'quartos', 'suites', 'vagas', 'areaUtil', 'valor', 'nota', 'confianca', 'porQueCombina', 'oQuePodeIncomodar', 'linkAnuncio'];
+
+function normTxt_(s) {
+  return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+}
+function codLimpo_(v) { return String(v == null ? '' : v).replace(/^'/, '').trim(); }
+
+// Agrupa tipos parecidos ("Sobrado" e "Casa em condomínio" são casa).
+function grupoTipo_(t) {
+  var s = normTxt_(t);
+  if (!s) return '';
+  if (/apart|cobertura|flat|kitnet|kitinete|studio|stúdio|loft|duplex|triplex|garden/.test(s)) return 'apartamento';
+  if (/lote|terreno/.test(s)) return 'lote';
+  if (/chacara|fazenda|sitio|rural|haras/.test(s)) return 'rural';
+  if (/sala|loja|galpao|predio|ponto|comercial|escritorio|barracao|deposito|hotel|pousada/.test(s)) return 'comercial';
+  if (/casa|sobrado|residencia|geminad/.test(s)) return 'casa';
+  return s;
+}
+function tipoNoTexto_(texto) {
+  var g = grupoTipo_(texto);
+  return ['apartamento', 'lote', 'rural', 'comercial', 'casa'].indexOf(g) >= 0 ? g : '';
+}
+function numOuNada_(v) { var n = Number(v); return isFinite(n) && n > 0 ? n : null; }
+function primeiroNumero_(v) { var m = String(v == null ? '' : v).match(/\d+/); return m ? Number(m[0]) : null; }
+
+// Lista única de tipos, cidades e bairros que existem (para o MAX escrever a busca com os mesmos nomes).
+function catalogoImoveis_(base, portfolio) {
+  var conta = function (campo) {
+    var m = {};
+    base.forEach(function (i) { var k = String(i[campo] || '').trim(); if (k) m[k] = (m[k] || 0) + 1; });
+    return Object.keys(m).sort(function (a, b) { return m[b] - m[a]; });
+  };
+  return {
+    imoveisNaBase: base.length, imoveisNoMix: (portfolio || []).length,
+    tipos: conta('tipo'), cidades: conta('cidade'), bairros: conta('bairro').slice(0, POS_VISITA.BAIRROS_CATALOGO)
+  };
+}
+
+// Junta MIX e BASE num formato só. Imóvel do mix com COD IMOBZI que está na base
+// usa os dados estruturados da base, mas continua sendo MIX.
+function imoveisParaBusca_(portfolio, base) {
+  var porCod = {};
+  base.forEach(function (b) { porCod[codLimpo_(b.codImobzi)] = b; });
+  var noMix = {};
+  var lista = (portfolio || []).map(function (p) {
+    var cod = codLimpo_(p.codImobzi);
+    var b = cod ? porCod[cod] : null;
+    if (cod) noMix[cod] = true;
+    var f = p.ficha || {};
+    return {
+      id: 'M-' + p.codigo, origem: ORIGEM_.MIX, codigoMix: p.codigo, codImobzi: cod, naBase: !!b,
+      titulo: p.titulo || '', texto: normTxt_([p.titulo, p.descricao, f.destaque].join(' ')),
+      tipo: b ? b.tipo : '', grupo: b ? grupoTipo_(b.tipo) : tipoNoTexto_(p.titulo),
+      bairro: b ? b.bairro : '', cidade: b ? b.cidade : '', condominio: b ? b.condominio : '',
+      quartos: b ? numOuNada_(b.quartos) : primeiroNumero_(f.quartos), suites: b ? numOuNada_(b.suites) : null,
+      vagas: b ? numOuNada_(b.vagas) : numOuNada_(f.vagas), areaUtil: b ? numOuNada_(b.areaUtil) : numOuNada_(f.areaM2),
+      valor: numOuNada_(f.preco) || (b ? numOuNada_(b.valorVenda) : null),
+      estagio: b ? b.estagio : (normTxt_(f.situacao).indexOf('planta') >= 0 ? 'Na planta' : ''),
+      linkAnuncio: b ? b.linkAnuncio : '', foto: b ? b.foto : ''
+    };
+  });
+  base.forEach(function (b) {
+    var cod = codLimpo_(b.codImobzi);
+    if (!cod || noMix[cod]) return;
+    lista.push({
+      id: 'B-' + cod, origem: ORIGEM_.BASE, codigoMix: '', codImobzi: cod, naBase: true,
+      titulo: [b.tipo, b.bairro].filter(String).join(' · '), texto: normTxt_([b.tipo, b.condominio, b.bairro, b.cidade].join(' ')),
+      tipo: b.tipo, grupo: grupoTipo_(b.tipo), bairro: b.bairro, cidade: b.cidade, condominio: b.condominio,
+      quartos: numOuNada_(b.quartos), suites: numOuNada_(b.suites), vagas: numOuNada_(b.vagas), areaUtil: numOuNada_(b.areaUtil),
+      valor: numOuNada_(b.valorVenda), estagio: b.estagio, linkAnuncio: b.linkAnuncio, foto: b.foto
+    });
+  });
+  return lista;
+}
+
+// Nota 0–100 pelas 5 dimensões, só com dados conhecidos. Devolve null se eliminado.
+function notaImovelPosVisita_(im, busca) {
+  var bq = busca || {};
+  var tipos = (bq.tipos || []).map(grupoTipo_).filter(String);
+  var bairros = (bq.bairros || []).map(normTxt_).filter(String);
+  var evitar = (bq.bairrosEvitar || []).map(normTxt_).filter(String);
+  var cidades = (bq.cidades || []).map(normTxt_).filter(String);
+  var bairroIm = normTxt_(im.bairro), cidadeIm = normTxt_(im.cidade);
+  var precoMax = numOuNada_(bq.precoMax), precoMin = numOuNada_(bq.precoMin);
+  var atende = [], atencao = [];
+  // Eliminatórios (só com dado conhecido dos dois lados).
+  if (tipos.length && im.grupo && tipos.indexOf(im.grupo) < 0) return null;
+  if (precoMax && im.valor && im.valor > precoMax * 1.1) return null;
+  if (bq.quartosMin && im.quartos && im.quartos < bq.quartosMin) return null;
+  if (bq.vagasMin && im.vagas && im.vagas < bq.vagasMin) return null;
+  if (bairroIm && evitar.some(function (b) { return bairroIm === b || bairroIm.indexOf(b) >= 0; })) return null;
+  if (cidades.length && cidadeIm && cidades.indexOf(cidadeIm) < 0) return null;
+
+  var dims = [];
+  var dim = function (peso, nota) { if (nota !== null) dims.push([peso, Math.max(0, Math.min(1, nota))]); };
+  // 1) Necessidade e características (30)
+  var nec = [];
+  if (bq.quartosMin && im.quartos) { nec.push(1); atende.push(im.quartos + ' quartos'); }
+  if (bq.suitesMin && im.suites !== null) {
+    if (im.suites >= bq.suitesMin) { nec.push(1); atende.push(im.suites + ' suíte(s)'); } else { nec.push(0.3); atencao.push('menos suítes que o desejado'); }
+  }
+  if (bq.vagasMin && im.vagas) { nec.push(1); atende.push(im.vagas + ' vaga(s)'); }
+  if (bq.areaMin && im.areaUtil) {
+    if (im.areaUtil >= bq.areaMin) { nec.push(1); atende.push(im.areaUtil + ' m²'); } else { nec.push(im.areaUtil / bq.areaMin * 0.7); atencao.push('área menor (' + im.areaUtil + ' m²)'); }
+  }
+  var indis = (bq.indispensaveis || []).map(normTxt_).filter(String);
+  indis.forEach(function (k) { if (im.texto.indexOf(k) >= 0) { nec.push(1); atende.push(k); } });
+  dim(30, nec.length ? nec.reduce(function (s, x) { return s + x; }, 0) / nec.length : null);
+  // 2) Localização (25)
+  var loc = null;
+  if (bairros.length) {
+    if (bairroIm) {
+      if (bairros.some(function (b) { return bairroIm === b || bairroIm.indexOf(b) >= 0 || b.indexOf(bairroIm) >= 0; })) { loc = 1; atende.push('bairro ' + im.bairro); }
+      else { loc = cidades.length && cidades.indexOf(cidadeIm) >= 0 ? 0.4 : 0.25; atencao.push('fora dos bairros citados'); }
+    } else if (bairros.some(function (b) { return im.texto.indexOf(b) >= 0; })) loc = 1;
+  } else if (cidades.length && cidadeIm) loc = 0.7;
+  dim(25, loc);
+  // 3) Condições financeiras (20)
+  var fin = null;
+  if (precoMax && im.valor) {
+    if (im.valor <= precoMax) {
+      fin = precoMin && im.valor < precoMin * 0.85 ? 0.6 : 1;
+      if (fin === 1) atende.push('dentro do orçamento');
+    } else { fin = 0.4; atencao.push('até 10% acima do teto'); }
+  } else if (precoMin && im.valor) fin = im.valor >= precoMin * 0.85 ? 1 : 0.6;
+  dim(20, fin);
+  // 4) Critérios de decisão e preferências (15)
+  var des = (bq.desejaveis || []).map(normTxt_).filter(String);
+  if (des.length) {
+    var hits = des.filter(function (k) { return im.texto.indexOf(k) >= 0; });
+    hits.forEach(function (k) { atende.push(k); });
+    dim(15, hits.length ? Math.min(1, 0.4 + hits.length / des.length) : null);
+  }
+  // 5) Momento de compra (10)
+  if (bq.estagio && bq.estagio !== 'qualquer' && im.estagio) {
+    var pronto = normTxt_(im.estagio) === 'pronto';
+    dim(10, (bq.estagio === 'pronto') === pronto ? 1 : 0.2);
+    if ((bq.estagio === 'pronto') !== pronto) atencao.push('estágio: ' + im.estagio);
+  }
+  var pesoConhecido = dims.reduce(function (s, d) { return s + d[0]; }, 0);
+  var nota = pesoConhecido ? Math.round(dims.reduce(function (s, d) { return s + d[0] * d[1]; }, 0) / pesoConhecido * 100) : 50;
+  var confianca = pesoConhecido >= 70 ? 'alta' : pesoConhecido >= 45 ? 'media' : 'baixa';
+  return { nota: nota, confianca: confianca, pesoConhecido: pesoConhecido, atende: atende.slice(0, 5), atencao: atencao.slice(0, 4) };
+}
+
+// Os melhores candidatos (mix garantido até MIN_MIX), sem o imóvel visitado.
+function candidatosPosVisita_(busca, portfolio, base, r) {
+  var visitadoMix = String(r.imovel || ''), visitadoCod = codLimpo_(r.codImobzi);
+  var todos = imoveisParaBusca_(portfolio, base).filter(function (im) {
+    return im.codigoMix !== visitadoMix && !(visitadoCod && im.codImobzi === visitadoCod);
+  });
+  var aprovados = [];
+  todos.forEach(function (im) {
+    var n = notaImovelPosVisita_(im, busca);
+    if (!n) return;
+    im.nota = n.nota; im.confianca = n.confianca; im.pesoConhecido = n.pesoConhecido; im.atende = n.atende; im.atencao = n.atencao;
+    aprovados.push(im);
+  });
+  var ordenar = function (a, b) { return b.nota - a.nota || b.pesoConhecido - a.pesoConhecido; };
+  aprovados.sort(ordenar);
+  var mix = aprovados.filter(function (x) { return x.origem === ORIGEM_.MIX; }).slice(0, POS_VISITA.MIN_MIX);
+  var resto = aprovados.filter(function (x) { return mix.indexOf(x) < 0; }).slice(0, Math.max(0, POS_VISITA.CANDIDATOS - mix.length));
+  return { candidatos: mix.concat(resto).sort(ordenar), totalAvaliados: todos.length, totalAprovados: aprovados.length };
+}
+
+var PROMPT_ESCOLHA_ = [
+  'Você é o MAX, analista de clientes da Lidder Imóveis. A visita já foi analisada; agora escolha os imóveis que o corretor deve oferecer a seguir.',
+  'Você recebe o perfil atualizado do cliente (cadastro + navegação no site + visita), a busca usada e uma lista de CANDIDATOS já filtrados e com nota 0–100 calculada pelo sistema.',
+  'Cada candidato tem origem MIX (imóvel da campanha, que o cliente pode ter visto no site) ou BASE (imóvel do CRM da imobiliária, fora da campanha, que o cliente ainda não viu).',
+  '',
+  'Regras:',
+  'a) Escolha de 3 a 5 imóveis, SÓ pelos ids recebidos. Se houver menos de 3 candidatos que façam sentido, escolha menos. Nunca invente imóvel nem dado.',
+  'b) A nota é um ponto de partida, não a resposta: priorize o que resolve o que a visita revelou (objeções, o que agradou, quem decide).',
+  'c) Ordem = a ordem em que o corretor deve oferecer. Diga por que combina com ESTE cliente, o que pode incomodar e como apresentar (uma frase prática).',
+  'd) Para imóvel da BASE, lembre que o cliente não o conhece; para imóvel do MIX, ele pode já ter visto no site.',
+  'e) naoOferecer: até 3 linhas sobre tipos, faixas ou bairros que o corretor NÃO deve oferecer agora e por quê, com base na visita.',
+  'f) Português do Brasil, frases curtas, sem jargão, sem pressa ou urgência falsa. O cliente aparece como [nome].'
+].join('\n');
+
+var SCHEMA_ESCOLHA_ = {
+  type: 'object', additionalProperties: false, required: ['escolhidos', 'naoOferecer'],
+  properties: {
+    escolhidos: {
+      type: 'array',
+      items: {
+        type: 'object', additionalProperties: false, required: ['id', 'porQueCombina', 'oQuePodeIncomodar', 'comoApresentar'],
+        properties: { id: { type: 'string' }, porQueCombina: { type: 'string' }, oQuePodeIncomodar: { type: 'string' }, comoApresentar: { type: 'string' } }
+      }
+    },
+    naoOferecer: { type: 'array', items: { type: 'string' } }
+  }
+};
+
+function chamarOpenAIEscolha_(entrada) {
+  var props = PropertiesService.getScriptProperties();
+  var chave = props.getProperty('OPENAI_API_KEY');
+  if (!chave) throw new Error('OPENAI_API_KEY não configurada nas Propriedades do script.');
+  var modelo = (props.getProperty('OPENAI_MODEL') || '').trim() || IA.MODELO_PADRAO;
+  var resp = UrlFetchApp.fetch(IA.URL, {
+    method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + chave }, muteHttpExceptions: true,
+    payload: JSON.stringify({
+      model: modelo,
+      messages: [
+        { role: 'system', content: PROMPT_ESCOLHA_ },
+        { role: 'user', content: 'Cliente e candidatos (JSON):\n' + JSON.stringify(entrada, null, 2) }
+      ],
+      response_format: { type: 'json_schema', json_schema: { name: 'escolha_imoveis', strict: true, schema: SCHEMA_ESCOLHA_ } }
+    })
+  });
+  var corpo = resp.getContentText();
+  if (resp.getResponseCode() !== 200) {
+    var det; try { det = JSON.parse(corpo).error.message; } catch (e) { det = corpo.slice(0, 200); }
+    throw new Error('OpenAI (escolha) HTTP ' + resp.getResponseCode() + ': ' + det);
+  }
+  var msg = JSON.parse(corpo).choices[0].message;
+  if (msg.refusal) throw new Error('OpenAI recusou: ' + msg.refusal);
+  return JSON.parse(msg.content);
+}
+
+function candidatoParaIA_(im) {
+  return {
+    id: im.id, origem: im.origem, codImobzi: im.codImobzi || 'não informado', titulo: mascararContatosImovel_(im.titulo),
+    tipo: im.tipo || null, bairro: im.bairro || null, cidade: im.cidade || null, condominio: im.condominio || null,
+    quartos: im.quartos, suites: im.suites, vagas: im.vagas, areaUtilM2: im.areaUtil, valor: im.valor, estagio: im.estagio || null,
+    descricao: im.origem === ORIGEM_.MIX ? mascararContatosImovel_(im.texto).slice(0, 600) : undefined,
+    notaDoSistema: im.nota, confiancaDaNota: im.confianca, atende: im.atende, pontosDeAtencao: im.atencao
+  };
+}
+
+// Roda a busca + escolha e grava em a.imoveisSugeridos, a.naoOferecer e a.buscaResumo.
+function sugerirImoveisPosVisita_(a, r, portfolio) {
+  var base = lerBaseImobzi_();
+  var st = statusBaseImobzi_();
+  var res = candidatosPosVisita_(a.busca, portfolio, base, r);
+  a.buscaResumo = {
+    imoveisNaBase: base.length, imoveisNoMix: (portfolio || []).length, avaliados: res.totalAvaliados,
+    passaramNoFiltro: res.totalAprovados, candidatos: res.candidatos.length, baseAtualizadaEm: st.ultimaSync || ''
+  };
+  a.imoveisSugeridos = []; a.naoOferecer = [];
+  if (!res.candidatos.length) return a;
+  var escolha = chamarOpenAIEscolha_({
+    cliente: {
+      resumo: a.resumo, temperatura: a.temperatura.nivel, perfilAtualizado: a.perfilAtualizado,
+      objecoes: a.objecoes.map(function (o) { return o.tipo + ': ' + o.oQueApareceu + (o.eliminatoria ? ' (eliminatória)' : ''); }),
+      agradou: a.agradou, desagradou: a.desagradou
+    },
+    busca: a.busca,
+    candidatos: res.candidatos.map(candidatoParaIA_)
+  });
+  var porId = {};
+  res.candidatos.forEach(function (im) { porId[im.id] = im; });
+  var vistos = {};
+  (escolha.escolhidos || []).forEach(function (x) {
+    var im = porId[String(x.id || '').trim()];
+    if (!im || vistos[im.id] || a.imoveisSugeridos.length >= POS_VISITA.MAX_ESCOLHIDOS) return;
+    vistos[im.id] = true;
+    a.imoveisSugeridos.push({
+      ordem: a.imoveisSugeridos.length + 1, origem: im.origem, codImobzi: im.codImobzi, codigoMix: im.codigoMix,
+      titulo: im.titulo, tipo: im.tipo, bairro: im.bairro, cidade: im.cidade, condominio: im.condominio,
+      quartos: im.quartos, suites: im.suites, vagas: im.vagas, areaUtil: im.areaUtil, valor: im.valor, estagio: im.estagio,
+      linkAnuncio: im.linkAnuncio, nota: im.nota, confianca: im.confianca,
+      porQueCombina: x.porQueCombina, oQuePodeIncomodar: x.oQuePodeIncomodar, comoApresentar: x.comoApresentar
+    });
+  });
+  a.naoOferecer = (escolha.naoOferecer || []).filter(String).slice(0, 3);
+  return a;
+}
+
+function abaSugestoes_() {
+  var ss = planilha_();
+  var aba = ss.getSheetByName(ABA_SUGESTOES);
+  if (!aba) {
+    aba = ss.insertSheet(ABA_SUGESTOES);
+    aba.getRange(1, 1, 1, CAB_SUGESTOES.length).setValues([CAB_SUGESTOES])
+      .setFontWeight('bold').setBackground('#1e3a8a').setFontColor('#ffffff');
+    aba.setFrozenRows(1);
+  }
+  return aba;
+}
+
+// Uma linha por imóvel sugerido. Refazer a análise troca as linhas daquela visita.
+function gravarSugestoes_(r, a) {
+  var aba = abaSugestoes_();
+  var ultima = aba.getLastRow();
+  if (ultima > 1) {
+    var ids = aba.getRange(2, 1, ultima - 1, 1).getValues();
+    for (var i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === String(r.idAgendamento)) aba.deleteRow(i + 2);
+  }
+  if (!a.imoveisSugeridos || !a.imoveisSugeridos.length) return;
+  var agora = dataHora_(new Date());
+  var linhas = a.imoveisSugeridos.map(function (s) {
+    return [r.idAgendamento, r.idCadastro || '', agora, s.ordem, s.origem, s.codImobzi ? "'" + s.codImobzi : '', s.codigoMix || '', s.tipo || '',
+      s.bairro || '', s.cidade || '', s.quartos || '', s.suites || '', s.vagas || '', s.areaUtil || '', s.valor || '', s.nota, s.confianca,
+      s.porQueCombina, s.oQuePodeIncomodar, s.linkAnuncio || ''].map(function (v, j) { return j === 5 ? v : celulaSegura_(v); });
+  });
+  aba.getRange(aba.getLastRow() + 1, 1, linhas.length, CAB_SUGESTOES.length).setValues(linhas);
+}
+
+function reaisTexto_(v) { return v ? 'R$ ' + Math.round(v).toLocaleString('pt-BR') : 'preço não informado'; }
+
+// Linha de ficha: tipo · bairro, cidade · 3 qts (1 suíte) · 2 vagas · 90 m² · R$ 500.000
+function fichaSugestao_(s) {
+  var partes = [];
+  if (s.tipo) partes.push(s.tipo);
+  var local = [s.bairro, s.cidade].filter(String).join(', ');
+  if (local) partes.push(local);
+  if (s.condominio) partes.push(s.condominio);
+  if (s.quartos) partes.push(s.quartos + ' qts' + (s.suites ? ' (' + s.suites + ' suíte' + (s.suites > 1 ? 's' : '') + ')' : ''));
+  if (s.vagas) partes.push(s.vagas + ' vaga' + (s.vagas > 1 ? 's' : ''));
+  if (s.areaUtil) partes.push(s.areaUtil + ' m²');
+  if (s.estagio) partes.push(s.estagio);
+  partes.push(reaisTexto_(s.valor));
+  return partes.join(' · ');
+}
+
+// Selo de código Imobzi (sempre visível; avisa quando falta no MIX).
+function seloCodImobzi_(cod, emEmail) {
+  var e = escaparHtml_;
+  var txt = cod ? 'COD IMOBZI ' + e(cod) : 'COD IMOBZI NÃO INFORMADO';
+  var cor = cod ? '#0b1f3a' : '#a3342a';
+  return '<span style="display:inline-block;background:' + cor + ';color:#fff;font-weight:bold;font-size:' + (emEmail ? '13px' : '11pt') +
+    ';letter-spacing:.5px;padding:3px 9px;border-radius:4px;">' + txt + '</span>';
+}
+function seloOrigem_(origem, emEmail) {
+  var mix = origem === ORIGEM_.MIX;
+  return '<span style="display:inline-block;background:' + (mix ? '#fdf3e1' : '#eaf1ff') + ';color:' + (mix ? '#8a5a14' : '#1f5fd6') +
+    ';border:1px solid ' + (mix ? '#c8963e' : '#9db8f0') + ';font-weight:bold;font-size:' + (emEmail ? '11px' : '8.5pt') +
+    ';padding:2px 7px;border-radius:3px;">' + ROTULO_ORIGEM_[origem] + '</span>';
+}
+
+function htmlSugestoesPdf_(a) {
+  var e = escaparHtml_;
+  var br = a.buscaResumo || {};
+  var legenda = '<p style="margin:0 0 8px;font-size:9.5pt;color:#5b6b82;">' + seloOrigem_(ORIGEM_.MIX) + ' está na campanha (o cliente pode ter visto no site). ' +
+    seloOrigem_(ORIGEM_.BASE) + ' vem do CRM, o cliente ainda não conhece.</p>';
+  var cards = (a.imoveisSugeridos || []).map(function (s) {
+    return '<div class="insight"><div style="margin-bottom:4px;">' + seloCodImobzi_(s.codImobzi) + ' ' + seloOrigem_(s.origem) +
+      ' <span class="conf">nota ' + s.nota + '/100 · ' + e(ROTULO_CONF_[s.confianca] || '') + '</span></div>' +
+      '<div class="t">' + s.ordem + 'º · ' + e(s.titulo || s.tipo || '') + (s.codigoMix ? ' <span style="font-weight:normal;color:#5b6b82;">(mix ' + e(s.codigoMix) + ')</span>' : '') + '</div>' +
+      '<div class="l">' + e(fichaSugestao_(s)) + '</div>' +
+      '<div class="l"><b>Por que combina:</b> ' + e(s.porQueCombina) + '</div>' +
+      '<div class="l"><b>Pode incomodar:</b> ' + e(s.oQuePodeIncomodar) + '</div>' +
+      '<div class="u"><b>Como apresentar:</b> ' + e(s.comoApresentar) + '</div>' +
+      (s.linkAnuncio ? '<div class="l"><a href="' + e(s.linkAnuncio) + '">Ver anúncio</a></div>' : '') + '</div>';
+  }).join('');
+  var vazio = '<p class="vazio">' + (br.imoveisNaBase ? 'Nenhum imóvel do mix ou da base passou na busca deste cliente.' :
+    'A base do Imobzi ainda não foi copiada; só o mix foi consultado e nenhum imóvel passou na busca.') + '</p>';
+  var nao = (a.naoOferecer || []).length ? '<div class="k">Não oferecer agora</div><ul>' + a.naoOferecer.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul>' : '';
+  var rodape = '<p style="margin:6px 0 0;font-size:8.5pt;color:#8a97a9;">Busca: ' + e(resumoBusca_(a.busca)) + '. Avaliados ' + (br.avaliados || 0) +
+    ' imóveis (' + (br.imoveisNoMix || 0) + ' do mix, ' + (br.imoveisNaBase || 0) + ' da base' + (br.baseAtualizadaEm ? ', base de ' + e(br.baseAtualizadaEm) : '') +
+    '); ' + (br.passaramNoFiltro || 0) + ' passaram no filtro.</p>';
+  return legenda + (cards || vazio) + nao + rodape;
+}
+
+function resumoBusca_(b) {
+  b = b || {};
+  var p = [];
+  if ((b.tipos || []).length) p.push(b.tipos.join('/'));
+  if ((b.bairros || []).length) p.push('bairros ' + b.bairros.slice(0, 6).join(', '));
+  else if ((b.cidades || []).length) p.push(b.cidades.join(', '));
+  if (b.precoMax) p.push('até ' + reaisTexto_(b.precoMax));
+  if (b.quartosMin) p.push(b.quartosMin + '+ quartos');
+  if (b.suitesMin) p.push(b.suitesMin + '+ suítes');
+  if (b.vagasMin) p.push(b.vagasMin + '+ vagas');
+  if (b.areaMin) p.push(b.areaMin + '+ m²');
+  if (b.estagio && b.estagio !== 'qualquer') p.push(b.estagio);
+  return p.length ? p.join(' · ') : 'sem critérios claros';
+}
+
+function htmlSugestoesEmail_(a) {
+  var e = escaparHtml_;
+  var l = a.imoveisSugeridos || [];
+  if (!l.length) return '';
+  return '<p style="margin:0 0 6px;"><b>Imóveis para oferecer agora</b></p>' + l.map(function (s) {
+    return '<div style="border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;margin:0 0 8px;">' +
+      '<div style="margin-bottom:4px;">' + seloCodImobzi_(s.codImobzi, true) + ' ' + seloOrigem_(s.origem, true) + '</div>' +
+      '<div style="font-size:13px;color:#334155;"><b>' + s.ordem + 'º</b> ' + e(fichaSugestao_(s)) + '</div>' +
+      '<div style="font-size:13px;color:#334155;margin-top:2px;">' + e(s.porQueCombina) + '</div></div>';
+  }).join('');
+}
+
+// Pelo editor: mostra no registro a busca e os candidatos do último relatório já analisado (não chama a IA).
+function preverBuscaPosVisita() {
+  var todos = lerRelatorios_().filter(function (x) { return x.analise; });
+  if (!todos.length) { Logger.log('Nenhuma visita analisada ainda.'); return; }
+  var r = todos[todos.length - 1];
+  var a; try { a = JSON.parse(r.analise); } catch (e) { Logger.log('Análise ilegível.'); return; }
+  if (!a.busca) { Logger.log('Essa análise é anterior à busca na base (refaça com refazerUltimaAnaliseVisita).'); return; }
+  var res = candidatosPosVisita_(a.busca, portfolioParaIA_(), lerBaseImobzi_(), r);
+  Logger.log('Busca: ' + resumoBusca_(a.busca));
+  Logger.log('Avaliados: ' + res.totalAvaliados + ' · passaram: ' + res.totalAprovados);
+  res.candidatos.forEach(function (im) {
+    Logger.log(im.nota + ' · ' + im.origem + ' · COD IMOBZI ' + (im.codImobzi || '—') + ' · ' + fichaSugestao_(im) + ' · ' + im.atende.join(', '));
+  });
 }
 
 function json_(obj) {
