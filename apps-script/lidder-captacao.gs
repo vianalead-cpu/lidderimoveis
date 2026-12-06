@@ -121,6 +121,8 @@
 //   busca, filtra e dá nota a MIX + BASE e o MAX escolhe 3 a 5 imóveis; cada
 //   um com COD IMOBZI em destaque e selo IMÓVEL DO MIX / IMÓVEL DA BASE. Aba
 //   SUGESTOES_POS_VISITA. No editor: preverBuscaPosVisita.
+//   Melhorias (seção MELHORIAS DO PÓS-VISITA): botões Vou oferecer / Não serve
+//   (/oferta/), seleção para o cliente (/selecao/) e alerta de imóvel novo no CRM.
 //
 // TESTE DIÁRIO (7h): confere site, URL/versão do Apps Script, página do
 //   anúncio, horários livres e fila de cadastros; manda e-mail se algo falhar.
@@ -172,7 +174,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-06.3';
+var VERSAO_CODIGO = '2026-12-06.4';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -309,6 +311,15 @@ function doPost(e) {
   if (String(d.acao || '').indexOf('relatorio_') === 0) {
     try { return json_(rotaRelatorio_(d)); }
     catch (err) { console.error('Falha no relatório: ' + (err && err.message || err)); return json_({ ok: false, erro: 'erro_interno' }); }
+  }
+  // Pós-visita: corretor marca Vou oferecer / Não serve (/oferta/) e cliente vê a seleção (/selecao/).
+  if (String(d.acao || '').indexOf('oferta_') === 0) {
+    try { return json_(rotaOferta_(d)); }
+    catch (err) { console.error('Falha na oferta: ' + (err && err.message || err)); return json_({ ok: false, erro: 'erro_interno' }); }
+  }
+  if (String(d.acao || '').indexOf('selecao_') === 0) {
+    try { return json_(rotaSelecao_(d)); }
+    catch (err) { console.error('Falha na seleção: ' + (err && err.message || err)); return json_({ ok: false, erro: 'erro_interno' }); }
   }
   // Site pede o dossiê logo depois do "ok" do cadastro (mesma chaveEnvio).
   if (d.acao === 'dossie') {
@@ -1841,7 +1852,15 @@ function sincronizarBaseImobzi_(opcoes) {
       if (Date.now() - agoraMs > orcamento) return { status: 'parcial', paginas: paginas, vistos: vistos };
       Utilities.sleep(300);
     }
+    var antes = {};
+    lerBaseImobzi_().forEach(function (b) { antes[codLimpo_(b.codImobzi)] = true; });
     var total = trocarBaseImobzi_(nova);
+    if (Object.keys(antes).length) { // 1ª cópia não gera alerta
+      try {
+        var novos = lerBaseImobzi_().filter(function (b) { return !antes[codLimpo_(b.codImobzi)]; });
+        if (novos.length) alertarImoveisNovos_(novos);
+      } catch (e) { console.error('Alerta de imóvel novo: ' + e); }
+    }
     props.setProperties({
       IMOBZI_SYNC_EM_CURSO: '', IMOBZI_SYNC_CURSOR: '', IMOBZI_ULTIMA_SYNC: String(Date.now()),
       IMOBZI_ULTIMA_SYNC_TOTAL: String(total), IMOBZI_ULTIMA_SYNC_VISTOS: String(vistos), IMOBZI_ULTIMO_ERRO: ''
@@ -4824,7 +4843,9 @@ var ORIGEM_ = { MIX: 'MIX', BASE: 'BASE' };
 var ROTULO_ORIGEM_ = { MIX: 'IMÓVEL DO MIX · na campanha', BASE: 'IMÓVEL DA BASE · fora da campanha' };
 var ABA_SUGESTOES = 'SUGESTOES_POS_VISITA';
 var CAB_SUGESTOES = ['idAgendamento', 'idCadastro', 'sugeridoEm', 'ordem', 'origem', 'codImobzi', 'codigoMix', 'tipo', 'bairro', 'cidade',
-  'quartos', 'suites', 'vagas', 'areaUtil', 'valor', 'nota', 'confianca', 'porQueCombina', 'oQuePodeIncomodar', 'linkAnuncio'];
+  'quartos', 'suites', 'vagas', 'areaUtil', 'valor', 'nota', 'confianca', 'porQueCombina', 'oQuePodeIncomodar', 'linkAnuncio',
+  'chaveOferta', 'chaveSelecao', 'fonte', 'titulo', 'foto', 'respostaCorretor', 'motivoCorretor', 'respondidoEm',
+  'clienteAbriuEm', 'reacaoCliente', 'reacaoEm', 'clienteQuerVisitar', 'querVisitarEm'];
 
 function normTxt_(s) {
   return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
@@ -4882,7 +4903,7 @@ function imoveisParaBusca_(portfolio, base) {
       vagas: b ? numOuNada_(b.vagas) : numOuNada_(f.vagas), areaUtil: b ? numOuNada_(b.areaUtil) : numOuNada_(f.areaM2),
       valor: numOuNada_(f.preco) || (b ? numOuNada_(b.valorVenda) : null),
       estagio: b ? b.estagio : (normTxt_(f.situacao).indexOf('planta') >= 0 ? 'Na planta' : ''),
-      linkAnuncio: b ? b.linkAnuncio : '', foto: b ? b.foto : ''
+      linkAnuncio: (b && b.linkAnuncio) || p.link || '', foto: p.foto || (b ? b.foto : '')
     };
   });
   base.forEach(function (b) {
@@ -5000,6 +5021,7 @@ var PROMPT_ESCOLHA_ = [
   'c) Ordem = a ordem em que o corretor deve oferecer. Diga por que combina com ESTE cliente, o que pode incomodar e como apresentar (uma frase prática).',
   'd) Para imóvel da BASE, lembre que o cliente não o conhece; para imóvel do MIX, ele pode já ter visto no site.',
   'e) naoOferecer: até 3 linhas sobre tipos, faixas ou bairros que o corretor NÃO deve oferecer agora e por quê, com base na visita.',
+  '   imoveisJaOferecidos mostra o que já foi oferecido antes, o que o corretor achou e a reação do cliente: aprenda com isso (o que ele não curtiu não volta).',
   'f) Português do Brasil, frases curtas, sem jargão, sem pressa ou urgência falsa. O cliente aparece como [nome].'
 ].join('\n');
 
@@ -5057,7 +5079,22 @@ function candidatoParaIA_(im) {
 function sugerirImoveisPosVisita_(a, r, portfolio) {
   var base = lerBaseImobzi_();
   var st = statusBaseImobzi_();
+  // Foto (1ª do ADM) e link do site para os imóveis do mix.
+  var extra = {};
+  try {
+    listarPortfolio_().forEach(function (im) {
+      extra[String(im.idImovel)] = { foto: (im.fotos || [])[0] || '', link: CONFIG.SITE + (im.papel === PAPEIS.ISCA ? '/?id=' + encodeURIComponent(im.idImovel) : '/agendar/') };
+    });
+  } catch (e) { /* segue sem fotos */ }
+  portfolio = (portfolio || []).map(function (p) {
+    var x = extra[p.codigo] || {};
+    var o = {}; Object.keys(p).forEach(function (k) { o[k] = p[k]; });
+    o.foto = x.foto || ''; o.link = x.link || '';
+    return o;
+  });
   var res = candidatosPosVisita_(a.busca, portfolio, base, r);
+  var recusados = codigosRecusados_(r.idCadastro);
+  res.candidatos = res.candidatos.filter(function (im) { return !recusados[im.id] && !(im.codImobzi && recusados['B-' + im.codImobzi]); });
   a.buscaResumo = {
     imoveisNaBase: base.length, imoveisNoMix: (portfolio || []).length, avaliados: res.totalAvaliados,
     passaramNoFiltro: res.totalAprovados, candidatos: res.candidatos.length, baseAtualizadaEm: st.ultimaSync || ''
@@ -5071,6 +5108,7 @@ function sugerirImoveisPosVisita_(a, r, portfolio) {
       agradou: a.agradou, desagradou: a.desagradou
     },
     busca: a.busca,
+    imoveisJaOferecidos: historicoOfertas_(r.idCadastro, r.idAgendamento),
     candidatos: res.candidatos.map(candidatoParaIA_)
   });
   var porId = {};
@@ -5084,11 +5122,12 @@ function sugerirImoveisPosVisita_(a, r, portfolio) {
       ordem: a.imoveisSugeridos.length + 1, origem: im.origem, codImobzi: im.codImobzi, codigoMix: im.codigoMix,
       titulo: im.titulo, tipo: im.tipo, bairro: im.bairro, cidade: im.cidade, condominio: im.condominio,
       quartos: im.quartos, suites: im.suites, vagas: im.vagas, areaUtil: im.areaUtil, valor: im.valor, estagio: im.estagio,
-      linkAnuncio: im.linkAnuncio, nota: im.nota, confianca: im.confianca,
+      linkAnuncio: im.linkAnuncio, foto: im.foto, nota: im.nota, confianca: im.confianca,
       porQueCombina: x.porQueCombina, oQuePodeIncomodar: x.oQuePodeIncomodar, comoApresentar: x.comoApresentar
     });
   });
   a.naoOferecer = (escolha.naoOferecer || []).filter(String).slice(0, 3);
+  if (a.imoveisSugeridos.length) { a.chaveOferta = novaChaveRelatorio_(); a.chaveSelecao = novaChaveRelatorio_(); }
   return a;
 }
 
@@ -5100,6 +5139,9 @@ function abaSugestoes_() {
     aba.getRange(1, 1, 1, CAB_SUGESTOES.length).setValues([CAB_SUGESTOES])
       .setFontWeight('bold').setBackground('#1e3a8a').setFontColor('#ffffff');
     aba.setFrozenRows(1);
+  } else if (aba.getLastColumn() < CAB_SUGESTOES.length) {
+    if (aba.getMaxColumns() < CAB_SUGESTOES.length) aba.insertColumnsAfter(aba.getMaxColumns(), CAB_SUGESTOES.length - aba.getMaxColumns());
+    aba.getRange(1, 1, 1, CAB_SUGESTOES.length).setValues([CAB_SUGESTOES]);
   }
   return aba;
 }
@@ -5114,12 +5156,22 @@ function gravarSugestoes_(r, a) {
   }
   if (!a.imoveisSugeridos || !a.imoveisSugeridos.length) return;
   var agora = dataHora_(new Date());
-  var linhas = a.imoveisSugeridos.map(function (s) {
-    return [r.idAgendamento, r.idCadastro || '', agora, s.ordem, s.origem, s.codImobzi ? "'" + s.codImobzi : '', s.codigoMix || '', s.tipo || '',
-      s.bairro || '', s.cidade || '', s.quartos || '', s.suites || '', s.vagas || '', s.areaUtil || '', s.valor || '', s.nota, s.confianca,
-      s.porQueCombina, s.oQuePodeIncomodar, s.linkAnuncio || ''].map(function (v, j) { return j === 5 ? v : celulaSegura_(v); });
-  });
+  var linhas = a.imoveisSugeridos.map(function (s) { return linhaSugestao_(r, s, a.chaveOferta, a.chaveSelecao, 'DOSSIE', agora); });
   aba.getRange(aba.getLastRow() + 1, 1, linhas.length, CAB_SUGESTOES.length).setValues(linhas);
+}
+
+function linhaSugestao_(r, s, chaveOferta, chaveSelecao, fonte, agora) {
+  var o = {
+    idAgendamento: r.idAgendamento, idCadastro: r.idCadastro || '', sugeridoEm: agora, ordem: s.ordem, origem: s.origem,
+    codigoMix: s.codigoMix || '', tipo: s.tipo || '', bairro: s.bairro || '', cidade: s.cidade || '', quartos: s.quartos || '',
+    suites: s.suites || '', vagas: s.vagas || '', areaUtil: s.areaUtil || '', valor: s.valor || '', nota: s.nota, confianca: s.confianca || '',
+    porQueCombina: s.porQueCombina || '', oQuePodeIncomodar: s.oQuePodeIncomodar || '', linkAnuncio: s.linkAnuncio || '',
+    chaveOferta: chaveOferta || '', chaveSelecao: chaveSelecao || '', fonte: fonte, titulo: s.titulo || '', foto: s.foto || ''
+  };
+  return CAB_SUGESTOES.map(function (c) {
+    if (c === 'codImobzi') return s.codImobzi ? "'" + s.codImobzi : '';
+    return celulaSegura_(o[c] === undefined ? '' : o[c]);
+  });
 }
 
 function reaisTexto_(v) { return v ? 'R$ ' + Math.round(v).toLocaleString('pt-BR') : 'preço não informado'; }
@@ -5175,7 +5227,8 @@ function htmlSugestoesPdf_(a) {
   var rodape = '<p style="margin:6px 0 0;font-size:8.5pt;color:#8a97a9;">Busca: ' + e(resumoBusca_(a.busca)) + '. Avaliados ' + (br.avaliados || 0) +
     ' imóveis (' + (br.imoveisNoMix || 0) + ' do mix, ' + (br.imoveisNaBase || 0) + ' da base' + (br.baseAtualizadaEm ? ', base de ' + e(br.baseAtualizadaEm) : '') +
     '); ' + (br.passaramNoFiltro || 0) + ' passaram no filtro.</p>';
-  return legenda + (cards || vazio) + nao + rodape;
+  var marcar = a.chaveOferta ? '<p style="margin:0 0 8px;font-size:9.5pt;"><b>Marque cada imóvel:</b> <a href="' + e(linkOferta_(a.chaveOferta)) + '">Vou oferecer / Não serve</a> · a seleção para o cliente sai dos marcados com "Vou oferecer".</p>' : '';
+  return legenda + marcar + (cards || vazio) + nao + rodape;
 }
 
 function resumoBusca_(b) {
@@ -5201,8 +5254,12 @@ function htmlSugestoesEmail_(a) {
     return '<div style="border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;margin:0 0 8px;">' +
       '<div style="margin-bottom:4px;">' + seloCodImobzi_(s.codImobzi, true) + ' ' + seloOrigem_(s.origem, true) + '</div>' +
       '<div style="font-size:13px;color:#334155;"><b>' + s.ordem + 'º</b> ' + e(fichaSugestao_(s)) + '</div>' +
-      '<div style="font-size:13px;color:#334155;margin-top:2px;">' + e(s.porQueCombina) + '</div></div>';
-  }).join('');
+      '<div style="font-size:13px;color:#334155;margin-top:2px;">' + e(s.porQueCombina) + '</div>' +
+      (a.chaveOferta ? '<a href="' + e(linkOferta_(a.chaveOferta, s.ordem, 'sim')) + '" style="display:inline-block;background:#1f9d63;color:#fff;font-weight:bold;text-decoration:none;padding:7px 12px;border-radius:6px;font-size:13px;margin:6px 6px 0 0;">✓ Vou oferecer</a>' +
+        '<a href="' + e(linkOferta_(a.chaveOferta, s.ordem, 'nao')) + '" style="display:inline-block;background:#fff;color:#c0392b;border:1.5px solid #c0392b;font-weight:bold;text-decoration:none;padding:6px 12px;border-radius:6px;font-size:13px;margin:6px 0 0;">✕ Não serve</a>' : '') +
+      '</div>';
+  }).join('') +
+  (a.chaveOferta ? '<p style="font-size:12px;color:#64748b;margin:0 0 12px;">Marque "Vou oferecer" e a página monta a <b>seleção para o cliente</b>, com o link pronto para mandar no WhatsApp.</p>' : '');
 }
 
 // Pelo editor: mostra no registro a busca e os candidatos do último relatório já analisado (não chama a IA).
@@ -5218,6 +5275,307 @@ function preverBuscaPosVisita() {
   res.candidatos.forEach(function (im) {
     Logger.log(im.nota + ' · ' + im.origem + ' · COD IMOBZI ' + (im.codImobzi || '—') + ' · ' + fichaSugestao_(im) + ' · ' + im.atende.join(', '));
   });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MELHORIAS DO PÓS-VISITA: VOU OFERECER / NÃO SERVE, SELEÇÃO PARA O CLIENTE,
+// ALERTA DE IMÓVEL NOVO NO CRM
+// ═══════════════════════════════════════════════════════════════
+// • Cada visita analisada ganha duas chaves (aba SUGESTOES_POS_VISITA):
+//   chaveOferta → página do corretor /oferta/?k=… (marca "Vou oferecer" ou
+//   "Não serve" + motivo, em cada imóvel; 1 toque na página confirma, por causa
+//   de antivírus que abrem links); chaveSelecao → página do cliente
+//   /selecao/?k=… só com os imóveis marcados "Vou oferecer" (fotos, ficha,
+//   Cód. Imobzi, Amei/Gostei/Não curti e "Quero visitar"). Amei ou Quero
+//   visitar → aviso por e-mail ao corretor.
+// • "Não serve" e "Não curti" não voltam a ser sugeridos para o mesmo cliente,
+//   e o MAX recebe esse histórico na próxima análise.
+// • Alerta: quando a cópia da base Imobzi traz imóvel NOVO, ele é comparado
+//   com a busca dos clientes analisados nos últimos 60 dias (menos os frios).
+//   Nota ≥ 75 → entra na lista de sugestões daquela visita (fonte ALERTA) e o
+//   corretor recebe um e-mail com o COD IMOBZI e os botões.
+var OFERTA = {
+  MOTIVOS: ['Preço', 'Localização', 'Tamanho ou planta', 'Cliente já descartou', 'Imóvel indisponível', 'Outro'],
+  REACOES: ['Amei!', 'Gostei', 'Não curti'],
+  ALERTA_DIAS: 60, ALERTA_NOTA_MIN: 75, ALERTA_PESO_MIN: 45, ALERTA_POR_CLIENTE: 3, ALERTA_MAX: 50
+};
+var RESP_OFERTA = { SIM: 'VOU_OFERECER', NAO: 'NAO_SERVE' };
+
+function lerSugestoes_() {
+  var aba = abaSugestoes_();
+  var ultima = aba.getLastRow();
+  if (ultima < 2) return [];
+  return aba.getRange(2, 1, ultima - 1, CAB_SUGESTOES.length).getValues().map(function (r, i) {
+    var o = { _linha: i + 2 };
+    CAB_SUGESTOES.forEach(function (c, j) { o[c] = r[j] instanceof Date ? dataHora_(r[j]) : r[j]; });
+    o.codImobzi = codLimpo_(o.codImobzi);
+    return o;
+  }).filter(function (o) { return o.idAgendamento; });
+}
+
+function gravarCamposSugestao_(linha, campos) {
+  var aba = abaSugestoes_();
+  Object.keys(campos).forEach(function (col) {
+    var j = CAB_SUGESTOES.indexOf(col);
+    if (j >= 0) aba.getRange(linha, j + 1).setValue(celulaSegura_(campos[col]));
+  });
+}
+
+// Códigos que o corretor marcou "Não serve" ou que o cliente "Não curtiu" (não sugerir de novo).
+function codigosRecusados_(idCadastro) {
+  var m = {};
+  if (!idCadastro) return m;
+  try {
+    lerSugestoes_().forEach(function (s) {
+      if (String(s.idCadastro) !== String(idCadastro)) return;
+      if (s.respostaCorretor === RESP_OFERTA.NAO || s.reacaoCliente === 'Não curti') {
+        if (s.codImobzi) m['B-' + s.codImobzi] = true;
+        if (s.codigoMix) m['M-' + s.codigoMix] = true;
+      }
+    });
+  } catch (e) { /* aba ainda não existe */ }
+  return m;
+}
+
+// Histórico de ofertas do cliente para o MAX (visitas anteriores).
+function historicoOfertas_(idCadastro, idAgendamento) {
+  if (!idCadastro) return [];
+  try {
+    return lerSugestoes_().filter(function (s) {
+      return String(s.idCadastro) === String(idCadastro) && String(s.idAgendamento) !== String(idAgendamento);
+    }).slice(-15).map(function (s) {
+      return {
+        codImobzi: s.codImobzi || 'não informado', origem: s.origem, ficha: fichaSugestao_(s),
+        corretor: s.respostaCorretor === RESP_OFERTA.SIM ? 'vai oferecer' : s.respostaCorretor === RESP_OFERTA.NAO ? 'não serve: ' + (s.motivoCorretor || 'sem motivo') : 'não marcou',
+        cliente: s.reacaoCliente || (s.clienteQuerVisitar === 'SIM' ? 'quer visitar' : 'sem reação')
+      };
+    });
+  } catch (e) { return []; }
+}
+
+function sugestoesPorChave_(campo, chave) {
+  chave = String(chave || '');
+  if (!/^[a-f0-9]{32,64}$/.test(chave)) return [];
+  return lerSugestoes_().filter(function (s) { return String(s[campo]) === chave; })
+    .sort(function (a, b) { return Number(a.ordem) - Number(b.ordem); });
+}
+
+function itemOferta_(s) {
+  return {
+    ordem: Number(s.ordem), origem: s.origem, fonte: s.fonte || 'DOSSIE', codImobzi: s.codImobzi, codigoMix: s.codigoMix || '',
+    titulo: s.titulo || '', ficha: fichaSugestao_(s), foto: s.foto || '', linkAnuncio: s.linkAnuncio || '', nota: s.nota,
+    porQueCombina: s.porQueCombina || '', oQuePodeIncomodar: s.oQuePodeIncomodar || '',
+    resposta: s.respostaCorretor || '', motivo: s.motivoCorretor || '', reacaoCliente: s.reacaoCliente || '',
+    querVisitar: s.clienteQuerVisitar === 'SIM', clienteAbriuEm: s.clienteAbriuEm || ''
+  };
+}
+
+function cadastroPorId_(idCadastro) {
+  if (!idCadastro) return null;
+  var aba = abaCadastros_();
+  var l = acharLinha_(aba, 'idCadastro', idCadastro);
+  return l ? lerLinha_(aba, l) : null;
+}
+
+function linkSelecao_(chave) { return CONFIG.SITE + '/selecao/?k=' + chave; }
+function linkOferta_(chave, ordem, resp) {
+  return CONFIG.SITE + '/oferta/?k=' + chave + (ordem ? '&i=' + ordem : '') + (resp ? '&r=' + resp : '');
+}
+
+function respostaOferta_(lista) {
+  var s0 = lista[0];
+  var c = cadastroPorId_(s0.idCadastro);
+  var ag = agendamentoPorId_(s0.idAgendamento);
+  var itens = lista.map(itemOferta_);
+  var oferecer = itens.filter(function (x) { return x.resposta === RESP_OFERTA.SIM; });
+  var primeiro = primeiroNome_(c && c.nome);
+  var msg = 'Olá, ' + (primeiro || 'tudo bem') + '! Separei ' + (oferecer.length === 1 ? 'um imóvel' : oferecer.length + ' imóveis') +
+    ' que combinam com o que você me contou na visita. Dá uma olhada e me diz o que achou: ' + linkSelecao_(s0.chaveSelecao);
+  return {
+    ok: true, cliente: primeiro || 'cliente', idAgendamento: s0.idAgendamento, imovelVisitado: ag ? String(ag.imovel || '') : '',
+    corretor: ag ? String(ag.corretor || '').replace(/^'/, '') : '', itens: itens, motivos: OFERTA.MOTIVOS,
+    selecao: oferecer.length ? { link: linkSelecao_(s0.chaveSelecao), whatsapp: c && c.telefone ? linkWhatsApp_(c, msg) : '', mensagem: msg, total: oferecer.length } : null
+  };
+}
+
+function rotaOferta_(d) {
+  var lista = sugestoesPorChave_('chaveOferta', d.chave);
+  if (!lista.length) return { ok: false, erro: 'link_invalido' };
+  if (d.acao === 'oferta_abrir') return respostaOferta_(lista);
+  if (d.acao === 'oferta_responder') {
+    var item = lista.filter(function (s) { return Number(s.ordem) === Number(d.ordem); })[0];
+    if (!item) return { ok: false, erro: 'item_invalido' };
+    var resp = d.resposta === 'sim' ? RESP_OFERTA.SIM : d.resposta === 'nao' ? RESP_OFERTA.NAO : '';
+    if (!resp) return { ok: false, erro: 'resposta_invalida' };
+    var motivo = resp === RESP_OFERTA.NAO ? String(d.motivo || '').slice(0, 40) : '';
+    if (motivo && OFERTA.MOTIVOS.indexOf(motivo) < 0) motivo = 'Outro';
+    gravarCamposSugestao_(item._linha, { respostaCorretor: resp, motivoCorretor: motivo, respondidoEm: dataHora_(new Date()) });
+    return respostaOferta_(sugestoesPorChave_('chaveOferta', d.chave));
+  }
+  return { ok: false, erro: 'acao_desconhecida' };
+}
+
+// Página do cliente: só imóveis que o corretor vai oferecer, sem notas internas.
+function respostaSelecao_(lista) {
+  var s0 = lista[0];
+  var c = cadastroPorId_(s0.idCadastro);
+  var ag = agendamentoPorId_(s0.idAgendamento);
+  var fone = String(ag && ag.corretorFone || '').replace(/\D/g, '');
+  if (fone.length === 10 || fone.length === 11) fone = '55' + fone;
+  return {
+    ok: true, cliente: primeiroNome_(c && c.nome) || '', corretor: ag ? primeiroNome_(ag.corretor) : '',
+    whatsappCorretor: fone ? 'https://wa.me/' + fone : '', reacoes: OFERTA.REACOES,
+    itens: lista.filter(function (s) { return s.respostaCorretor === RESP_OFERTA.SIM; }).map(function (s) {
+      return {
+        ordem: Number(s.ordem), codImobzi: s.codImobzi, titulo: s.titulo || [s.tipo, s.bairro].filter(String).join(' · '),
+        tipo: s.tipo || '', bairro: s.bairro || '', cidade: s.cidade || '', quartos: s.quartos || '', suites: s.suites || '', vagas: s.vagas || '',
+        areaUtil: s.areaUtil || '', valor: Number(s.valor) || 0, foto: s.foto || '', linkAnuncio: s.linkAnuncio || '',
+        reacao: s.reacaoCliente || '', querVisitar: s.clienteQuerVisitar === 'SIM'
+      };
+    })
+  };
+}
+
+function rotaSelecao_(d) {
+  var lista = sugestoesPorChave_('chaveSelecao', d.chave);
+  if (!lista.length) return { ok: false, erro: 'link_invalido' };
+  if (d.acao === 'selecao_abrir') {
+    var agora = dataHora_(new Date());
+    lista.forEach(function (s) { if (!s.clienteAbriuEm && s.respostaCorretor === RESP_OFERTA.SIM) gravarCamposSugestao_(s._linha, { clienteAbriuEm: agora }); });
+    return respostaSelecao_(lista);
+  }
+  var item = lista.filter(function (s) { return Number(s.ordem) === Number(d.ordem) && s.respostaCorretor === RESP_OFERTA.SIM; })[0];
+  if (!item) return { ok: false, erro: 'item_invalido' };
+  if (d.acao === 'selecao_reagir') {
+    var reacao = OFERTA.REACOES.indexOf(String(d.reacao)) >= 0 ? String(d.reacao) : '';
+    if (!reacao) return { ok: false, erro: 'reacao_invalida' };
+    var antes = item.reacaoCliente;
+    gravarCamposSugestao_(item._linha, { reacaoCliente: reacao, reacaoEm: dataHora_(new Date()) });
+    if (reacao === 'Amei!' && antes !== 'Amei!') avisarCorretorSelecao_(item, 'amou');
+    return { ok: true };
+  }
+  if (d.acao === 'selecao_visitar') {
+    if (item.clienteQuerVisitar !== 'SIM') {
+      gravarCamposSugestao_(item._linha, { clienteQuerVisitar: 'SIM', querVisitarEm: dataHora_(new Date()) });
+      avisarCorretorSelecao_(item, 'visitar');
+    }
+    return { ok: true };
+  }
+  return { ok: false, erro: 'acao_desconhecida' };
+}
+
+function avisarCorretorSelecao_(s, tipo) {
+  try {
+    var ag = agendamentoPorId_(s.idAgendamento);
+    var c = cadastroPorId_(s.idCadastro);
+    var para = String(ag && ag.corretorEmail || '').trim() || emailGestao_();
+    var nome = c ? String(c.nome || '').replace(/^'/, '') : 'Cliente';
+    var e = escaparHtml_;
+    var assunto = '[' + (s.idCadastro || s.idAgendamento) + '] ' + (tipo === 'visitar' ? 'QUER VISITAR' : 'AMOU UM IMÓVEL') + ' · COD IMOBZI ' + (s.codImobzi || '—') + ' — ' + nome;
+    var html = '<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1f2933;">' +
+      '<div style="background:#0b1f3a;color:#fff;padding:14px 18px;border-radius:8px 8px 0 0;font-size:17px;font-weight:bold;">' +
+        e(nome) + (tipo === 'visitar' ? ' quer visitar um imóvel da seleção' : ' marcou "Amei!" num imóvel da seleção') + '</div>' +
+      '<div style="border:1px solid #e2e8f0;border-top:none;padding:18px;border-radius:0 0 8px 8px;">' +
+        '<div style="margin-bottom:6px;">' + seloCodImobzi_(s.codImobzi, true) + ' ' + seloOrigem_(s.origem, true) + '</div>' +
+        '<div style="font-size:14px;color:#334155;margin-bottom:14px;">' + e(fichaSugestao_(s)) + '</div>' +
+        (c && c.telefone ? '<a href="' + e(linkWhatsApp_(c, 'Olá, ' + primeiroNome_(nome) + '! Vi que você ' + (tipo === 'visitar' ? 'quer visitar' : 'gostou d') + 'o imóvel cód. ' + (s.codImobzi || '') + '. Vamos combinar?')) +
+          '" style="display:block;text-align:center;background:#25D366;color:#fff;font-weight:bold;text-decoration:none;padding:14px;border-radius:8px;">Falar com ' + e(primeiroNome_(nome)) + ' no WhatsApp</a>' : '') +
+        '<p style="font-size:12px;color:#94a3b8;margin:12px 0 0;">Ver a seleção e marcar outros imóveis: <a href="' + e(linkOferta_(s.chaveOferta)) + '">abrir</a></p>' +
+      '</div></div>';
+    GmailApp.sendEmail(para, assunto, nome + (tipo === 'visitar' ? ' quer visitar' : ' amou') + ' o imóvel COD IMOBZI ' + (s.codImobzi || '—') + ': ' + fichaSugestao_(s),
+      { htmlBody: html, name: CONFIG.REMETENTE_NOME });
+  } catch (err) { console.error('Aviso da seleção: ' + err); }
+}
+
+// ── Alerta de imóvel novo no CRM ──────────────────────────────
+// Chamado depois da troca da BASE_IMOBZI, com as linhas novas (códigos que não existiam).
+function alertarImoveisNovos_(novos) {
+  if (!novos || !novos.length) return 0;
+  var limite = Date.now() - OFERTA.ALERTA_DIAS * 864e5;
+  var relatorios = lerRelatorios_().filter(function (r) { return r.status === STATUS_REL.ANALISE_OK && r.analise; });
+  // Última análise de cada cliente, dentro do prazo e que não esteja fria.
+  var porCliente = {};
+  relatorios.forEach(function (r) {
+    var quando = parseDataHora_(r.analiseEm);
+    if (!quando || quando < limite) return;
+    var chave = r.idCadastro || r.idAgendamento;
+    if (!porCliente[chave] || parseDataHora_(porCliente[chave].analiseEm) < quando) porCliente[chave] = r;
+  });
+  var sugestoes = lerSugestoes_();
+  var imoveis = imoveisParaBusca_([], novos);
+  var porCorretor = {}, total = 0;
+  Object.keys(porCliente).forEach(function (k) {
+    if (total >= OFERTA.ALERTA_MAX) return;
+    var r = porCliente[k], a;
+    try { a = JSON.parse(r.analise); } catch (e) { return; }
+    if (!a.busca || (a.temperatura && a.temperatura.nivel === 'frio')) return;
+    var daVisita = sugestoes.filter(function (s) { return String(s.idAgendamento) === String(r.idAgendamento); });
+    if (!daVisita.length || !daVisita[0].chaveOferta) return; // só visitas com a lista de sugestões
+    var recusados = codigosRecusados_(r.idCadastro);
+    var jaTem = {}; daVisita.forEach(function (s) { jaTem[s.codImobzi] = true; });
+    var achados = imoveis.map(function (im) {
+      if (jaTem[im.codImobzi] || recusados[im.id]) return null;
+      var n = notaImovelPosVisita_(im, a.busca);
+      if (!n || n.nota < OFERTA.ALERTA_NOTA_MIN || n.pesoConhecido < OFERTA.ALERTA_PESO_MIN) return null;
+      im.nota = n.nota; im.confianca = n.confianca; im.atende = n.atende;
+      return im;
+    }).filter(Boolean).sort(function (x, y) { return y.nota - x.nota; }).slice(0, OFERTA.ALERTA_POR_CLIENTE);
+    if (!achados.length) return;
+    var ordem = daVisita.reduce(function (m, s) { return Math.max(m, Number(s.ordem) || 0); }, 0);
+    var aba = abaSugestoes_(), agora = dataHora_(new Date());
+    var linhas = achados.map(function (im) {
+      ordem++; im.ordem = ordem;
+      return linhaSugestao_(r, {
+        ordem: ordem, origem: ORIGEM_.BASE, codImobzi: im.codImobzi, codigoMix: '', tipo: im.tipo, bairro: im.bairro, cidade: im.cidade,
+        quartos: im.quartos, suites: im.suites, vagas: im.vagas, areaUtil: im.areaUtil, valor: im.valor, nota: im.nota, confianca: im.confianca,
+        porQueCombina: 'Imóvel novo no CRM. Atende: ' + (im.atende.join(', ') || 'a busca do cliente'), oQuePodeIncomodar: '',
+        linkAnuncio: im.linkAnuncio, titulo: im.titulo, foto: im.foto
+      }, daVisita[0].chaveOferta, daVisita[0].chaveSelecao, 'ALERTA', agora);
+    });
+    aba.getRange(aba.getLastRow() + 1, 1, linhas.length, CAB_SUGESTOES.length).setValues(linhas);
+    var ag = agendamentoPorId_(r.idAgendamento);
+    var para = String(ag && ag.corretorEmail || '').trim() || emailGestao_();
+    (porCorretor[para] = porCorretor[para] || []).push({ r: r, imoveis: achados, chave: daVisita[0].chaveOferta });
+    total += achados.length;
+  });
+  Object.keys(porCorretor).forEach(function (para) { enviarEmailAlerta_(para, porCorretor[para]); });
+  return total;
+}
+
+function parseDataHora_(s) {
+  var m = String(s || '').match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/);
+  if (!m) return 0;
+  return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0)).getTime();
+}
+
+function enviarEmailAlerta_(para, grupos) {
+  var e = escaparHtml_;
+  var n = grupos.reduce(function (s, g) { return s + g.imoveis.length; }, 0);
+  var botoes = function (chave, ordem) {
+    return '<a href="' + e(linkOferta_(chave, ordem, 'sim')) + '" style="display:inline-block;background:#1f9d63;color:#fff;font-weight:bold;text-decoration:none;padding:7px 12px;border-radius:6px;font-size:13px;margin:6px 6px 0 0;">✓ Vou oferecer</a>' +
+      '<a href="' + e(linkOferta_(chave, ordem, 'nao')) + '" style="display:inline-block;background:#fff;color:#c0392b;border:1.5px solid #c0392b;font-weight:bold;text-decoration:none;padding:6px 12px;border-radius:6px;font-size:13px;margin:6px 0 0;">✕ Não serve</a>';
+  };
+  var html = '<div style="font-family:Arial,Helvetica,sans-serif;max-width:540px;margin:0 auto;color:#1f2933;">' +
+    '<div style="background:#0b1f3a;color:#fff;padding:14px 18px;border-radius:8px 8px 0 0;">' +
+      '<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#f0c674;">Imóvel novo no CRM · MAX</div>' +
+      '<div style="font-size:18px;font-weight:bold;">' + n + (n === 1 ? ' imóvel novo combina' : ' imóveis novos combinam') + ' com seus clientes</div></div>' +
+    '<div style="border:1px solid #e2e8f0;border-top:none;padding:18px;border-radius:0 0 8px 8px;">' +
+    grupos.map(function (g) {
+      var c = cadastroPorId_(g.r.idCadastro);
+      return '<p style="margin:0 0 6px;font-size:15px;"><b>' + e(c ? String(c.nome || '').replace(/^'/, '') : 'Cliente ' + g.r.idCadastro) + '</b> <span style="color:#64748b;font-size:13px;">· visita ' + e(g.r.idAgendamento) + '</span></p>' +
+        g.imoveis.map(function (im) {
+          return '<div style="border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;margin:0 0 10px;">' +
+            '<div style="margin-bottom:4px;">' + seloCodImobzi_(im.codImobzi, true) + ' ' + seloOrigem_(ORIGEM_.BASE, true) + ' <span style="font-size:12px;color:#64748b;">nota ' + im.nota + '/100</span></div>' +
+            '<div style="font-size:13px;color:#334155;">' + e(fichaSugestao_(im)) + '</div>' +
+            '<div style="font-size:12px;color:#64748b;margin-top:2px;">Atende: ' + e(im.atende.join(', ') || 'a busca do cliente') + '</div>' + botoes(g.chave, im.ordem) + '</div>';
+        }).join('');
+    }).join('') +
+    '<p style="font-size:12px;color:#94a3b8;margin:8px 0 0;">Marque "Vou oferecer" para o imóvel entrar na seleção que você manda ao cliente.</p></div></div>';
+  try {
+    GmailApp.sendEmail(para, 'IMÓVEL NOVO NO CRM combina com ' + (grupos.length === 1 ? '1 cliente' : grupos.length + ' clientes') + ' · ' +
+      grupos[0].imoveis.map(function (im) { return 'COD IMOBZI ' + im.codImobzi; }).join(', '),
+      n + ' imóvel(is) novo(s) no CRM combinam com seus clientes. Abra o e-mail em HTML para ver e marcar.', { htmlBody: html, name: CONFIG.REMETENTE_NOME });
+  } catch (err) { console.error('E-mail de alerta: ' + err); }
 }
 
 function json_(obj) {

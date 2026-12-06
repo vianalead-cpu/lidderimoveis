@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Imóveis para oferecer · Lídder Imobiliária</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <style>
+    /* Mesma identidade do ADM: grafite #404040, laranja #EF6236. */
+    :root {
+      --charcoal: #404040; --charcoal-2: #2f2f2f; --band: #565658; --ink: #262626; --muted: #666666; --line: #e2e2e2;
+      --bg: #f3f3f3; --card: #fff; --orange: #EF6236; --orange-ink: #C2431B; --orange-soft: #fff1ec;
+      --danger: #c0392b; --ok: #1f9d63; --warn: #b7791f;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-height: 100vh; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+    button, input, textarea { font: inherit; color: inherit; }
+    .top { background: var(--charcoal); color: #fff; border-bottom: 3px solid var(--orange); }
+    .top-in { max-width: 760px; margin: 0 auto; padding: 8px 16px; display: flex; align-items: center; gap: 14px; }
+    .brand { display: block; width: 118px; aspect-ratio: 1600 / 655; overflow: hidden; }
+    .brand img { display: block; width: 125%; height: auto; margin: -5.3125% 0 0 -12.5%; }
+    .tag { font-size: .7rem; font-weight: 700; letter-spacing: .28em; padding: 5px 10px; background: var(--band); color: #fff; }
+    .sp { flex: 1; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 18px 14px 120px; }
+    h1 { font-size: 1.35rem; margin: 4px 0 4px; letter-spacing: .01em; }
+    .intro { color: var(--muted); font-size: .9rem; margin: 0 0 16px; line-height: 1.5; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 16px 18px; margin-bottom: 14px; }
+    .card h2 { margin: 0 0 4px; font-size: 1.04rem; }
+    .card .sub { color: var(--muted); font-size: .85rem; margin: 0 0 12px; line-height: 1.45; }
+    .visita b { font-size: 1.1rem; }
+    .visita .linha { color: var(--muted); font-size: .9rem; margin-top: 4px; line-height: 1.5; }
+    .aviso { background: var(--orange-soft); color: var(--orange-ink); border-radius: 10px; padding: 10px 12px; font-size: .86rem; margin-top: 10px; }
+    .aviso.ok { background: #effaf4; color: var(--ok); }
+    .aviso.erro { background: #fdecea; color: var(--danger); }
+    .label { display: block; font-weight: 600; font-size: .85rem; margin-bottom: 6px; }
+    .input { width: 100%; padding: 12px 13px; font-size: 1rem; background: #fff; border: 1.5px solid var(--line); border-radius: 10px; }
+    .input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 4px rgba(239, 98, 54,.12); }
+    textarea.input { resize: vertical; min-height: 190px; line-height: 1.5; font-size: .97rem; }
+    .conta { text-align: right; font-size: .75rem; color: var(--muted); margin-top: 4px; }
+    /* Áudio */
+    .audio { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
+    .btn { border: 0; border-radius: 10px; padding: 12px 16px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+    .btn:disabled { opacity: .6; cursor: wait; }
+    .btn-mic { background: #fff; border: 2px solid var(--orange); color: var(--orange-ink); }
+    .btn-mic.gravando { background: var(--danger); border-color: var(--danger); color: #fff; animation: pulso 1.2s ease-in-out infinite; }
+    @keyframes pulso { 50% { box-shadow: 0 0 0 8px rgba(192, 57, 43, .15); } }
+    @media (prefers-reduced-motion: reduce) { .btn-mic.gravando { animation: none; } }
+    .audio-st { font-size: .85rem; color: var(--muted); }
+    /* Botões de feedback: clicável = contorno laranja; selecionado = fundo laranja + letra branca */
+    .grupo { margin: 0 0 14px; }
+    .grupo:last-child { margin-bottom: 0; }
+    .grupo .label small { font-weight: 400; color: var(--muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { background: #fff; border: 1.5px solid var(--orange); color: var(--ink); border-radius: 99px; padding: 8px 13px; font-size: .88rem; font-weight: 600; cursor: pointer; }
+    .chip[aria-pressed="true"] { background: var(--orange); color: #fff; }
+    .chip.t-0[aria-pressed="true"] { background: #c2410c; border-color: #c2410c; }
+    .chip.t-1[aria-pressed="true"] { background: var(--warn); border-color: var(--warn); }
+    .chip.t-2[aria-pressed="true"] { background: #2563eb; border-color: #2563eb; }
+    /* Notas */
+    .nota { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid #f0f0f0; }
+    .nota:first-of-type { border-top: 0; }
+    .nota span { font-size: .9rem; font-weight: 600; }
+    .estrelas { display: flex; gap: 2px; }
+    .estrela { background: none; border: 0; font-size: 1.7rem; line-height: 1; padding: 2px 3px; cursor: pointer; color: #d4d4d4; }
+    .estrela.on { color: var(--orange); }
+    @media (max-width: 480px) { .nota { grid-template-columns: 1fr; gap: 2px; } }
+    /* Rodapé fixo */
+    .barra { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.96); border-top: 1px solid var(--line); padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
+    .barra-in { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; }
+    .btn-gerar { width: 100%; background: var(--orange); color: #fff; font-size: 1.05rem; padding: 15px; letter-spacing: .02em; }
+    .btn-gerar:hover { background: var(--orange-ink); }
+    .erro-msg { color: var(--danger); font-size: .86rem; text-align: center; }
+    /* Confirmação */
+    .feito { text-align: center; padding: 26px 18px; }
+    .feito .ck { display: inline-grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; background: var(--ok); color: #fff; font-size: 1.8rem; margin-bottom: 10px; }
+    .feito h2 { font-size: 1.25rem; }
+    .resumo-dados { text-align: left; margin: 14px 0 0; font-size: .9rem; border-top: 1px solid var(--line); }
+    .resumo-dados div { display: grid; grid-template-columns: 38% 1fr; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f0f0f0; }
+    .resumo-dados dt, .resumo-dados .k { color: var(--muted); }
+    .acoes-fim { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 16px; }
+    .btn-primary { background: var(--charcoal); color: #fff; }
+    .btn-soft { background: var(--orange-soft); color: var(--orange-ink); }
+    .carregando { padding: 40px 0; text-align: center; color: var(--muted); }
+    .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: .9rem; z-index: 10; max-width: 90vw; }
+  </style>
+  <style>
+    .im { padding: 0; overflow: hidden; }
+    .im.alvo { border: 2px solid var(--orange); }
+    .im-foto { width: 100%; aspect-ratio: 16 / 8; object-fit: cover; display: block; background: #eee; }
+    .im-in { padding: 14px 16px 16px; }
+    .selos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+    .cod { background: #0b1f3a; color: #fff; font-weight: 800; letter-spacing: .04em; padding: 4px 10px; border-radius: 6px; font-size: .95rem; }
+    .cod.falta { background: var(--danger); }
+    .orig { font-size: .72rem; font-weight: 700; padding: 3px 8px; border-radius: 4px; border: 1px solid; }
+    .orig.MIX { background: #fdf3e1; color: #8a5a14; border-color: #c8963e; }
+    .orig.BASE { background: #eaf1ff; color: #1f5fd6; border-color: #9db8f0; }
+    .orig.ALERTA { background: #effaf4; color: var(--ok); border-color: #9fd9bd; }
+    .pts { color: var(--muted); font-size: .78rem; }
+    .im h2 { font-size: 1.02rem; margin: 0 0 4px; }
+    .ficha { color: var(--muted); font-size: .88rem; line-height: 1.45; margin: 0 0 8px; }
+    .txt { font-size: .88rem; line-height: 1.45; margin: 4px 0 0; }
+    .txt b { color: var(--muted); font-weight: 600; }
+    .botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .bt { border-radius: 10px; padding: 12px 10px; font-weight: 800; cursor: pointer; background: #fff; font-size: .95rem; }
+    .bt-sim { border: 2px solid var(--ok); color: var(--ok); }
+    .bt-nao { border: 2px solid var(--danger); color: var(--danger); }
+    .bt-sim[aria-pressed="true"] { background: var(--ok); color: #fff; }
+    .bt-nao[aria-pressed="true"] { background: var(--danger); color: #fff; }
+    .bt.pisca { box-shadow: 0 0 0 4px rgba(239, 98, 54, .25); }
+    .motivos { margin-top: 10px; }
+    .motivos p { font-size: .84rem; margin: 0 0 6px; font-weight: 600; }
+    .cli { margin-top: 10px; font-size: .84rem; background: var(--orange-soft); color: var(--orange-ink); border-radius: 8px; padding: 7px 10px; }
+    .sel { border: 2px solid var(--ok); }
+    .sel .link { font-size: .82rem; word-break: break-all; color: var(--muted); margin: 6px 0 10px; }
+    .b-zap { background: #25D366; color: #fff; width: 100%; font-size: 1rem; padding: 14px; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="top-in">
+      <span class="brand"><img src="/assets/logo-lidder.webp" alt="Lídder Imobiliária" width="2000" height="848"></span>
+      <span class="tag">CORRETOR</span>
+    </div>
+  </header>
+  <main class="wrap">
+    <div id="carregando" class="carregando">Carregando…</div>
+    <div id="erro-card" class="card" hidden>
+      <h2>Não foi possível abrir</h2>
+      <p class="sub" id="erro-msg">Link inválido. Abra pelo botão do e-mail.</p>
+    </div>
+    <div id="tela" hidden>
+      <h1>IMÓVEIS PARA OFERECER</h1>
+      <p class="intro" id="intro"></p>
+      <section class="card sel" id="selecao"></section>
+      <div id="lista"></div>
+    </div>
+  </main>
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="/config.js"></script>
+  <script>
+    // Link do e-mail do dossiê pós-visita: /oferta/?k=<chave>&i=<ordem>&r=sim|nao.
+    // A resposta só é gravada com um toque nesta página (antivírus de e-mail abrem links sozinhos).
+    const ENDPOINT = window.LIDDER_ENDPOINT || '';
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const q = new URLSearchParams(location.search);
+    const chave = q.get('k') || '', alvo = Number(q.get('i') || 0), pedido = q.get('r') || '';
+    let dados = null, abertoNao = alvo && pedido === 'nao' ? alvo : 0, primeiraVez = true;
+    const SIM = 'VOU_OFERECER', NAO = 'NAO_SERVE';
+
+    async function api(acao, extra = {}) {
+      const resp = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ acao, chave, ...extra }) });
+      return resp.json();
+    }
+    function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2400); }
+    function erro(msg) { $('carregando').hidden = true; $('tela').hidden = true; $('erro-card').hidden = false; if (msg) $('erro-msg').textContent = msg; }
+
+    function desenhar() {
+      const d = dados;
+      $('intro').innerHTML = 'Cliente <b>' + esc(d.cliente) + '</b>' + (d.imovelVisitado ? ' · visitou ' + esc(d.imovelVisitado) : '') +
+        '. Marque cada imóvel: os de <b>“Vou oferecer”</b> entram na seleção que você manda ao cliente.';
+      const s = d.selecao;
+      $('selecao').innerHTML = s
+        ? '<h2>Seleção para ' + esc(d.cliente) + ' · ' + s.total + (s.total === 1 ? ' imóvel' : ' imóveis') + '</h2>' +
+          '<p class="sub">Mande o link pelo WhatsApp. Você recebe um aviso quando o cliente marcar “Amei!” ou “Quero visitar”.</p>' +
+          (s.whatsapp ? '<a class="btn b-zap" href="' + esc(s.whatsapp) + '" target="_blank" rel="noopener" data-cz-clique="oferta_enviar_selecao">Mandar a seleção no WhatsApp</a>' : '') +
+          '<p class="link">' + esc(s.link) + '</p><button type="button" class="btn btn-soft" id="copiar" data-cz-clique="oferta_copiar_link">Copiar link</button>'
+        : '<h2>Seleção para o cliente</h2><p class="sub" style="margin:0">Marque “Vou oferecer” em pelo menos um imóvel para montar a seleção.</p>';
+      if ($('copiar')) $('copiar').onclick = () => navigator.clipboard.writeText(s.link).then(() => toast('Link copiado.'));
+      $('lista').innerHTML = d.itens.map(it => {
+        const destaque = it.ordem === alvo && !it.resposta;
+        return '<section class="card im' + (destaque ? ' alvo' : '') + '" id="im-' + it.ordem + '">' +
+          (it.foto ? '<img class="im-foto" src="' + esc(it.foto) + '" alt="" loading="lazy">' : '') +
+          '<div class="im-in"><div class="selos"><span class="cod' + (it.codImobzi ? '' : ' falta') + '">' + (it.codImobzi ? 'COD IMOBZI ' + esc(it.codImobzi) : 'COD IMOBZI NÃO INFORMADO') + '</span>' +
+          '<span class="orig ' + it.origem + '">' + (it.origem === 'MIX' ? 'IMÓVEL DO MIX · na campanha' : 'IMÓVEL DA BASE · fora da campanha') + '</span>' +
+          (it.fonte === 'ALERTA' ? '<span class="orig ALERTA">NOVO NO CRM</span>' : '') + '<span class="pts">nota ' + esc(it.nota) + '/100</span></div>' +
+          '<h2>' + it.ordem + 'º · ' + esc(it.titulo || 'Imóvel') + (it.codigoMix ? ' <small class="pts">(mix ' + esc(it.codigoMix) + ')</small>' : '') + '</h2>' +
+          '<p class="ficha">' + esc(it.ficha) + '</p>' +
+          (it.porQueCombina ? '<p class="txt"><b>Por que combina:</b> ' + esc(it.porQueCombina) + '</p>' : '') +
+          (it.oQuePodeIncomodar ? '<p class="txt"><b>Pode incomodar:</b> ' + esc(it.oQuePodeIncomodar) + '</p>' : '') +
+          (it.linkAnuncio ? '<p class="txt"><a href="' + esc(it.linkAnuncio) + '" target="_blank" rel="noopener">Ver anúncio</a></p>' : '') +
+          '<div class="botoes"><button type="button" class="bt bt-sim' + (destaque && pedido === 'sim' ? ' pisca' : '') + '" data-i="' + it.ordem + '" data-r="sim" aria-pressed="' + (it.resposta === SIM) + '" data-cz-clique="oferta_vou_oferecer">✓ Vou oferecer</button>' +
+          '<button type="button" class="bt bt-nao' + (destaque && pedido === 'nao' ? ' pisca' : '') + '" data-i="' + it.ordem + '" data-r="nao" aria-pressed="' + (it.resposta === NAO) + '" data-cz-clique="oferta_nao_serve">✕ Não serve</button></div>' +
+          (abertoNao === it.ordem || (it.resposta === NAO)
+            ? '<div class="motivos"><p>' + (it.resposta === NAO ? 'Motivo: ' + esc(it.motivo || '—') + ' (toque para trocar)' : 'Por que não serve? Toque no motivo para salvar:') + '</p><div class="chips">' +
+              d.motivos.map(m => '<button type="button" class="chip" data-i="' + it.ordem + '" data-m="' + esc(m) + '" aria-pressed="' + (it.resposta === NAO && it.motivo === m) + '" data-cz-clique="oferta_motivo">' + esc(m) + '</button>').join('') + '</div></div>'
+            : '') +
+          (it.resposta === SIM && (it.reacaoCliente || it.querVisitar || it.clienteAbriuEm)
+            ? '<div class="cli">Cliente: ' + esc([it.clienteAbriuEm ? 'abriu a seleção' : '', it.reacaoCliente, it.querVisitar ? 'QUER VISITAR' : ''].filter(Boolean).join(' · ')) + '</div>' : '') +
+          '</div></section>';
+      }).join('');
+      $('carregando').hidden = true; $('tela').hidden = false;
+      if (primeiraVez && alvo && $('im-' + alvo)) { primeiraVez = false; $('im-' + alvo).scrollIntoView({ block: 'start' }); }
+    }
+
+    async function salvar(ordem, resposta, motivo) {
+      document.querySelectorAll('.bt, .chip').forEach(b => b.disabled = true);
+      try {
+        const r = await api('oferta_responder', { ordem, resposta, motivo });
+        if (!r.ok) throw new Error(r.erro === 'acao_desconhecida' ? 'O sistema está sendo atualizado. Tente de novo em alguns minutos.' : 'Não foi possível salvar (' + r.erro + ').');
+        dados = r; abertoNao = 0;
+        toast(resposta === 'sim' ? 'Marcado: vou oferecer.' : 'Marcado: não serve.');
+        desenhar();
+      } catch (e) {
+        toast(e.message.includes('fetch') ? 'Sem conexão. Tente de novo.' : e.message);
+        document.querySelectorAll('.bt, .chip').forEach(b => b.disabled = false);
+      }
+    }
+    $('lista').addEventListener('click', (ev) => {
+      const b = ev.target.closest('button'); if (!b) return;
+      const i = Number(b.dataset.i);
+      if (b.dataset.m) return salvar(i, 'nao', b.dataset.m);
+      if (b.dataset.r === 'sim') return salvar(i, 'sim');
+      if (b.dataset.r === 'nao') { abertoNao = i; desenhar(); }
+    });
+
+    (async () => {
+      if (!/^[a-f0-9]{32,64}$/.test(chave)) return erro();
+      try {
+        const r = await api('oferta_abrir');
+        if (!r.ok) return erro(r.erro === 'link_invalido' ? 'Link inválido ou de uma análise antiga. Abra pelo e-mail mais recente.' : r.erro === 'acao_desconhecida' ? 'O sistema está sendo atualizado. Tente de novo em alguns minutos.' : 'Não foi possível abrir (' + r.erro + ').');
+        dados = r; desenhar();
+      } catch (e) { erro('Sem conexão com o servidor. Tente de novo.'); }
+    })();
+  </script>
+</body>
+</html>
