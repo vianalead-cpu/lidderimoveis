@@ -190,7 +190,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-06.5';
+var VERSAO_CODIGO = '2026-12-06.6';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -754,7 +754,7 @@ function emailHtml_(c) {
         (c.visitaSolicitada ? '<div style="background:#fff1ec;border:1px solid #f6c4b2;border-radius:6px;padding:12px 16px;margin-bottom:16px;">' +
           '<div style="font-size:12px;color:#C2431B;font-weight:bold;letter-spacing:.04em;text-transform:uppercase;">Visita solicitada</div>' +
           '<div style="font-size:17px;font-weight:bold;margin-top:2px;">' + e(c.visitaSolicitada) + '</div>' +
-          '<div style="font-size:12px;color:#64748b;margin-top:4px;">Confirme com o cliente pelo WhatsApp antes. Depois marque em ADM → Agenda: Confirmada, Cancelada ou Erro no cadastro.</div></div>' : '') +
+          '<div style="font-size:12px;color:#64748b;margin-top:4px;">Confirme com o cliente pelo WhatsApp antes. Depois o corretor marca no Painel do Corretor (lidderimoveis.com/painel): Confirmada, Cancelada ou Erro no cadastro.</div></div>' : '') +
         '<table style="width:100%;border-collapse:collapse;font-size:14px;">' +
           linhaTabela('Visitar primeiro', interesse.primeiro) +
           linhaTabela('Também tem interesse', interesse.outros.join(' | ')) +
@@ -970,8 +970,8 @@ function rotaAdm_(d) {
   if (d.acao === 'adm_foto_enviar') return admEnviarFoto_(d);
   if (d.acao === 'adm_agenda') return admAgenda_();
   if (d.acao === 'adm_agenda_salvar') return admSalvarAgenda_(d.config);
-  // Agenda por corretor ligada: o resultado da visita é marcado só pelo corretor, no painel dele.
-  if (painelLigado_() && ['adm_agendamento_status', 'adm_agendamento_excluir', 'adm_relatorio_reenviar'].indexOf(d.acao) >= 0) return { ok: false, erro: 'acao_no_painel' };
+  // O status da visita é marcado só pelo corretor, no painel dele (Leo, 2026-12-06): o ADM só acompanha.
+  if (['adm_agendamento_status', 'adm_agendamento_excluir', 'adm_relatorio_reenviar'].indexOf(d.acao) >= 0) return { ok: false, erro: 'acao_no_painel' };
   if (d.acao === 'adm_agendamento_status') return admStatusAgendamento_(d.idAgendamento, d.status);
   if (d.acao === 'adm_agendamento_excluir') return admStatusAgendamento_(d.idAgendamento, STATUS_AG.CANCELADO); // painel antigo
   if (d.acao === 'adm_agendamento_reatribuir') return admReatribuirAgendamento_(d.idAgendamento, d.email);
@@ -3136,7 +3136,7 @@ function enviarEmailDossie_(c, a, pdf, urlPdf) {
         '<p style="font-size:12px;color:#64748b;margin:-2px 0 16px;text-align:center;">Leia antes de falar com o cliente: o MAX mostra como pensar e agir neste atendimento. O PDF também vai em anexo.</p>' +
         (c.telefone ? botao(linkWhatsApp_(c, zap), '#25D366', (zap ? 'Confirmar a visita com ' : 'Falar com ') + e(String(c.nome || '').split(/\s+/)[0]) + ' no WhatsApp') +
           (zap ? '<p style="font-size:12px;color:#64748b;margin:-2px 0 0;text-align:center;">Abre o WhatsApp com a mensagem de confirmação sugerida pelo MAX, pronta para revisar e enviar.</p>' : '') : '') +
-        '<p style="font-size:12px;color:#94a3b8;margin:16px 0 0;">Depois de confirmar, marque a visita no ADM → Agenda.</p>' +
+        '<p style="font-size:12px;color:#94a3b8;margin:16px 0 0;">Depois de confirmar, o corretor marca a visita no Painel do Corretor (lidderimoveis.com/painel).</p>' +
       '</div>' +
     '</div>';
   GmailApp.sendEmail(paraCadastro_(c), assunto,
