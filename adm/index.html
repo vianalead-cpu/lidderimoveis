@@ -319,10 +319,10 @@
     </div>
 
     <section id="painel-agenda" hidden>
-      <div class="modo-aviso" id="agd-modo" hidden>Agenda por corretor <b>ligada</b>: o resultado de cada visita é marcado pelo corretor no Painel do Corretor. Aqui você acompanha, remarca data e hora e, se o corretor estiver pausado ou fora da lista, passa a visita para outro corretor livre.</div>
+      <div class="modo-aviso" id="agd-modo">O status de cada visita (confirmada, realizada, cancelada, erro no cadastro) é marcado pelo <b>corretor</b>, no Painel do Corretor. Aqui fica o registro dos agendamentos e o status de cada um. A gestão só altera data e hora e, se o corretor estiver pausado ou fora da lista, passa a visita para outro corretor livre.</div>
       <div class="ag-card">
         <h2>Agendamentos solicitados</h2>
-        <p class="sub">Pedidos feitos pelo site (aqui aparecem só o primeiro nome e o final do celular; os dados completos estão na planilha e no e-mail da equipe). Marque o resultado: <b>Realizada</b> ou <b>Confirmada</b> (o horário continua reservado),
+        <p class="sub">Pedidos feitos pelo site (aqui aparecem só o primeiro nome e o final do celular; os dados completos estão na planilha e no e-mail da equipe). Ficam aqui até o corretor marcar o resultado no painel dele: <b>Realizada</b> ou <b>Confirmada</b> (o horário continua reservado),
           <b>Cancelada</b> ou <b>Erro no cadastro</b> (o horário volta a aparecer no site na hora). Depois de marcada, a visita vai para o histórico abaixo.</p>
         <div id="lista-agd"><div class="carregando">Carregando…</div></div>
       </div>
@@ -330,7 +330,7 @@
       <div class="ag-card">
         <h2>Histórico de agendamentos</h2>
         <p class="sub">Visitas já marcadas. Nada é apagado: tudo continua também na planilha, aba AGENDAMENTOS.
-          Ao marcar <b>Realizada</b>, o corretor da visita recebe por e-mail o link do <b>RELATÓRIO DA VISITA</b>; aqui aparece se está pendente ou confirmado.</p>
+          Quando o corretor marca <b>Realizada</b>, ele faz o <b>RELATÓRIO DA VISITA</b> no painel; aqui aparece se está pendente ou confirmado.</p>
         <div class="sub-abas" role="tablist" id="hist-abas">
           <button type="button" class="sub-aba" role="tab" data-st="REALIZADO" aria-selected="true">Realizadas<span class="n" id="n-REALIZADO">0</span></button>
           <button type="button" class="sub-aba" role="tab" data-st="CONFIRMADO" aria-selected="false">Confirmadas<span class="n" id="n-CONFIRMADO">0</span></button>
@@ -1087,13 +1087,12 @@
           '<button type="button" class="btn btn-soft" data-reatrib="' + esc(a.idAgendamento) + '">Passar a visita</button>' : '<span>Nenhum corretor livre neste horário: remarque a data.</span>') + '</div>';
     }
     function desenharAgendamentos() {
-      $('agd-modo').hidden = !modoPainel(); $('hor-modo').hidden = !modoPainel();
+      $('hor-modo').hidden = !modoPainel();
       const pend = agendaDados.agendamentos.filter(a => a.status === 'SOLICITADO');
       $('n-agd').textContent = pend.length; $('n-agd').hidden = !pend.length;
       $('lista-agd').innerHTML = pend.length
-        ? pend.map(a => linhaAgd(a, modoPainel() ? '<div class="agd-acoes rel-box"><span class="rel-pend">⏳ AGUARDANDO O CORRETOR</span><small class="rel-st pend">O corretor confirma com o cliente e marca no painel dele.' +
-            (a.prazoLembreteEm ? ' Lembrete enviado em ' + esc(a.prazoLembreteEm) + '.' : '') + (a.prazoAlertaEm ? ' Gestores avisados em ' + esc(a.prazoAlertaEm) + '.' : '') + '</small></div>' + reatribuirHtml(a)
-            : botoesStatus(a, ['REALIZADO', 'CONFIRMADO', 'CANCELADO', 'ERRO_CADASTRO']))).join('')
+        ? pend.map(a => linhaAgd(a, '<div class="agd-acoes rel-box"><span class="rel-pend">⏳ AGUARDANDO O CORRETOR</span><small class="rel-st pend">O corretor confirma com o cliente e marca no painel dele.' +
+            (a.prazoLembreteEm ? ' Lembrete enviado em ' + esc(a.prazoLembreteEm) + '.' : '') + (a.prazoAlertaEm ? ' Gestores avisados em ' + esc(a.prazoAlertaEm) + '.' : '') + '</small></div>' + reatribuirHtml(a))).join('')
         : '<div class="vazio"><b>Nenhum agendamento aguardando</b>Os pedidos feitos no site aparecem aqui até serem marcados.</div>';
       desenharHistorico();
     }
@@ -1107,7 +1106,7 @@
         '<small class="rel-st' + (r.status === 'ERRO_IA' ? ' erro' : '') + '">' + (a.corretor ? esc(a.corretor) + ' · ' : '') + 'salvo em ' + esc(r.salvoEm) + ' · ' + esc(ST_REL[r.status] || r.status) + '</small></div>';
       return '<div class="agd-acoes rel-box"><span class="rel-pend">⚠ RELATÓRIO DA VISITA PENDENTE</span>' +
         '<small class="rel-st pend">' + (a.relatorioPedidoEm ? 'Pedido enviado ao corretor em ' + esc(a.relatorioPedidoEm) + (a.relatorioLembreteEm ? ' · lembrete em ' + esc(a.relatorioLembreteEm) : '') : 'Pedido ainda não enviado') + '</small>' +
-        (modoPainel() ? '' : '<button type="button" class="btn btn-ghost b-reenviar" data-reenviar="' + esc(a.idAgendamento) + '">✉ ' + (a.relatorioPedidoEm ? 'Reenviar e-mail ao corretor' : 'Enviar pedido ao corretor') + '</button>') + '</div>';
+        '</div>';
     }
 
     // Visita confirmada: 1 h depois do horário o corretor recebe "VISITA REALIZADA / NÃO REALIZADA" por e-mail.
@@ -1139,7 +1138,7 @@
               (a.statusEm || a.canceladoEm ? ' em ' + esc(a.statusEm || a.canceladoEm) : '') + '</span></div>' +
             (a.status === 'REALIZADO' ? situacaoRelatorio(a) : '') +
             (a.status === 'CONFIRMADO' ? confirmacaoHtml(a) : '') +
-            (a.status === 'CONFIRMADO' ? (modoPainel() ? reatribuirHtml(a) : botoesStatus(a, ['REALIZADO', 'CANCELADO']).replace('Cancelada</button>', 'Cliente desistiu</button>')) : ''))).join('')
+            (a.status === 'CONFIRMADO' ? reatribuirHtml(a) : ''))).join('')
         : '<div class="vazio"><b>Nenhuma visita aqui</b>As visitas marcadas como "' + info.rotulo.toLowerCase() + '" aparecem nesta aba.</div>';
     }
 
