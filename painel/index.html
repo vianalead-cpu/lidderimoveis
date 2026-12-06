@@ -182,6 +182,26 @@
     .vc-CANCELADO, .vc-ERRO_CADASTRO { opacity: .8; }
     .vc-CANCELADO .vc-data, .vc-ERRO_CADASTRO .vc-data { background: #9a9a9a; }
 
+    /* Dossiês em destaque */
+    .docs { display: flex; flex-direction: column; gap: 8px; margin: 0 16px 10px; }
+    .docs:empty { display: none; }
+    .doc { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 0; cursor: pointer; border-radius: 14px; padding: 12px 14px; color: #fff;
+      background: linear-gradient(135deg, #EF6236 0%, #C2431B 100%); box-shadow: 0 6px 16px rgba(239,98,54,.28); font: inherit; }
+    .doc:hover { filter: brightness(1.05); }
+    .doc:active { transform: scale(.99); }
+    .doc:disabled { opacity: .7; cursor: wait; }
+    .doc-ic { flex: none; width: 42px; height: 50px; border-radius: 6px; background: #fff; color: #C2431B; font-weight: 900; font-size: .72rem; display: grid; place-items: center; letter-spacing: .04em;
+      clip-path: polygon(0 0, 72% 0, 100% 22%, 100% 100%, 0 100%); }
+    .doc-tx { flex: 1; min-width: 0; line-height: 1.25; }
+    .doc-tx b { display: block; font-size: .98rem; letter-spacing: .03em; }
+    .doc-tx small { display: block; font-size: .78rem; opacity: .92; margin-top: 3px; }
+    .doc-cta { flex: none; background: #fff; color: #C2431B; font-weight: 800; font-size: .85rem; border-radius: 99px; padding: 8px 12px; white-space: nowrap; }
+    .doc-pos { background: linear-gradient(135deg, #404040 0%, #222 100%); box-shadow: 0 6px 16px rgba(0,0,0,.22); }
+    .doc-pos .doc-ic, .doc-pos .doc-cta { color: #262626; }
+    .doc-espera { background: #f5f5f5; color: var(--muted); box-shadow: none; border: 1.5px dashed #d5d5d5; cursor: default; }
+    .doc-espera .doc-ic { background: none; clip-path: none; font-size: 1.3rem; width: 32px; height: 32px; }
+    .doc-espera .doc-tx b { color: var(--ink); letter-spacing: 0; }
+    @media (max-width: 360px) { .doc-tx small { display: none; } }
     /* Pendências agrupadas */
     .pend-topo { background: var(--charcoal); color: #fff; border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; font-size: .95rem; }
     .pend-topo > b { font-size: 1.6rem; color: var(--orange); margin-right: 2px; }
@@ -485,12 +505,22 @@
     const bt = (cls, ic, txt, attrs) => '<button type="button" class="btn ' + cls + '" ' + attrs + '><span class="bi">' + ic + '</span>' + esc(txt) + '</button>';
     const lk = (cls, ic, txt, href, extra) => '<a class="btn ' + cls + '" href="' + esc(href) + '"' + (extra || '') + '><span class="bi">' + ic + '</span>' + esc(txt) + '</a>';
     function foneBr(t) { const d = String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); return d.length === 11 ? '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7) : d.length === 10 ? '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6) : String(t || ''); }
+    function docDossie(cli) {
+      if (!cli) return '';
+      if (!cli.dossie) return '<div class="doc doc-espera"><span class="doc-ic">⏳</span><span class="doc-tx"><b>Dossiê do cliente</b><small>O MAX está preparando. Aparece aqui em instantes.</small></span></div>';
+      return '<button type="button" class="doc" data-pdf="dossie" data-cad="' + esc(cli.idCadastro) + '"><span class="doc-ic">PDF</span>' +
+        '<span class="doc-tx"><b>DOSSIÊ DO CLIENTE</b><small>Perfil, objeções e como abordar. Leia antes de falar com o cliente.</small></span><span class="doc-cta">⬇ Baixar</span></button>';
+    }
+    function docPosVisita(a) {
+      return '<button type="button" class="doc doc-pos" data-pdf="posvisita" data-ag="' + esc(a.idAgendamento) + '"><span class="doc-ic">PDF</span>' +
+        '<span class="doc-tx"><b>DOSSIÊ PÓS-VISITA</b><small>Nota antes → depois, imóveis do MIX e da BASE para oferecer.</small></span><span class="doc-cta">⬇ Baixar</span></button>';
+    }
     function cartaoVisita(a, tarefa) {
       const cli = clienteDe(a);
       const id = esc(a.idAgendamento);
       const st = (s, cls, ic, txt) => bt(cls, ic, txt, 'data-st="' + s + '" data-ag="' + id + '"');
       const zap = a.telefone ? lk('b-zap', '💬', 'WhatsApp', zapVisita(a), ' target="_blank" rel="noopener" data-zap="' + id + '"') : '';
-      const dossie = cli && cli.dossie ? bt('b-ghost', '📄', 'Dossiê do cliente', 'data-pdf="dossie" data-cad="' + esc(cli.idCadastro) + '"') : '';
+      const dossie = '';
       const prim = [], sec = [], mais = [];
       if (a.status === 'SOLICITADO') {
         if (passou(a)) { prim.push(st('REALIZADO', 'b-ok', '✓', 'Realizada'), st('CANCELADO', 'b-red', '✕', 'Não aconteceu')); sec.push(zap); }
@@ -503,7 +533,6 @@
         else { prim.push(zap, lk('b-dark', '📆', 'Pôr na agenda', linkAgenda(a), ' target="_blank" rel="noopener"')); sec.push(dossie); mais.push(st('REALIZADO', 'b-ok', '✓', 'Marcar como realizada'), st('CANCELADO', 'b-red', '👎', 'Cliente desistiu / cancelar')); }
       } else if (a.status === 'REALIZADO') {
         if (!a.relatorio) prim.push(lk('b-orange', '📝', 'Fazer relatório da visita', '/relatorio/?k=' + a.chave));
-        if (a.relatorio && a.relatorio.temPdf) prim.push(bt('b-dark', '📄', 'Dossiê pós-visita', 'data-pdf="posvisita" data-ag="' + id + '"'));
         const sg = a.sugestoes;
         if (sg && sg.chaveOferta) (sg.total > sg.oferecer + sg.naoServe ? prim : sec).push(lk(sg.total > sg.oferecer + sg.naoServe ? 'b-orange' : 'b-ghost', '🏠', 'Imóveis sugeridos (' + sg.total + ')', '/oferta/?k=' + sg.chaveOferta));
         if (sg && sg.chaveSelecao && sg.oferecer) sec.push(bt('b-zap', '💬', 'Enviar seleção ao cliente', 'data-selecao="' + esc(sg.chaveSelecao) + '" data-ag="' + id + '"'));
@@ -533,6 +562,7 @@
             '<div class="vc-hora">🕘 ' + esc(a.hora) + ' <span class="chip c-' + esc(a.status) + '">' + esc(ROT_CURTO[a.status] || a.status) + '</span></div></div>' +
           (temNota ? '<div class="vc-max ' + (TEMP[cli.temperatura] || '') + '" title="Nota do MAX: chance de compra"><b>' + esc(cli.nota) + '</b><span>' + esc(cli.temperatura || 'MAX') + '</span></div>' : '') +
         '</div>' +
+        '<div class="docs">' + (a.status === 'REALIZADO' && a.relatorio && a.relatorio.temPdf ? docPosVisita(a) : '') + docDossie(cli) + '</div>' +
         (!a.imovel && !a.tituloImovel && !a.codImobzi ? '' : '<div class="vc-imovel"><span class="vc-im-ic">🏠</span><div class="vc-im-tx">' +
           '<div class="vc-im-tit">' + esc(a.tituloImovel || ('Imóvel ' + (a.imovel || '—'))) + '</div>' +
           '<div class="vc-im-cods">' + (a.imovel ? '<span class="mixcod">MIX ' + esc(a.imovel) + '</span>' : '') + (a.codImobzi ? '<span class="cod">COD IMOBZI ' + esc(a.codImobzi) + '</span>' : '') + '</div>' +
@@ -610,9 +640,9 @@
             (c.prioridades ? '<div class="linha"><b>Prioridades:</b> ' + esc(c.prioridades) + '</div>' : '') +
             (c.temperatura || c.pontoCritico ? '<div class="linha"><b>MAX:</b> ' + esc([c.temperatura, c.pontoCritico].filter(Boolean).join(' · ')) + '</div>' : '') +
             '<div class="linha">Cadastro ' + esc(c.idCadastro) + ' · recebido em ' + esc(c.recebidoEm) + (c.visitaSolicitada ? ' · visita ' + esc(c.visitaSolicitada) : '') + '</div>' +
-            '</div><div class="acoes">' +
+            '</div><div class="docs" style="margin:12px 0 0">' + docDossie(c) + '</div><div class="acoes">' +
               (c.telefone ? '<a class="btn b-zap" href="' + esc(zap) + '" target="_blank" rel="noopener" data-zap-cad="' + esc(c.idCadastro) + '">WhatsApp</a>' : '') +
-              (c.dossie ? '<button class="btn b-soft" data-pdf="dossie" data-cad="' + esc(c.idCadastro) + '">📄 Dossiê do MAX</button>' : '<span class="chip c-SOLICITADO">Dossiê em preparo</span>') +
+
               (c.idAgendamento ? '<button class="btn b-ghost" data-ver-visita="' + esc(c.idAgendamento) + '">📅 Ver visita</button>' : '') +
             '</div></div>';
         }).join('') : '<div class="card vazio"><b>Nenhum cliente ainda</b>Mantenha seus horários marcados e o rodízio ligado para receber clientes.</div>');
@@ -647,7 +677,7 @@
       }
       const pdf = e.target.closest('[data-pdf]');
       if (pdf) {
-        const txt = pdf.textContent; pdf.disabled = true; pdf.textContent = 'Abrindo…';
+        const alvo = pdf.querySelector('.doc-cta') || pdf, antes = alvo.innerHTML; pdf.disabled = true; alvo.textContent = 'Abrindo…';
         // Abre a aba já no clique (o navegador do celular bloqueia janela aberta depois).
         const janela = window.open('', '_blank');
         try {
@@ -660,7 +690,7 @@
           else { const l = document.createElement('a'); l.href = url; l.download = r.nome; document.body.appendChild(l); l.click(); l.remove(); }
           setTimeout(() => URL.revokeObjectURL(url), 120000);
         } catch (err) { if (janela) janela.close(); toast(err.message); }
-        finally { pdf.disabled = false; pdf.textContent = txt; }
+        finally { pdf.disabled = false; alvo.innerHTML = antes; }
         return;
       }
       const sel = e.target.closest('[data-selecao]');
