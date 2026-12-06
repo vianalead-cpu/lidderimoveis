@@ -242,12 +242,54 @@
     .medidor .media { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--charcoal); }
 
     .toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--charcoal); color: #fff; padding: 11px 16px; border-radius: 10px; font-size: .9rem; z-index: 50; max-width: 92vw; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+
+    /* ═══ Revisão de design (2026-12) ═══ */
+    :root { --bg: #f4f5f7; --line: #e6e7ea; --muted: #6b6f76; }
+    body { font-family: Inter, "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+    .card { border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.05), 0 6px 18px rgba(0,0,0,.03); }
+    .quem-top { display: flex; align-items: center; gap: 8px; font-weight: 600; color: #fff; }
+    .avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--orange); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: .85rem; }
+    .faixa { border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    .mks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 12px; }
+    .mk { background: #fff; border: 0; border-radius: 12px; padding: 10px 6px; text-align: center; font: inherit; color: var(--ink); cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    .card .mk { background: var(--bg); box-shadow: none; cursor: default; }
+    .mk b { display: block; font-size: 1.3rem; font-weight: 800; line-height: 1.15; }
+    .mk span { display: block; font-size: .68rem; color: var(--muted); line-height: 1.2; margin-top: 2px; }
+    .mk.destaque { background: #fff4f1; } .mk.destaque b { color: var(--danger); }
+    @media (min-width: 640px) { .mks { grid-template-columns: repeat(8, 1fr); } .card .mks { grid-template-columns: repeat(5, 1fr); } }
+    .h2-sub { font-size: .72rem; color: var(--muted); font-weight: 600; margin-left: 6px; }
+    .ajuda { margin: 4px 0 10px; font-size: .84rem; }
+    .ajuda summary { cursor: pointer; color: var(--orange-ink); font-weight: 600; font-size: .8rem; list-style: none; }
+    .ajuda summary::-webkit-details-marker { display: none; }
+    .ajuda summary::before { content: 'ⓘ '; }
+    .ajuda p { margin: 6px 0 0; background: var(--bg); border-radius: 10px; padding: 9px 11px; color: var(--muted); line-height: 1.5; }
+    .h-ferr { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chipbtn { border: 1.5px solid var(--line); background: #fff; border-radius: 99px; padding: 7px 12px; font-size: .8rem; font-weight: 600; cursor: pointer; }
+    .chipbtn.red { color: var(--danger); border-color: #f0c4be; }
+    .dias { display: grid; gap: 8px; }
+    .dia { background: #fff; border: 0; border-radius: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    .dia.fds { background: #fff; }
+    .dia-off { display: flex; justify-content: space-between; padding: 8px 14px; background: transparent; box-shadow: none; font-size: .82rem; color: var(--muted); border: 1px dashed var(--line); }
+    .dia-off b { color: var(--muted); font-weight: 600; }
+    .slot { border-radius: 10px; }
+    .tit-sec { margin: 4px 2px 12px; }
+    .tit-sec h2 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+    .tit-sec p { margin: 2px 0 0; font-size: .8rem; color: var(--muted); }
+    .avatar-g { flex: none; width: 48px; height: 48px; border-radius: 14px; background: var(--charcoal); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 1.2rem; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px; }
+    .tags span { background: var(--bg); border-radius: 99px; padding: 4px 10px; font-size: .76rem; font-weight: 600; }
+    .det { margin: 10px 16px 0; display: grid; gap: 6px; font-size: .85rem; line-height: 1.4; }
+    .det span { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
+    @media (max-width: 480px) { .tag { display: none !important; } }
+    .top-in { min-width: 0; }
+    .quem-top { min-width: 0; overflow: hidden; white-space: nowrap; }
+    .brand { aspect-ratio: auto !important; overflow: visible !important; width: 138px !important; } .brand img.logo-max { width: 100% !important; height: auto !important; margin: 0 !important; }
   </style>
 </head>
 <body>
   <header class="top">
     <div class="top-in">
-      <span class="brand"><img src="/assets/logo-lidder.webp" alt="Lídder Imobiliária" width="2000" height="848"></span>
+      <span class="brand"><img class="logo-max" src="/assets/logo-maximob.svg" alt="MAX-Imob" width="330" height="100"></span>
       <span class="tag">PAINEL DO CORRETOR</span>
       <span class="sp"></span>
       <span class="quem-top" id="quem-top"></span>
@@ -290,7 +332,8 @@
   <main class="wrap" id="tela-app" hidden>
     <div class="aviso" id="aviso-desligado" hidden>A gestão ainda não ligou a <b>agenda por corretor</b>. Por enquanto o site usa a agenda geral da imobiliária.
       Já marque seus horários: eles passam a valer assim que a agenda por corretor for ligada.</div>
-    <div class="faixa" id="faixa"></div>
+    <div class="ola" id="ola" hidden></div>
+    <div class="faixa" id="faixa" hidden></div>
 
     <section id="v-inicio"></section>
     <section id="v-pendencias" hidden></section>
@@ -434,6 +477,7 @@
       view = v;
       document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === v)));
       ['inicio', 'pendencias', 'agenda', 'clientes', 'horarios', 'numeros'].forEach(x => $('v-' + x).hidden = x !== v);
+      $('faixa').hidden = $('ola').hidden = v !== 'inicio'; if (D) $('aviso-desligado').hidden = D.ligado || v !== 'inicio';
       if (v === 'numeros') carregarNumeros();
       if (v === 'horarios') desenharHorarios();
       window.scrollTo(0, 0);
@@ -454,8 +498,8 @@
 
     function desenharTudo() {
       const c = D.corretor;
-      $('quem-top').innerHTML = esc(primeiro(c.nome)) + (c.creci ? '<br><small>CRECI ' + esc(String(c.creci).replace(/^\s*creci\s*/i, '')) + '</small>' : '');
-      $('aviso-desligado').hidden = D.ligado;
+      $('quem-top').innerHTML = '<span class="avatar">' + esc(primeiro(c.nome).slice(0, 1).toUpperCase()) + '</span>' + esc(primeiro(c.nome));
+      $('aviso-desligado').hidden = D.ligado || view !== 'inicio'; $('faixa').hidden = $('ola').hidden = view !== 'inicio';
       $('faixa').innerHTML =
         (c.desativadoPelaGestao
           ? '<span class="chip c-alerta">Desativado pela gestão</span>'
@@ -628,23 +672,28 @@
     // ── Clientes ───────────────────────────────────────
     function desenharClientes() {
       const l = D.clientes;
-      $('v-clientes').innerHTML = '<div class="card"><h2>Meus clientes</h2><p class="sub">Clientes que o rodízio mandou para você nos últimos 120 dias. Os dados são só seus: não compartilhe prints com terceiros.</p></div>' +
+      $('v-clientes').innerHTML = '<div class="tit-sec"><h2>Meus clientes <span class="grupo-n" style="background:var(--charcoal)">' + l.length + '</span></h2><p>Últimos 120 dias. Dados só seus: não compartilhe prints.</p></div>' +
         (l.length ? l.map(c => {
           const zap = 'https://wa.me/' + telZap(c.telefone) + '?text=' + encodeURIComponent('Olá, ' + primeiro(c.nome) + '! Aqui é ' + primeiro(D.corretor.nome) + ', da Lídder Imobiliária. Recebi seu cadastro e vou te ajudar a encontrar o imóvel certo. Podemos conversar?');
-          return '<div class="item" id="cli-' + esc(c.idCadastro) + '"><div class="info">' +
-            '<div class="nome">' + esc(c.nome) + (c.nota !== null && c.nota !== '' ? ' <span class="nota">MAX ' + esc(c.nota) + '</span>' : '') + '</div>' +
-            '<div class="linha">' + (c.telefone ? '<a href="tel:+' + esc(telZap(c.telefone)) + '">' + esc(c.telefone) + '</a>' : '') + (c.email ? ' · ' + esc(c.email) : '') + '</div>' +
-            '<div class="linha">' + esc([c.objetivo, c.quartos ? c.quartos + ' quartos' : '', c.faixa, c.prazo].filter(Boolean).join(' · ')) + '</div>' +
-            (c.interessePrimeiro ? '<div class="linha"><b>Quer ver primeiro:</b> ' + esc(c.interessePrimeiro) + '</div>' : '') +
-            (c.interesseOutros && c.interesseOutros.length ? '<div class="linha"><b>Também marcou:</b> ' + esc(c.interesseOutros.join(' | ')) + '</div>' : '') +
-            (c.prioridades ? '<div class="linha"><b>Prioridades:</b> ' + esc(c.prioridades) + '</div>' : '') +
-            (c.temperatura || c.pontoCritico ? '<div class="linha"><b>MAX:</b> ' + esc([c.temperatura, c.pontoCritico].filter(Boolean).join(' · ')) + '</div>' : '') +
-            '<div class="linha">Cadastro ' + esc(c.idCadastro) + ' · recebido em ' + esc(c.recebidoEm) + (c.visitaSolicitada ? ' · visita ' + esc(c.visitaSolicitada) : '') + '</div>' +
-            '</div><div class="docs" style="margin:12px 0 0">' + docDossie(c) + '</div><div class="acoes">' +
-              (c.telefone ? '<a class="btn b-zap" href="' + esc(zap) + '" target="_blank" rel="noopener" data-zap-cad="' + esc(c.idCadastro) + '">WhatsApp</a>' : '') +
-
-              (c.idAgendamento ? '<button class="btn b-ghost" data-ver-visita="' + esc(c.idAgendamento) + '">📅 Ver visita</button>' : '') +
-            '</div></div>';
+          const temNota = c.nota !== null && c.nota !== '';
+          const tags = [c.objetivo, c.quartos ? c.quartos + ' quartos' : '', c.faixa, c.prazo].filter(Boolean);
+          const det = [
+            c.interessePrimeiro ? '<div><span>Quer ver primeiro</span>' + esc(c.interessePrimeiro) + '</div>' : '',
+            c.interesseOutros && c.interesseOutros.length ? '<div><span>Também marcou</span>' + esc(c.interesseOutros.join(' | ')) + '</div>' : '',
+            c.prioridades ? '<div><span>Prioridades</span>' + esc(c.prioridades) + '</div>' : '',
+            c.pontoCritico ? '<div><span>Ponto crítico (MAX)</span>' + esc(c.pontoCritico) + '</div>' : ''
+          ].filter(Boolean).join('');
+          return '<article class="vc" id="cli-' + esc(c.idCadastro) + '"><div class="vc-cab">' +
+            '<div class="avatar-g">' + esc(primeiro(c.nome).slice(0, 1).toUpperCase()) + '</div>' +
+            '<div class="vc-quem"><div class="vc-nome">' + esc(c.nome) + '</div><div class="vc-hora" style="font-weight:500;color:var(--muted);font-size:.8rem">Recebido em ' + esc(String(c.recebidoEm).slice(0, 16)) + '</div></div>' +
+            (temNota ? '<div class="vc-max ' + (TEMP[c.temperatura] || '') + '"><b>' + esc(c.nota) + '</b><span>' + esc(c.temperatura || 'MAX') + '</span></div>' : '') + '</div>' +
+            '<div class="docs">' + docDossie(c) + '</div>' +
+            (tags.length ? '<div class="tags">' + tags.map(t => '<span>' + esc(t) + '</span>').join('') + '</div>' : '') +
+            (det ? '<div class="det">' + det + '</div>' : '') +
+            '<div class="vc-meta">' + (c.telefone ? '<a href="tel:+' + esc(telZap(c.telefone)) + '">📞 ' + esc(foneBr(c.telefone)) + '</a>' : '') + (c.email ? '<span class="cinza">' + esc(c.email) + '</span>' : '') + '</div>' +
+            '<div class="vc-prim">' + (c.telefone ? lk('b-zap', '💬', 'WhatsApp', zap, ' target="_blank" rel="noopener" data-zap-cad="' + esc(c.idCadastro) + '"') : '') +
+              (c.idAgendamento ? bt('b-ghost', '📅', 'Ver visita', 'data-ver-visita="' + esc(c.idAgendamento) + '"') : '') + '</div>' +
+          '</article>';
         }).join('') : '<div class="card vazio"><b>Nenhum cliente ainda</b>Mantenha seus horários marcados e o rodízio ligado para receber clientes.</div>');
     }
 
@@ -712,16 +761,16 @@
       horSujo = false;
       const limite = Date.now() + (H.antecedenciaHoras || 0) * 3600000;
       $('v-horarios').innerHTML =
-        '<div class="card"><h2>Meus horários disponíveis</h2><p class="sub">Toque nos horários em que você pode fazer visita nos próximos 14 dias. ' +
-        'O site só oferece ao cliente os horários marcados por algum corretor; se só você estiver livre, o cliente vai direto para você.</p>' +
+        '<div class="card"><h2>Meus horários</h2><p class="sub">Toque nos horários em que você pode fazer visita. Só eles aparecem no site.</p>' +
         '<div class="legenda"><span><i style="background:var(--ok);border-color:var(--ok)"></i>disponível</span><span><i></i>não disponível</span><span><i style="background:var(--charcoal);border-color:var(--charcoal)"></i>com visita (travado)</span></div>' +
-        '<div class="acoes" style="margin:0 0 12px"><button class="btn b-ghost" id="h-copiar">Copiar 1ª semana para a 2ª</button>' +
-          '<button class="btn b-ghost" id="h-padrao">' + (H.padrao ? 'Atualizar' : 'Salvar como') + ' padrão semanal</button>' +
-          (H.padrao ? '<button class="btn b-red" id="h-sem-padrao">Apagar padrão</button>' : '') + '</div>' +
-        '<p class="sub" style="margin:0">' + (H.padrao ? '✓ Você tem um <b>padrão semanal</b>: cada dia novo que entra na janela de 14 dias já vem marcado com ele.' : 'Dica: marque uma semana típica e toque em "Salvar como padrão semanal" para os dias novos virem marcados sozinhos.') + '</p></div>' +
+        '<div class="h-ferr"><button class="chipbtn" id="h-copiar">⧉ Copiar semana 1 → 2</button>' +
+          '<button class="chipbtn" id="h-padrao">★ ' + (H.padrao ? 'Atualizar' : 'Salvar') + ' padrão semanal</button>' +
+          (H.padrao ? '<button class="chipbtn red" id="h-sem-padrao">Apagar padrão</button>' : '') + '</div>' +
+        '<p class="sub" style="margin:8px 0 0;font-size:.8rem">' + (H.padrao ? '✓ Padrão semanal ativo: dias novos já vêm marcados.' : 'Dica: o padrão semanal marca sozinho os dias novos.') + '</p></div>' +
         '<div class="dias">' + H.dias.map(d => {
           const ocup = (H.ocupados || {})[d.data] || [];
           const fds = d.ds >= 6;
+          if (!d.horarios.length) return '<div class="dia dia-off" data-dia="' + d.data + '"><b>' + esc(d.semana + ' ' + d.dia) + '</b><span>' + (d.bloqueado ? 'bloqueado pela gestão' : 'fechado') + '</span></div>';
           return '<div class="dia' + (fds ? ' fds' : '') + '" data-dia="' + d.data + '"><div class="dia-cab"><b>' + esc(d.semana + ' ' + d.dia) + '</b><span class="qtd"></span>' +
             (d.horarios.length ? '<button type="button" data-tudo="' + d.data + '">Dia inteiro</button><button type="button" data-limpar="' + d.data + '">Limpar</button>' : '') + '</div>' +
             '<div class="slots">' + (d.horarios.length ? d.horarios.map(h => {
@@ -825,25 +874,26 @@
       const msgs = mensagensInicio();
       const avisos = D.avisos || [];
       const novos = avisos.filter(a => a.nivel === 'alerta').length;
+      $('ola').innerHTML = 'Olá, ' + esc(primeiro(c.nome)) + '!<small>' + esc(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })) + '</small>';
       $('n-msg').textContent = msgs.length; $('n-msg').hidden = !msgs.length;
-      const kpi = (v, t, ir, destaque) => '<button type="button" class="kpi clica' + (destaque ? ' destaque' : '') + '" data-ir="' + ir + '"><b>' + esc(v) + '</b><span>' + esc(t) + '</span></button>';
+      const kpi = (v, t, ir, destaque) => '<button type="button" class="mk' + (destaque ? ' destaque' : '') + '" data-ir="' + ir + '"><b>' + esc(v) + '</b><span>' + esc(t) + '</span></button>';
       const linhaMsg = (x) => '<div class="ms ' + x.nivel + '"><span class="ic">' + ICONE[x.nivel] + '</span><div class="tx">' + esc(x.texto) + (x.quando ? '<span class="qd">' + esc(x.quando) + '</span>' : '') + '</div>' +
         (x.ir === 'pausa' ? '<button class="btn b-ok ir" data-voltar="1">' + esc(x.bt) + '</button>' : x.ir ? '<button class="btn b-soft ir" data-ir="' + x.ir + '">' + esc(x.bt || 'Abrir') + '</button>' :
          x.idAgendamento && D.visitas.some(a => a.idAgendamento === x.idAgendamento) ? '<button class="btn b-soft ir" data-ver-visita="' + esc(x.idAgendamento) + '">Abrir</button>' :
          x.idCadastro ? '<button class="btn b-soft ir" data-ver-cli="' + esc(x.idCadastro) + '">Abrir</button>' : '') + '</div>';
       $('v-inicio').innerHTML =
-        '<div class="ola">Olá, ' + esc(primeiro(c.nome)) + '!<small>' + esc(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })) + '</small></div>' +
+        '' +
         '<div class="card msgs"><h2>Mensagens importantes' + (msgs.length ? '<span class="n">' + msgs.length + '</span>' : '') + '</h2>' +
           (msgs.length ? msgs.map(linhaMsg).join('') : '<p class="sub" style="margin:6px 0 0">Nada urgente agora. Tudo em dia ✓</p>') + '</div>' +
         (hoje.length ? '<div class="card"><h2>Hoje</h2>' + hoje.map(a => '<div class="ms ' + (a.status === 'CONFIRMADO' ? 'ok' : 'alerta') + '"><span class="ic">' + (a.status === 'CONFIRMADO' ? '✓' : '!') + '</span><div class="tx"><b>' + esc(a.hora) + '</b> · ' + esc(primeiro(a.nome)) + ' · Imóvel ' + esc(a.imovel) + (a.codImobzi ? ' <span class="cod">COD IMOBZI ' + esc(a.codImobzi) + '</span>' : '') + '<span class="qd">' + esc(ROT[a.status]) + '</span></div><button class="btn b-soft ir" data-ver-visita="' + esc(a.idAgendamento) + '">Abrir</button></div>').join('') + '</div>' : '') +
-        '<div class="card"><h2>Resumo</h2><div class="kpis">' +
-          kpi(hoje.length, 'Visitas hoje', 'agenda') + kpi(prox7.length, 'Visitas nos próximos 7 dias', 'agenda') +
-          kpi(aguard, 'Aguardando sua confirmação', 'pendencias', aguard > 0) + kpi(relPend, 'Relatórios pendentes', 'pendencias', relPend > 0) +
-          kpi(cli30, 'Clientes recebidos (30 dias)', 'clientes') + kpi(real30, 'Visitas realizadas (30 dias)', 'agenda') +
-          kpi(hor7, 'Horários marcados (7 dias)', 'horarios', !hor7 && !c.pausado && c.ativo) +
-          kpi(assert30 && assert30.eu !== null && assert30.eu !== undefined ? assert30.eu : '—', 'Assertividade (30 dias)' + (assert30 && assert30.equipe !== null && assert30.equipe !== undefined ? ' · equipe ' + assert30.equipe : ''), 'numeros') +
-        '</div></div>' +
-        '<div class="card"><h2>Últimos eventos' + (novos ? '<span class="chip c-alerta" style="margin-left:8px">' + novos + ' importante' + (novos > 1 ? 's' : '') + '</span>' : '') + '</h2><p class="sub">Clientes novos, respostas dos clientes à seleção, imóveis novos do CRM e mudanças da gestão nas suas visitas (últimos 14 dias).</p>' +
+        '<div class="mks">' +
+          kpi(hoje.length, 'visitas hoje', 'agenda') + kpi(prox7.length, 'próx. 7 dias', 'agenda') +
+          kpi(aguard, 'a confirmar', 'pendencias', aguard > 0) + kpi(relPend, 'relatórios', 'pendencias', relPend > 0) +
+          kpi(cli30, 'clientes 30d', 'clientes') + kpi(real30, 'realizadas 30d', 'agenda') +
+          kpi(hor7, 'horários 7d', 'horarios', !hor7 && !c.pausado && c.ativo) +
+          kpi(assert30 && assert30.eu !== null && assert30.eu !== undefined ? assert30.eu : '—', 'assertividade', 'numeros') +
+        '</div>' +
+        '<div class="card"><h2>Últimos eventos' + (novos ? '<span class="chip c-alerta" style="margin-left:8px">' + novos + ' importante' + (novos > 1 ? 's' : '') + '</span>' : '') + '<small class="h2-sub">14 dias</small></h2>' +
           (avisos.length ? avisos.map(linhaMsg).join('') : '<p class="sub" style="margin:0">Nenhum evento nos últimos 14 dias.</p>') + '</div>';
     }
     // data-ir e data-ver-visita já são tratados no clique geral (document.body).
@@ -865,14 +915,14 @@
         const per = [[7, '7 dias'], [30, '30 dias'], [90, '90 dias'], [0, 'Tudo']];
         $('v-numeros').innerHTML =
           '<div class="sub-abas">' + per.map(([d, t]) => '<button type="button" class="sub-aba" data-dias="' + d + '" aria-selected="' + (d === numDias) + '">' + t + '</button>').join('') + '</div>' +
-          '<div class="card"><h2>Assertividade no atendimento</h2><p class="sub">De 0 a 100: 40% relatórios feitos nas visitas realizadas, 30% qualidade do relatório, 15% relatórios em até 24 h e 15% visitas confirmadas sem precisar de lembrete.</p>' +
+          '<div class="card"><h2>Assertividade</h2><details class="ajuda"><summary>Como é calculada</summary><p>De 0 a 100: 40% relatórios feitos nas visitas realizadas, 30% qualidade do relatório, 15% relatórios em até 24 h e 15% visitas confirmadas sem precisar de lembrete.</p></details>' +
             '<div style="font-size:2rem;font-weight:800">' + n(x.assertividade) + '<small style="font-size:.9rem;color:var(--muted);font-weight:600"> / 100</small></div>' +
             (x.assertividade !== null && x.assertividade !== undefined ? '<div class="medidor"><i style="width:' + x.assertividade + '%"></i>' + (r.mediaEquipe !== null ? '<span class="media" style="left:' + r.mediaEquipe + '%" title="Média da equipe"></span>' : '') + '</div>' : '') +
             (r.mediaEquipe !== null ? '<div class="sub" style="margin:0">Média da equipe: <b>' + r.mediaEquipe + '</b></div>' : '') + '</div>' +
-          '<div class="card"><h2>Atendimentos</h2><div class="kpis">' +
+          '<div class="card"><h2>Atendimentos</h2><div class="mks">' +
             [['Clientes recebidos', n(x.atendimentos)], ['Visitas', n(x.visitas)], ['Realizadas', n(x.realizadas)], ['Canceladas', n(x.canceladas)],
              ['Relatórios feitos', p(x.taxaRelatorio)], ['Relatórios em 24 h', p(x.relatorios24h)], ['Qualidade do relatório', n(x.qualidade)], ['Confirmou sem lembrete', p(x.semLembrete)],
-             ['Chance média (MAX)', p(x.chanceMedia)], ['Relatos por áudio', p(x.comAudio)]].map(([t, v]) => '<div class="kpi"><b>' + esc(v) + '</b><span>' + esc(t) + '</span></div>').join('') +
+             ['Chance média (MAX)', p(x.chanceMedia)], ['Relatos por áudio', p(x.comAudio)]].map(([t, v]) => '<div class="mk"><b>' + esc(v) + '</b><span>' + esc(t) + '</span></div>').join('') +
           '</div></div>' +
           (x.objecoes && x.objecoes.length ? '<div class="card"><h2>Objeções mais comuns dos seus clientes</h2><p class="sub">' + x.objecoes.map(o => esc(o.rotulo) + ' (' + o.n + ')').join('<br>') + '</p></div>' : '');
         $('v-numeros').querySelectorAll('[data-dias]').forEach(b => b.addEventListener('click', () => { numDias = Number(b.dataset.dias); carregarNumeros(); }));

@@ -300,12 +300,86 @@
     .fz-caixa .n { color: var(--muted); }
     .fz-resumo { font-size: .9rem; margin: 0 0 14px; }
     @media (max-width: 640px) { .fz-et { grid-template-columns: 1fr 70px; } .fz-et .fz-barra { grid-column: 1 / -1; grid-row: 2; } }
+
+    /* ═══ Revisão de design (2026-12) ═══ */
+    :root { --bg: #f4f5f7; --line: #e6e7ea; --muted: #6b6f76; }
+    body { font-family: Inter, "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+    .top-in { max-width: 1240px; padding: 6px 20px; }
+    .brand { width: 104px; }
+    .wrap { max-width: 1240px; padding: 22px 20px 60px; }
+    @media (min-width: 1000px) {
+      #tela-painel:not([hidden]) { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 0 28px; align-items: start; }
+      #tela-painel > * { grid-column: 2; min-width: 0; }
+      #tela-painel > .abas { grid-column: 1; grid-row: 1 / span 20; position: sticky; top: 16px; flex-direction: column; border: 0; gap: 2px; margin: 0; background: #fff; border-radius: 16px; padding: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+      .abas .aba { border: 0; margin: 0; border-radius: 10px; padding: 10px 12px; text-align: left; }
+      .abas .aba[aria-selected="true"] { background: var(--orange-soft); color: var(--orange-ink); }
+    }
+    @media (max-width: 999px) {
+      .abas { position: sticky; top: 0; z-index: 15; background: var(--bg); overflow-x: auto; flex-wrap: nowrap; border: 0; gap: 6px; padding: 8px 0; margin: -8px 0 14px; scrollbar-width: none; }
+      .abas::-webkit-scrollbar { display: none; }
+      .abas .aba { flex: none; border: 1.5px solid var(--line); background: #fff; border-radius: 99px; padding: 7px 12px; margin: 0; font-size: .86rem; }
+      .abas .aba[aria-selected="true"] { background: var(--charcoal); color: #fff; border-color: var(--charcoal); }
+    }
+    .aba { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: .92rem; white-space: nowrap; }
+    .aba .ai { width: 20px; text-align: center; font-size: 1rem; }
+    .aba .at { flex: 1; }
+    .ag-card, .dash-grupo, .dash-msgs, .dash-ev, .imovel { border: 0; border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.05), 0 6px 18px rgba(0,0,0,.03); }
+    .ag-card { padding: 20px 22px; }
+    .ag-card h2 { font-size: 1.15rem; letter-spacing: -.01em; }
+    .ag-card .sub { margin: 0 0 12px; }
+    .h2-linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+    .h2-linha h2 { margin: 0 !important; }
+    .ajuda { margin: -4px 0 14px; font-size: .86rem; }
+    .ajuda summary { cursor: pointer; color: var(--orange-ink); font-weight: 600; font-size: .82rem; list-style: none; display: inline-flex; gap: 4px; align-items: center; }
+    .ajuda summary::-webkit-details-marker { display: none; }
+    .ajuda summary::before { content: 'ⓘ'; }
+    .ajuda p { margin: 8px 0 0; background: #f7f7f8; border-radius: 10px; padding: 10px 12px; color: var(--muted); line-height: 1.55; }
+    .dica-ajuda { margin: 0 0 16px; }
+    .modo-aviso { border-radius: 12px; }
+    .stat { border: 0; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    /* Dashboard */
+    .dash-hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 0 0 16px; }
+    .hero { position: relative; text-align: left; border: 0; cursor: pointer; background: #fff; border-radius: 16px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,.05); font: inherit; color: var(--ink); transition: transform .12s, box-shadow .12s; }
+    .hero:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+    .hero-ic { position: absolute; top: 12px; right: 12px; font-size: 1.1rem; opacity: .85; }
+    .hero b { display: block; font-size: 1.9rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+    .hero > span:last-child { display: block; font-size: .78rem; color: var(--muted); margin-top: 4px; line-height: 1.3; }
+    .hero.ruim { background: #fff4f1; } .hero.ruim b { color: var(--danger); }
+    .dash-duas { display: grid; gap: 14px; margin: 0 0 16px; }
+    @media (min-width: 900px) { .dash-duas { grid-template-columns: 1.15fr 1fr; } }
+    .dash-msgs, .dash-ev { background: #fff; padding: 18px 20px; margin: 0; }
+    .dash-msgs { border-left: 0; border-top: 4px solid var(--orange); }
+    .dash-msgs h2, .dash-ev h2 { margin: 0 0 10px; font-size: 1.02rem; display: flex; align-items: center; gap: 8px; }
+    .cnt { background: var(--orange); color: #fff; border-radius: 99px; font-size: .72rem; padding: 2px 8px; }
+    .msg-it { background: none !important; color: var(--ink) !important; padding: 9px 0; border-top: 1px solid #f0f0f0; border-radius: 0; margin: 0; align-items: center; }
+    .msg-it:first-of-type { border-top: 0; }
+    .ponto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #9aa3b5; margin-top: 2px; }
+    .alerta > .ponto { background: var(--danger); } .ok > .ponto { background: var(--ok); } .info > .ponto { background: #5b7bd6; }
+    .msg-it .tx { flex: 1; }
+    .msg-it button { text-decoration: none; background: var(--orange-soft); color: var(--orange-ink); border-radius: 99px; padding: 5px 11px; }
+    .msg-ok { color: var(--ok); font-weight: 600; font-size: .92rem; padding: 6px 0; }
+    .ev { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; font-size: .86rem; line-height: 1.35; border-top: 1px solid #f3f3f3; }
+    .ev:first-of-type { border-top: 0; }
+    .ev .ponto { margin-top: 6px; }
+    .ev small { display: block; color: var(--muted); font-size: .74rem; }
+    .dash-grade { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-bottom: 10px; }
+    .dash-grupo { margin: 0; padding: 16px 18px; }
+    .dash-grupo h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; }
+    .lin { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid #f2f2f2; font-size: .88rem; }
+    .lin:first-of-type { border-top: 0; }
+    .lin b { font-variant-numeric: tabular-nums; }
+    .lin.ruim b { color: var(--danger); }
+    .dash-hero { grid-template-columns: repeat(2, 1fr); }
+    @media (min-width: 640px) { .dash-hero { grid-template-columns: repeat(3, 1fr); } }
+    @media (min-width: 1100px) { .dash-hero { grid-template-columns: repeat(6, 1fr); } }
+    @media (max-width: 480px) { .top .tag { display: none; } }
+    .brand { aspect-ratio: auto !important; overflow: visible !important; width: 138px !important; } .brand img.logo-max { width: 100% !important; height: auto !important; margin: 0 !important; }
   </style>
 </head>
 <body>
   <header class="top">
     <div class="top-in">
-      <span class="brand"><img src="/assets/logo-lidder.webp" alt="Lídder Imobiliária" width="2000" height="848"></span>
+      <span class="brand"><img class="logo-max" src="/assets/logo-maximob.svg" alt="MAX-Imob" width="330" height="100"></span>
       <span class="tag">ADM</span>
       <span class="sp"></span>
       <button class="link-btn" id="sair" hidden>Sair</button>
@@ -316,7 +390,7 @@
   <section class="login" id="tela-login">
     <form class="login-card" id="form-login">
       <h1>Área administrativa</h1>
-      <p>Cadastro do mix de imóveis da campanha.</p>
+      <p>Gestão da campanha, agenda e corretores.</p>
       <label class="label" for="senha">Senha</label>
       <input class="input" type="password" id="senha" autocomplete="current-password" required>
       <button class="btn btn-primary full" style="margin-top:16px" id="entrar">Entrar</button>
@@ -326,30 +400,29 @@
 
   <!-- PAINEL -->
   <main class="wrap" id="tela-painel" hidden>
-    <div class="abas" role="tablist">
-      <button type="button" class="aba" role="tab" data-aba="dashboard" aria-selected="true">Dashboard<span class="bolha" id="n-dash" hidden></span></button>
-      <button type="button" class="aba" role="tab" data-aba="imoveis" aria-selected="false">Imóveis</button>
-      <button type="button" class="aba" role="tab" data-aba="agenda" aria-selected="false">Agenda de visitas<span class="bolha" id="n-agd" hidden></span></button>
-      <button type="button" class="aba" role="tab" data-aba="horarios" aria-selected="false">Horários disponíveis</button>
-      <button type="button" class="aba" role="tab" data-aba="destinatarios" aria-selected="false">Destinatários dos e-mails</button>
-      <button type="button" class="aba" role="tab" data-aba="corretores" aria-selected="false">Corretores</button>
-      <button type="button" class="aba" role="tab" data-aba="funil" aria-selected="false">Funil do site</button>
-      <button type="button" class="aba" role="tab" data-aba="imobzi" aria-selected="false">Base CRM</button>
-    </div>
+    <nav class="abas" role="tablist" aria-label="Menu do ADM">
+      <button type="button" class="aba" role="tab" data-aba="dashboard" aria-selected="true"><span class="ai">◧</span><span class="at">Dashboard</span><span class="bolha" id="n-dash" hidden></span></button>
+      <button type="button" class="aba" role="tab" data-aba="agenda" aria-selected="false"><span class="ai">📅</span><span class="at">Agenda</span><span class="bolha" id="n-agd" hidden></span></button>
+      <button type="button" class="aba" role="tab" data-aba="corretores" aria-selected="false"><span class="ai">👥</span><span class="at">Corretores</span></button>
+      <button type="button" class="aba" role="tab" data-aba="imoveis" aria-selected="false"><span class="ai">🏠</span><span class="at">Imóveis</span></button>
+      <button type="button" class="aba" role="tab" data-aba="horarios" aria-selected="false"><span class="ai">🕘</span><span class="at">Horários</span></button>
+      <button type="button" class="aba" role="tab" data-aba="destinatarios" aria-selected="false"><span class="ai">✉</span><span class="at">Gestores</span></button>
+      <button type="button" class="aba" role="tab" data-aba="funil" aria-selected="false"><span class="ai">📈</span><span class="at">Funil do site</span></button>
+      <button type="button" class="aba" role="tab" data-aba="imobzi" aria-selected="false"><span class="ai">🗂</span><span class="at">Base CRM</span></button>
+    </nav>
 
     <section id="painel-agenda" hidden>
-      <div class="modo-aviso" id="agd-modo">O status de cada visita (confirmada, realizada, cancelada, erro no cadastro) é marcado pelo <b>corretor</b>, no Painel do Corretor. Aqui fica o registro dos agendamentos e o status de cada um. A gestão só altera data e hora e, se o corretor estiver pausado ou fora da lista, passa a visita para outro corretor livre.</div>
+      <span id="agd-modo" hidden></span>
       <div class="ag-card">
-        <h2>Agendamentos solicitados</h2>
-        <p class="sub">Pedidos feitos pelo site (aqui aparecem só o primeiro nome e o final do celular; os dados completos estão na planilha e no e-mail da equipe). Ficam aqui até o corretor marcar o resultado no painel dele: <b>Realizada</b> ou <b>Confirmada</b> (o horário continua reservado),
-          <b>Cancelada</b> ou <b>Erro no cadastro</b> (o horário volta a aparecer no site na hora). Depois de marcada, a visita vai para o histórico abaixo.</p>
+        <h2>Aguardando o corretor</h2>
+        <p class="sub">Pedidos do site que o corretor ainda não confirmou. O status é marcado só pelo corretor, no painel dele.</p>
+        <details class="ajuda"><summary>Como funciona</summary><p>Aqui aparecem só o primeiro nome e o final do celular; os dados completos estão na planilha e no e-mail da equipe. O corretor marca <b>Confirmada</b> ou <b>Realizada</b> (o horário continua reservado), <b>Cancelada</b> ou <b>Erro no cadastro</b> (o horário volta ao site). A gestão só altera data e hora e, se o corretor estiver pausado ou fora da lista, passa a visita para outro corretor livre.</p></details>
         <div id="lista-agd"><div class="carregando">Carregando…</div></div>
       </div>
 
       <div class="ag-card">
-        <h2>Histórico de agendamentos</h2>
-        <p class="sub">Visitas já marcadas. Nada é apagado: tudo continua também na planilha, aba AGENDAMENTOS.
-          Quando o corretor marca <b>Realizada</b>, ele faz o <b>RELATÓRIO DA VISITA</b> no painel; aqui aparece se está pendente ou confirmado.</p>
+        <h2>Histórico</h2>
+        <p class="sub">Nada é apagado (também fica na planilha, aba AGENDAMENTOS).</p>
         <div class="sub-abas" role="tablist" id="hist-abas">
           <button type="button" class="sub-aba" role="tab" data-st="REALIZADO" aria-selected="true">Realizadas<span class="n" id="n-REALIZADO">0</span></button>
           <button type="button" class="sub-aba" role="tab" data-st="CONFIRMADO" aria-selected="false">Confirmadas<span class="n" id="n-CONFIRMADO">0</span></button>
@@ -361,11 +434,10 @@
     </section>
 
     <section id="painel-horarios" hidden>
-      <div class="modo-aviso" id="hor-modo" hidden>Agenda por corretor <b>ligada</b>: estes são os horários de funcionamento (a moldura). Cada corretor marca no painel dele os horários em que está disponível, dentro desta moldura, e o site mostra só os horários com algum corretor livre.</div>
+      <div class="modo-aviso" id="hor-modo" hidden>Agenda por corretor <b>ligada</b>: aqui é o horário de funcionamento. Cada corretor marca os dele no painel, dentro desta faixa.</div>
       <div class="ag-card">
-        <h2>Horários disponíveis para visita</h2>
-        <p class="sub">Ligue os dias e defina as faixas de horário. O site oferece uma visita a cada <b>45 minutos</b> dentro de cada faixa
-          (ex.: 09:00–12:00 → 09:00, 09:45, 10:30 e 11:15). Horário já pedido por um cliente não aparece mais no site.</p>
+        <h2>Horários de visita</h2>
+        <p class="sub">Uma visita a cada <b>45 min</b> dentro de cada faixa (ex.: 09:00–12:00 → 09:00, 09:45, 10:30, 11:15).</p>
         <div id="semana"></div>
         <div class="cfg-grid">
           <label><span class="label">Antecedência mínima (horas)</span><input class="input" type="number" id="cfg-antecedencia" min="0" max="72"></label>
@@ -381,8 +453,7 @@
     <section id="painel-destinatarios" hidden>
       <div class="ag-card">
         <h2>Gestores de Venda</h2>
-        <p class="sub">Cada gestor <b>ativo</b> desta lista recebe por e-mail o <b>cadastro</b> e o <b>dossiê</b> em PDF de <b>todos</b> os clientes captados.
-          Os corretores (cadastro na aba <b>Corretores</b>) recebem só os clientes da vez deles. Desative quem não deve receber por um tempo, sem apagar.</p>
+        <p class="sub">Recebem por e-mail o cadastro e o dossiê de <b>todos</b> os clientes. Desative para pausar sem apagar.</p>
         <div class="dest-cab"><span>Nome</span><span>E-mail</span><span>Função</span><span>Recebe</span><span></span></div>
         <div id="lista-dest"><div class="carregando">Carregando…</div></div>
         <datalist id="funcoes">
@@ -401,9 +472,8 @@
     <section id="painel-corretores" hidden>
       <div class="ag-card">
         <h2>Painel do Corretor</h2>
-        <p class="sub">Cada corretor tem login próprio em <b>lidderimoveis.com/painel</b>: marca os horários dos próximos 14 dias, recebe os clientes do rodízio,
-          confirma as visitas, faz o relatório e lê os dossiês. Com a <b>agenda por corretor</b> ligada, o site só oferece horários marcados por algum corretor,
-          o resultado das visitas é marcado só no painel do corretor (aqui o ADM acompanha e remarca) e o corretor recebe por e-mail só avisos curtos.</p>
+        <p class="sub">Login próprio em <b>lidderimoveis.com/painel</b>.</p>
+        <details class="ajuda"><summary>Como funciona</summary><p>O corretor marca os horários dos próximos 14 dias, recebe os clientes do rodízio, confirma as visitas, faz o relatório e baixa os dossiês. Com a <b>agenda por corretor</b> ligada, o site só oferece horários marcados por algum corretor, o resultado das visitas é marcado só no painel do corretor e ele recebe por e-mail só avisos curtos.</p></details>
         <div class="painel-chave">
           <label class="switch"><input type="checkbox" id="sw-painel"><span class="trk" aria-hidden="true"></span> <span id="sw-painel-rot">Agenda por corretor desligada</span></label>
           <button type="button" class="btn btn-soft" id="convites-todos">✉ Enviar convites pendentes</button>
@@ -413,10 +483,8 @@
 
       <div class="ag-card">
         <h2>Cadastro de corretores</h2>
-        <p class="sub">Corretores que atendem os clientes captados, em <b>fila automática</b> (rodízio). Ao cadastrar, salve e toque em <b>Enviar convite</b>:
-          o corretor recebe um e-mail para criar a senha (link de uso único, 48 h) e depois entra no painel. Cada cadastro novo vai para o <b>1º da fila (DA VEZ)</b>,
-          que passa para a última posição. Com a agenda por corretor ligada, só disputa o cliente quem está livre no horário escolhido; se só um estiver livre,
-          o cliente vai direto para ele, que é pulado uma vez na próxima rodada. O corretor não é trocado no ADM (exceto visita de corretor pausado ou removido).</p>
+        <p class="sub">A ordem é a fila do rodízio. Salve e toque em <b>Enviar convite</b> para o corretor criar a senha.</p>
+        <details class="ajuda"><summary>Como funciona</summary><p>O convite é um link de uso único que vale 48 h. Cada cliente vai para o <b>1º da fila (DA VEZ)</b>, que passa para o fim. Com a agenda por corretor ligada, só disputa o cliente quem está livre no horário escolhido; se só um estiver livre, o cliente vai direto para ele, que é pulado uma vez na próxima rodada. Desligar <b>Ativo (gestão)</b> vale mais que a pausa do corretor. O corretor de uma visita só é trocado se estiver pausado ou removido.</p></details>
         <div class="rod-cab"><span></span><span>Nome</span><span>Celular (WhatsApp)</span><span>E-mail (login)</span><span>CRECI</span><span>Ativo (gestão)</span><span>Acesso ao painel</span><span></span></div>
         <div id="lista-rod"><div class="carregando">Carregando…</div></div>
         <div class="dest-acoes"><button type="button" class="btn btn-soft" id="add-rod">+ Adicionar corretor</button></div>
@@ -426,10 +494,8 @@
       </div>
 
       <div class="ag-card">
-        <h2>Atendimentos por corretor</h2>
-        <p class="sub">Clientes da vez, e-mails recebidos, visitas e relatórios de cada corretor do rodízio. A <b>assertividade</b> (0 a 100) mostra
-          quem usa melhor a ferramenta: 40% relatórios feitos nas visitas realizadas, 30% qualidade do relatório (relato, botões e notas),
-          15% relatórios feitos em até 24 h e 15% visitas confirmadas sem precisar de lembrete.</p>
+        <h2>Desempenho por corretor</h2>
+        <details class="ajuda"><summary>Como funciona</summary><p>A <b>assertividade</b> (0 a 100) mostra quem usa melhor a ferramenta: 40% relatórios feitos nas visitas realizadas, 30% qualidade do relatório (relato, botões e notas), 15% relatórios em até 24 h e 15% visitas confirmadas sem precisar de lembrete.</p></details>
         <div class="fz-per" role="group" aria-label="Período" id="cz-per">
           <button type="button" class="sub-aba" data-dias="7" aria-selected="false">7 dias</button>
           <button type="button" class="sub-aba" data-dias="30" aria-selected="true">30 dias</button>
@@ -441,16 +507,15 @@
 
       <div class="ag-card">
         <h2>Registro de ações</h2>
-        <p class="sub">Quem fez o quê e quando: logins, convites, horários salvos, visitas confirmadas, canceladas e realizadas, relatórios, remarcações e trocas de corretor (aba LOG_ACOES da planilha).</p>
+        <p class="sub">Quem fez o quê e quando (aba LOG_ACOES).</p>
         <div class="log-lista" id="log-lista"><div class="carregando">Carregando…</div></div>
       </div>
     </section>
 
     <section id="painel-funil" hidden>
       <div class="ag-card">
-        <h2>Funil do site: como os visitantes navegam</h2>
-        <p class="sub">Visitas de quem aceitou os cookies (aba VISITAS da planilha, guardadas por 90 dias) e todos os cadastros do período.
-          Quem recusou os cookies não aparece nas visitas.</p>
+        <h2>Funil do site</h2>
+        <p class="sub">Visitantes que aceitaram cookies (90 dias) e todos os cadastros do período.</p>
         <div class="fz-per" role="group" aria-label="Período">
           <button type="button" class="sub-aba" data-dias="7" aria-selected="false">7 dias</button>
           <button type="button" class="sub-aba" data-dias="30" aria-selected="true">30 dias</button>
@@ -462,17 +527,19 @@
 
     <section id="painel-imobzi" hidden>
       <div class="ag-card">
-        <h2>Base CRM: imóveis à venda do Imobzi</h2>
-        <p class="sub">Cópia dos imóveis à venda do Imobzi (aba BASE_IMOBZI da planilha), refeita sozinha a cada hora.
-          Entram só imóveis com valor de venda, disponíveis e ativos. É a base que o MAX usa para sugerir imóveis no Dossiê Pós-Visita.</p>
-        <p><button type="button" class="btn btn-primary" id="imobzi-sync">Sincronizar agora</button></p>
+        <div class="h2-linha"><h2>Base CRM · Imobzi</h2><button type="button" class="btn btn-primary" id="imobzi-sync">Sincronizar agora</button></div>
+        <p class="sub">Cópia dos imóveis à venda, atualizada a cada hora. Só leitura: nada é enviado ao Imobzi.</p>
         <div id="imobzi-corpo"><div class="carregando">Carregando…</div></div>
       </div>
     </section>
 
     <section id="painel-dashboard">
-      <div class="dash-msgs" id="dash-msgs"><div class="carregando">Carregando…</div></div>
-      <div id="dash-kpis"></div>
+      <div class="dash-hero" id="dash-hero"></div>
+      <div class="dash-duas">
+        <div class="dash-msgs" id="dash-msgs"><div class="carregando">Carregando…</div></div>
+        <div class="dash-ev" id="dash-ev"></div>
+      </div>
+      <div class="dash-grade" id="dash-kpis"></div>
       <p class="dash-rodape" id="dash-rodape"></p>
     </section>
 
@@ -480,7 +547,7 @@
     <div class="head">
       <div>
         <h1>Mix da campanha</h1>
-        <p>Descreva cada imóvel com suas palavras. A IA usa esses textos para analisar a oferta isca e cruzar o perfil de cada cliente com os imóveis afins no dossiê.</p>
+        <p>Isca = imóvel anunciado (1 a 3). Afim = alternativas que o MAX cruza com o perfil do cliente.</p>
       </div>
       <span class="sp"></span>
       <button class="btn btn-primary" id="adicionar">+ Adicionar imóvel</button>
@@ -496,11 +563,7 @@
       <div class="stat"><b id="n-afim">0</b><span>Afins (alternativas)</span></div>
     </div>
 
-    <div class="dica">
-      <b>O que escrever:</b> tipo, bairro/condomínio, metragem, quartos/suítes, vagas, preço e condições (financiamento, FGTS, permuta),
-      diferenciais, perfil de comprador indicado, objeções comuns, disponibilidade para visita e situação da documentação.
-      Marque como <b>Isca</b> o imóvel anunciado (1 a 3) e como <b>Afim</b> as alternativas.
-    </div>
+    <details class="ajuda dica-ajuda"><summary>O que escrever na descrição</summary><p>Tipo, bairro/condomínio, metragem, quartos/suítes, vagas, preço e condições (financiamento, FGTS, permuta), diferenciais, perfil de comprador indicado, objeções comuns, disponibilidade para visita e situação da documentação.</p></details>
 
     <div class="lista" id="lista"><div class="carregando">Carregando…</div></div>
     </section>
@@ -1119,8 +1182,8 @@
       const pend = agendaDados.agendamentos.filter(a => a.status === 'SOLICITADO');
       $('n-agd').textContent = pend.length; $('n-agd').hidden = !pend.length;
       $('lista-agd').innerHTML = pend.length
-        ? pend.map(a => linhaAgd(a, '<div class="agd-acoes rel-box"><span class="rel-pend">⏳ AGUARDANDO O CORRETOR</span><small class="rel-st pend">O corretor confirma com o cliente e marca no painel dele.' +
-            (a.prazoLembreteEm ? ' Lembrete enviado em ' + esc(a.prazoLembreteEm) + '.' : '') + (a.prazoAlertaEm ? ' Gestores avisados em ' + esc(a.prazoAlertaEm) + '.' : '') + '</small></div>' + reatribuirHtml(a))).join('')
+        ? pend.map(a => linhaAgd(a, '<div class="agd-acoes rel-box"><span class="rel-pend">⏳ AGUARDANDO O CORRETOR</span><small class="rel-st pend">' +
+            (a.prazoLembreteEm ? 'Lembrete enviado em ' + esc(a.prazoLembreteEm) + '.' : '') + (a.prazoAlertaEm ? ' Gestores avisados em ' + esc(a.prazoAlertaEm) + '.' : '') + '</small></div>' + reatribuirHtml(a))).join('')
         : '<div class="vazio"><b>Nenhum agendamento aguardando</b>Os pedidos feitos no site aparecem aqui até serem marcados.</div>';
       desenharHistorico();
     }
@@ -1434,24 +1497,31 @@
       if (crm && crm.configurado && (crm.ultimoErro || (crm.horasDesdeSync !== null && crm.horasDesdeSync > 3))) alertas.push({ nivel: 'alerta', texto: 'Base CRM desatualizada' + (crm.ultimoErro ? ': ' + crm.ultimoErro : ' (última cópia há ' + crm.horasDesdeSync + ' h)') + '.', aba: 'imobzi' });
       const nAlerta = alertas.filter(a => a.nivel === 'alerta').length;
       $('n-dash').textContent = nAlerta; $('n-dash').hidden = !nAlerta;
-      const ir = (aba) => aba ? '<button type="button" data-ir-aba="' + esc(aba) + '">ver</button>' : '';
-      $('dash-msgs').innerHTML = '<h2>Mensagens importantes</h2>' +
-        (alertas.length ? alertas.map(a => '<div class="msg-it ' + esc(a.nivel) + '"><span>' + (a.nivel === 'alerta' ? '⚠' : 'ℹ') + '</span><span>' + esc(a.texto) + '</span>' + ir(a.aba) + '</div>').join('')
-          : '<div class="msg-it ok"><span>✓</span><span>Nada pedindo atenção agora.</span></div>') +
-        '<h3>Últimos eventos</h3>' +
-        (r.eventos.length ? r.eventos.map(e => '<div class="msg-it ' + esc(e.nivel) + '"><span class="q">' + esc(e.quando) + '</span><span><b>' + esc(e.quem) + '</b> ' + esc(EVENTO_ROT[e.acao] || e.acao) +
-          (e.idAgendamento ? ' · ' + esc(e.idAgendamento) : '') + '</span></div>').join('') : '<div class="msg-it info"><span>Nenhum evento registrado ainda.</span></div>');
-      const g = (titulo, aba, itens) => '<div class="dash-grupo"><h2>' + titulo + (aba ? '<button type="button" data-ir-aba="' + aba + '">abrir →</button>' : '') + '</h2><div class="dash-kpis">' +
-        itens.map(([v, t, ruim]) => '<div' + (ruim ? ' class="ruim"' : '') + '><b>' + esc(v === null || v === undefined ? '—' : v) + '</b>' + esc(t) + '</div>').join('') + '</div></div>';
+      const ir = (aba) => aba ? '<button type="button" data-ir-aba="' + esc(aba) + '">Ver</button>' : '';
       const c = r.captacao, a = r.agenda, k = r.corretores, p = r.posVisita;
+      const hero = (ic, v, t, aba, tom) => '<button type="button" class="hero' + (tom ? ' ' + tom : '') + '" data-ir-aba="' + aba + '"><span class="hero-ic">' + ic + '</span><b>' + esc(v === null || v === undefined ? '—' : v) + '</b><span>' + esc(t) + '</span></button>';
+      $('dash-hero').innerHTML =
+        hero('🧲', c.hoje, 'cadastros hoje · ' + c.d7 + ' em 7 dias', 'funil') +
+        hero('📅', a.hoje, 'visitas hoje · ' + a.confirmadas7 + ' confirmadas em 7 dias', 'agenda') +
+        hero('⏳', a.aguardando, 'aguardando o corretor' + (a.atrasadas ? ' · ' + a.atrasadas + ' atrasada(s)' : ''), 'agenda', a.atrasadas ? 'ruim' : '') +
+        hero('📝', a.relatoriosPendentes, 'relatórios pendentes', 'agenda', a.relatoriosPendentes ? 'ruim' : '') +
+        hero('👥', k.recebendo + '/' + k.total, 'corretores recebendo', 'corretores', !k.recebendo ? 'ruim' : '') +
+        hero('🕘', k.horariosSite, 'horários livres no site', r.ligado ? 'corretores' : 'horarios', !k.horariosSite ? 'ruim' : '');
+      $('dash-msgs').innerHTML = '<h2>Mensagens importantes' + (alertas.length ? ' <span class="cnt">' + alertas.length + '</span>' : '') + '</h2>' +
+        (alertas.length ? alertas.map(x => '<div class="msg-it ' + esc(x.nivel) + '"><span class="ponto"></span><span class="tx">' + esc(x.texto) + '</span>' + ir(x.aba) + '</div>').join('')
+          : '<div class="msg-ok">✓ Nada pedindo atenção agora.</div>');
+      $('dash-ev').innerHTML = '<h2>Últimos eventos</h2>' +
+        (r.eventos.length ? r.eventos.slice(0, 10).map(e => '<div class="ev ' + esc(e.nivel) + '"><span class="ponto"></span><span class="tx"><b>' + esc(e.quem) + '</b> ' + esc(EVENTO_ROT[e.acao] || e.acao) +
+          '<small>' + esc(String(e.quando).slice(0, 16)) + '</small></span></div>').join('') : '<p class="sub">Nenhum evento registrado ainda.</p>');
+      const g = (titulo, aba, itens) => '<div class="dash-grupo"><h2>' + titulo + (aba ? '<button type="button" data-ir-aba="' + aba + '">abrir →</button>' : '') + '</h2>' +
+        itens.map(([v, t, ruim]) => '<div class="lin' + (ruim ? ' ruim' : '') + '"><span>' + esc(t) + '</span><b>' + esc(v === null || v === undefined ? '—' : v) + '</b></div>').join('') + '</div>';
       $('dash-kpis').innerHTML =
-        g('Captação', 'funil', [[c.hoje, 'cadastros hoje'], [c.d7, 'cadastros em 7 dias'], [c.d30, 'cadastros em 30 dias'], [c.comVisita30, 'com visita pedida (30 dias)'], [c.dossiePendente, 'dossiês em preparo'], [c.dossieErro, 'falhas no dossiê/e-mail', c.dossieErro > 0]]) +
-        g('Visitas', 'agenda', [[a.hoje, 'visitas hoje'], [a.aguardando, 'aguardando o corretor confirmar', a.atrasadas > 0], [a.atrasadas, 'atrasadas (+' + 4 + ' h ou data passada)', a.atrasadas > 0], [a.confirmadas7, 'confirmadas nos próximos 7 dias'],
-          [a.realizadas30, 'realizadas em 30 dias'], [a.canceladas30, 'canceladas/erro em 30 dias'], [a.taxaRealizacao === null ? null : a.taxaRealizacao + '%', 'taxa de realização'], [a.relatoriosPendentes, 'relatórios pendentes', a.relatoriosPendentes > 0]]) +
-        g('Corretores', 'corretores', [[k.recebendo + '/' + k.total, 'recebendo clientes', !k.recebendo], [k.pausados.length, 'pausados por eles', k.pausados.length > 0], [k.desativados.length, 'desativados pela gestão'],
-          [k.semAcesso, 'sem senha do painel'], [k.semHorario.length, 'sem horários (3 dias)', k.semHorario.length > 0], [k.horariosSite, 'horários livres no site', !k.horariosSite], [r.ligado ? 'Ligada' : 'Desligada', 'agenda por corretor']]) +
-        g('Pós-visita', '', [[p.sugestoesSemResposta, 'imóveis sugeridos sem resposta do corretor'], [p.oferecidos, 'marcados "Vou oferecer"'], [p.clienteQuerVisitar, 'clientes que pediram para visitar da seleção']]) +
-        (crm ? g('Base CRM (Imobzi, só leitura)', 'imobzi', [[crm.total, 'imóveis à venda na cópia'], [crm.ultimaSync || '—', 'última cópia'], [crm.configurado ? 'OK' : 'sem chave', 'conexão', !crm.configurado]]) : '');
+        g('Captação', 'funil', [[c.d30, 'Cadastros em 30 dias'], [c.comVisita30, 'Com visita pedida (30 dias)'], [c.dossiePendente, 'Dossiês em preparo'], [c.dossieErro, 'Falhas no dossiê / e-mail', c.dossieErro > 0]]) +
+        g('Visitas (30 dias)', 'agenda', [[a.realizadas30, 'Realizadas'], [a.canceladas30, 'Canceladas / erro'], [a.taxaRealizacao === null ? null : a.taxaRealizacao + '%', 'Taxa de realização']]) +
+        g('Corretores', 'corretores', [[r.ligado ? 'Ligada' : 'Desligada', 'Agenda por corretor'], [k.pausados.length, 'Pausados por eles', k.pausados.length > 0], [k.desativados.length, 'Desativados pela gestão'],
+          [k.semAcesso, 'Sem senha do painel', k.semAcesso > 0], [k.semHorario.length, 'Sem horários nos próximos 3 dias', k.semHorario.length > 0]]) +
+        g('Pós-visita', '', [[p.sugestoesSemResposta, 'Sugestões sem resposta do corretor'], [p.oferecidos, 'Marcados "Vou oferecer"'], [p.clienteQuerVisitar, 'Clientes que querem visitar']]) +
+        (crm ? g('Base CRM (só leitura)', 'imobzi', [[crm.total, 'Imóveis à venda na cópia'], [crm.ultimaSync || '—', 'Última cópia'], [crm.configurado ? 'OK' : 'sem chave', 'Conexão', !crm.configurado]]) : '');
       $('dash-rodape').textContent = 'Atualizado em ' + r.agora + ' · Apps Script ' + r.versao;
     }
     $('painel-dashboard').addEventListener('click', (e) => {
