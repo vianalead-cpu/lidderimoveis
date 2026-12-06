@@ -296,6 +296,7 @@
       <button type="button" class="aba" role="tab" data-aba="destinatarios" aria-selected="false">Destinatários dos e-mails</button>
       <button type="button" class="aba" role="tab" data-aba="corretores" aria-selected="false">Corretores</button>
       <button type="button" class="aba" role="tab" data-aba="funil" aria-selected="false">Funil do site</button>
+      <button type="button" class="aba" role="tab" data-aba="imobzi" aria-selected="false">Base Imobzi</button>
     </div>
 
     <section id="painel-agenda" hidden>
@@ -396,6 +397,16 @@
           <button type="button" class="sub-aba" data-dias="90" aria-selected="false">90 dias</button>
         </div>
         <div id="funil-corpo"><div class="carregando">Carregando…</div></div>
+      </div>
+    </section>
+
+    <section id="painel-imobzi" hidden>
+      <div class="ag-card">
+        <h2>Base Imobzi: imóveis à venda do CRM</h2>
+        <p class="sub">Cópia dos imóveis à venda do Imobzi (aba BASE_IMOBZI da planilha), refeita sozinha a cada hora.
+          Entram só imóveis com valor de venda, disponíveis e ativos. É a base que o MAX usa para sugerir imóveis no Dossiê Pós-Visita.</p>
+        <p><button type="button" class="btn btn-primary" id="imobzi-sync">Sincronizar agora</button></p>
+        <div id="imobzi-corpo"><div class="carregando">Carregando…</div></div>
       </div>
     </section>
 
@@ -874,6 +885,8 @@
       $('painel-horarios').hidden = b.dataset.aba !== 'horarios';
       $('painel-destinatarios').hidden = b.dataset.aba !== 'destinatarios';
       $('painel-funil').hidden = b.dataset.aba !== 'funil';
+      $('painel-imobzi').hidden = b.dataset.aba !== 'imobzi';
+      if (b.dataset.aba === 'imobzi') carregarImobzi();
       $('painel-corretores').hidden = b.dataset.aba !== 'corretores';
       if (b.dataset.aba === 'corretores') carregarCorretores();
       if (b.dataset.aba === 'funil') carregarFunil();
@@ -1333,6 +1346,51 @@
       document.querySelectorAll('#cz-per .sub-aba').forEach(x => x.setAttribute('aria-selected', String(x === b)));
       carregarCorretores();
     }));
+
+    // ── Base Imobzi (aba BASE_IMOBZI) ───────────────────
+    const MSG_VERSAO_ANTIGA = 'O Apps Script ainda está na versão antiga. Publique o código novo (Gerenciar implantações → lápis → Nova versão).';
+    async function carregarImobzi() {
+      $('imobzi-corpo').innerHTML = '<div class="carregando">Carregando…</div>';
+      try {
+        const r = await api('adm_imobzi');
+        if (!r.ok) throw new Error(r.erro === 'acao_desconhecida' ? MSG_VERSAO_ANTIGA : 'Não foi possível carregar a base do Imobzi.');
+        desenharImobzi(r);
+      } catch (err) {
+        $('imobzi-corpo').innerHTML = '<div class="vazio">' + esc(err.message) + '</div>';
+      }
+    }
+    function desenharImobzi(r) {
+      const b = r.base;
+      const lista = (titulo, itens) => '<div class="fz-caixa"><h3>' + esc(titulo) + '</h3>' + (itens && itens.length
+        ? '<ol>' + itens.map(x => '<li>' + esc(x.rotulo) + ' <span class="n">· ' + x.n + '</span></li>').join('') + '</ol>'
+        : '<p class="n" style="margin:0;font-size:.86rem">Sem dados ainda.</p>') + '</div>';
+      let situacao;
+      if (!b.configurado) situacao = 'Chave do Imobzi não configurada: crie <b>IMOBZI_TOKEN</b> nas Propriedades do script.';
+      else if (!b.ultimaSync) situacao = b.emCurso ? 'Primeira cópia em andamento (' + b.paginasLidas + ' páginas lidas).' : 'A base ainda não foi copiada. Clique em Sincronizar agora.';
+      else situacao = '<b>' + b.total + '</b> imóveis à venda · última cópia em <b>' + esc(b.ultimaSync) + '</b>' +
+        (b.vistos ? ' (de ' + b.vistos + ' imóveis lidos no Imobzi)' : '') + (b.emCurso ? ' · nova cópia em andamento' : '') + '.';
+      $('imobzi-corpo').innerHTML = '<p class="fz-resumo">' + situacao + '</p>' +
+        (b.ultimoErro ? '<p class="msg" role="alert">Último erro: ' + esc(b.ultimoErro) + '</p>' : '') +
+        (b.total ? '<div class="fz-grade">' + lista('Por tipo', r.porTipo) + lista('Por faixa de preço', r.porPreco) +
+          lista('Por cidade', r.porCidade) + lista('Bairros com mais imóveis', r.porBairro) + '</div>' : '');
+    }
+    $('imobzi-sync').addEventListener('click', async () => {
+      const bt = $('imobzi-sync'); bt.disabled = true; bt.textContent = 'Sincronizando…';
+      try {
+        const r = await api('adm_imobzi_sincronizar');
+        if (r.erro === 'acao_desconhecida') throw new Error(MSG_VERSAO_ANTIGA);
+        if (r.erro === 'sem_chave') throw new Error('Chave do Imobzi não configurada (IMOBZI_TOKEN).');
+        const st = r.resultado && r.resultado.status;
+        toast(st === 'ok' ? 'Base do Imobzi atualizada: ' + r.resultado.total + ' imóveis à venda.'
+          : st === 'parcial' ? 'Cópia em andamento; termina sozinha nos próximos minutos.'
+          : 'Não foi possível sincronizar agora.');
+      } catch (err) {
+        toast(err.message);
+      } finally {
+        bt.disabled = false; bt.textContent = 'Sincronizar agora';
+        carregarImobzi();
+      }
+    });
 
     // ── Funil do site (aba VISITAS) ─────────────────────
     let funilDias = 30;
