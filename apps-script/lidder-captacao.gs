@@ -111,6 +111,12 @@
 //   ERRO NO CADASTRO (devolvem o horário ao site) e vai para o "Histórico de
 //   agendamentos". Dois clientes no mesmo horário: o 2º recebe aviso para trocar.
 //
+// BASE IMOBZI (etapa 1 do Dossiê Pós-Visita): a cada 60 min o gatilho de 5 min
+//   copia os imóveis À VENDA do CRM Imobzi para a aba BASE_IMOBZI (chave em
+//   IMOBZI_TOKEN nas Propriedades). ADM → aba "Base Imobzi" mostra o total, a
+//   última cópia e tem o botão "Sincronizar agora". Detalhes na seção BASE IMOBZI.
+//   No editor: testarImobzi (confere a chave) e sincronizarImobziAgora.
+//
 // TESTE DIÁRIO (7h): confere site, URL/versão do Apps Script, página do
 //   anúncio, horários livres e fila de cadastros; manda e-mail se algo falhar.
 //   VERSAO_CODIGO: aumente a cada mudança no código — o teste avisa quando o
@@ -161,7 +167,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-05.23';
+var VERSAO_CODIGO = '2026-12-06.1';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -860,6 +866,12 @@ function processarPendencias() {
   processarIA_(inicio);
   try { processarConfirmacoes_(); } catch (err) { console.error('Confirmações de visita: ' + err); } // corretor confirma se a visita aconteceu
   processarRelatoriosIA_(inicio); // análise das visitas (relatório do corretor)
+  // Cópia da base do Imobzi (a cada 60 min, em partes; só se sobrar tempo nesta execução).
+  var gasto = Date.now() - inicio;
+  if (gasto < 90000) {
+    try { sincronizarBaseImobzi_({ orcamentoMs: Math.min(IMOBZI.ORCAMENTO_MS, 240000 - gasto) }); }
+    catch (err) { console.error('Base Imobzi: ' + err); }
+  }
 }
 
 function reenviarEmailsPendentes_() {
@@ -920,6 +932,8 @@ function rotaAdm_(d) {
   if (d.acao === 'adm_destinatarios_salvar') return admSalvarDestinatarios_(d.destinatarios);
   if (d.acao === 'adm_destinatarios_testar') return admTestarDestinatarios_();
   if (d.acao === 'adm_funil') return admFunil_(d.dias);
+  if (d.acao === 'adm_imobzi') return admBaseImobzi_();
+  if (d.acao === 'adm_imobzi_sincronizar') return admSincronizarImobzi_();
   if (d.acao === 'adm_rodizio') return admRodizio_();
   if (d.acao === 'adm_corretores') return admCorretores_(d.dias);
   if (d.acao === 'adm_rodizio_salvar') return admSalvarRodizio_(d.corretores);
@@ -1688,6 +1702,10 @@ function verificarSistema_() {
   var props = PropertiesService.getScriptProperties();
   if (!props.getProperty('OPENAI_API_KEY')) avisos.push('Falta a propriedade OPENAI_API_KEY: os dossiês não são gerados.');
   if (!props.getProperty('ADM_SENHA')) avisos.push('Falta a propriedade ADM_SENHA: ninguém consegue entrar no ADM.');
+  var bi = statusBaseImobzi_();
+  if (!bi.configurado) avisos.push('Falta a propriedade IMOBZI_TOKEN: a base do Imobzi não é copiada.');
+  else if (!bi.ultimaSync) avisos.push('A base do Imobzi ainda não foi copiada' + (bi.ultimoErro ? ' (último erro: ' + bi.ultimoErro + ')' : '') + '.');
+  else if (bi.horasDesdeSync > IMOBZI.BASE_VELHA_DIAS * 24) problemas.push('A cópia da base do Imobzi tem mais de ' + IMOBZI.BASE_VELHA_DIAS + ' dias (última: ' + bi.ultimaSync + ')' + (bi.ultimoErro ? '. Último erro: ' + bi.ultimoErro : '') + '.');
   var gatilhos = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
   if (gatilhos.indexOf('processarPendencias') < 0) problemas.push('O gatilho de 5 min (processarPendencias) não existe: rode a função configurar.');
   conferidos.push('propriedades e gatilhos');
@@ -1695,6 +1713,228 @@ function verificarSistema_() {
   return { problemas: problemas, avisos: avisos, conferidos: conferidos };
 }
 
+
+// ═══════════════════════════════════════════════════════════════
+// BASE IMOBZI — cópia dos imóveis à venda do CRM (etapa 1 do Dossiê Pós-Visita)
+// ═══════════════════════════════════════════════════════════════
+// A chave fica SÓ nas Propriedades do script: IMOBZI_TOKEN (ou IMOBZI_CHAVE).
+// API: https://api.imobzi.app/v1, cabeçalho X-Imobzi-Secret, /properties com
+// paginação por cursor (modelo: apps-script/referencia/base-inteligente.gs).
+// A cópia é refeita a cada 60 min pelo gatilho de 5 min (processarPendencias),
+// em partes de até ~2,5 min: as páginas vão para a aba BASE_IMOBZI_NOVA e, só
+// quando a leitura termina inteira, substituem a aba BASE_IMOBZI. Assim a base
+// nunca fica pela metade. Entram só imóveis à venda (valor de venda > 0,
+// status "available", ativo). Dados do proprietário NÃO são lidos.
+// Imobzi fora do ar: a BASE_IMOBZI continua com a última cópia boa; o teste
+// diário avisa se ela tiver mais de 3 dias.
+var ABA_BASE_IMOBZI = 'BASE_IMOBZI';
+var ABA_BASE_IMOBZI_NOVA = 'BASE_IMOBZI_NOVA';
+var CAB_BASE_IMOBZI = ['codImobzi', 'dbId', 'tipo', 'finalidade', 'bairro', 'cidade', 'endereco', 'condominio',
+  'quartos', 'suites', 'banheiros', 'vagas', 'areaUtil', 'areaTerreno', 'valorVenda', 'estagio',
+  'publicadoNoSite', 'linkAnuncio', 'foto', 'criadoNoCrm', 'atualizadoNoCrm', 'latitude', 'longitude', 'sincronizadoEm'];
+var IMOBZI = {
+  BASE: 'https://api.imobzi.app/v1',
+  LIMITE: 50,             // imóveis por página
+  MAX_PAGINAS: 200,       // trava de segurança (10 mil imóveis)
+  INTERVALO_MIN: 60,      // de quanto em quanto tempo a cópia é refeita
+  ESPERA_ERRO_MIN: 15,    // depois de um erro, espera isso antes de tentar de novo
+  ORCAMENTO_MS: 150000,   // tempo máximo de leitura por execução do gatilho
+  BASE_VELHA_DIAS: 3      // teste diário avisa se a cópia for mais velha que isso
+};
+
+function tokenImobzi_() {
+  var p = PropertiesService.getScriptProperties();
+  return p.getProperty('IMOBZI_TOKEN') || p.getProperty('IMOBZI_CHAVE') || '';
+}
+
+function abaBaseImobzi_(nome) {
+  var ss = planilha_();
+  var aba = ss.getSheetByName(nome);
+  if (!aba) {
+    aba = ss.insertSheet(nome);
+    aba.getRange(1, 1, 1, CAB_BASE_IMOBZI.length).setValues([CAB_BASE_IMOBZI])
+      .setFontWeight('bold').setBackground('#1e3a8a').setFontColor('#ffffff');
+    aba.setFrozenRows(1);
+    if (nome === ABA_BASE_IMOBZI_NOVA) aba.hideSheet();
+  } else if (aba.getLastColumn() < CAB_BASE_IMOBZI.length) {
+    if (aba.getMaxColumns() < CAB_BASE_IMOBZI.length) aba.insertColumnsAfter(aba.getMaxColumns(), CAB_BASE_IMOBZI.length - aba.getMaxColumns());
+    aba.getRange(1, 1, 1, CAB_BASE_IMOBZI.length).setValues([CAB_BASE_IMOBZI]);
+  }
+  return aba;
+}
+
+// Uma página de /properties, com até 3 tentativas (erro de rede passageiro).
+function paginaImobzi_(token, cursor) {
+  var url = IMOBZI.BASE + '/properties?limit=' + IMOBZI.LIMITE + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
+  var resp;
+  for (var t = 1; t <= 3; t++) {
+    resp = UrlFetchApp.fetch(url, { method: 'get', headers: { 'X-Imobzi-Secret': token }, muteHttpExceptions: true });
+    var cod = resp.getResponseCode();
+    if (cod === 200) return JSON.parse(resp.getContentText());
+    if (cod === 401 || cod === 403) throw new Error('Imobzi recusou a chave (HTTP ' + cod + '). Confira IMOBZI_TOKEN nas Propriedades do script.');
+    if (t < 3) Utilities.sleep(1000 * t);
+  }
+  throw new Error('Imobzi respondeu HTTP ' + resp.getResponseCode() + ': ' + resp.getContentText().slice(0, 150));
+}
+
+function imobziAVenda_(p) {
+  return Number(p.sale_value || 0) > 0 && p.status === 'available' && p.active !== false;
+}
+
+function linhaBaseImobzi_(p, agora) {
+  var traduz = function (mapa, v) { return mapa[v] || (v || ''); };
+  return [
+    p.code || '', p.db_id || '', p.property_type || '',
+    traduz({ residential: 'Residencial', commercial: 'Comercial', rural: 'Rural' }, p.finality),
+    p.neighborhood || '', p.city || '', [p.address, p.address_complement].filter(Boolean).join(', '), p.building_name || '',
+    Number(p.bedroom) || '', Number(p.suite) || '', Number(p.bathroom) || '', Number(p.garage) || '',
+    Number(p.useful_area) || '', Number(p.lot_area) || '', Number(p.sale_value) || '',
+    traduz({ ready: 'Pronto', plant: 'Na planta', building: 'Em construção' }, p.stage),
+    p.site_publish ? 'Sim' : 'Não', p.site_url || '', (p.cover_photo && p.cover_photo.url) || '',
+    String(p.created_at || '').slice(0, 10), String(p.updated_at || '').slice(0, 10),
+    p.latitude || '', p.longitude || '', agora
+  ].map(celulaSegura_);
+}
+
+// Refaz (ou continua) a cópia da base. opcoes: { forcar, orcamentoMs }.
+// Devolve { status: 'pulou' | 'parcial' | 'ok' | 'sem_chave' | 'erro', ... }.
+function sincronizarBaseImobzi_(opcoes) {
+  opcoes = opcoes || {};
+  var token = tokenImobzi_();
+  if (!token) return { status: 'sem_chave' };
+  var props = PropertiesService.getScriptProperties();
+  var agoraMs = Date.now();
+  var emCurso = props.getProperty('IMOBZI_SYNC_EM_CURSO') === '1';
+  if (!emCurso && !opcoes.forcar) {
+    var ultima = Number(props.getProperty('IMOBZI_ULTIMA_SYNC') || 0);
+    var tentativa = Number(props.getProperty('IMOBZI_ULTIMA_TENTATIVA') || 0);
+    if (agoraMs - ultima < IMOBZI.INTERVALO_MIN * 60000) return { status: 'pulou' };
+    if (props.getProperty('IMOBZI_ULTIMO_ERRO') && agoraMs - tentativa < IMOBZI.ESPERA_ERRO_MIN * 60000) return { status: 'pulou' };
+  }
+  props.setProperty('IMOBZI_ULTIMA_TENTATIVA', String(agoraMs));
+  var nova = abaBaseImobzi_(ABA_BASE_IMOBZI_NOVA);
+  if (!emCurso) {
+    if (nova.getLastRow() > 1) nova.getRange(2, 1, nova.getLastRow() - 1, nova.getLastColumn()).clearContent();
+    props.setProperties({ IMOBZI_SYNC_EM_CURSO: '1', IMOBZI_SYNC_CURSOR: '', IMOBZI_SYNC_PAGINAS: '0', IMOBZI_SYNC_VISTOS: '0' });
+  }
+  var cursor = props.getProperty('IMOBZI_SYNC_CURSOR') || '';
+  var paginas = Number(props.getProperty('IMOBZI_SYNC_PAGINAS') || 0);
+  var vistos = Number(props.getProperty('IMOBZI_SYNC_VISTOS') || 0);
+  var orcamento = opcoes.orcamentoMs || IMOBZI.ORCAMENTO_MS;
+  var carimbo = dataHora_(new Date());
+  try {
+    while (true) {
+      var dados = paginaImobzi_(token, cursor);
+      var lista = dados.properties || [];
+      vistos += lista.length;
+      var linhas = lista.filter(imobziAVenda_).map(function (p) { return linhaBaseImobzi_(p, carimbo); });
+      if (linhas.length) nova.getRange(nova.getLastRow() + 1, 1, linhas.length, CAB_BASE_IMOBZI.length).setValues(linhas);
+      paginas++;
+      cursor = dados.cursor || '';
+      props.setProperties({ IMOBZI_SYNC_CURSOR: cursor, IMOBZI_SYNC_PAGINAS: String(paginas), IMOBZI_SYNC_VISTOS: String(vistos) });
+      if (!cursor || !lista.length || paginas >= IMOBZI.MAX_PAGINAS) break;
+      if (Date.now() - agoraMs > orcamento) return { status: 'parcial', paginas: paginas, vistos: vistos };
+      Utilities.sleep(300);
+    }
+    var total = trocarBaseImobzi_(nova);
+    props.setProperties({
+      IMOBZI_SYNC_EM_CURSO: '', IMOBZI_SYNC_CURSOR: '', IMOBZI_ULTIMA_SYNC: String(Date.now()),
+      IMOBZI_ULTIMA_SYNC_TOTAL: String(total), IMOBZI_ULTIMA_SYNC_VISTOS: String(vistos), IMOBZI_ULTIMO_ERRO: ''
+    });
+    return { status: 'ok', total: total, vistos: vistos, paginas: paginas };
+  } catch (err) {
+    var msg = dataHora_(new Date()) + ' · ' + String(err && err.message || err).slice(0, 250);
+    // Recomeça do zero na próxima tentativa (o cursor pode ter expirado).
+    props.setProperties({ IMOBZI_SYNC_EM_CURSO: '', IMOBZI_SYNC_CURSOR: '', IMOBZI_ULTIMO_ERRO: msg });
+    console.error('Base Imobzi: ' + msg);
+    return { status: 'erro', erro: msg };
+  }
+}
+
+// Passa a leitura completa (BASE_IMOBZI_NOVA) para a BASE_IMOBZI de uma vez.
+function trocarBaseImobzi_(nova) {
+  var base = abaBaseImobzi_(ABA_BASE_IMOBZI);
+  var n = nova.getLastRow() - 1;
+  var linhas = n > 0 ? nova.getRange(2, 1, n, CAB_BASE_IMOBZI.length).getValues() : [];
+  if (base.getLastRow() > 1) base.getRange(2, 1, base.getLastRow() - 1, base.getLastColumn()).clearContent();
+  if (linhas.length) base.getRange(2, 1, linhas.length, CAB_BASE_IMOBZI.length).setValues(linhas);
+  if (n > 0) nova.getRange(2, 1, n, nova.getLastColumn()).clearContent();
+  return linhas.length;
+}
+
+// Imóveis da cópia como objetos (usado pela busca do Dossiê Pós-Visita).
+function lerBaseImobzi_() {
+  var aba = planilha_().getSheetByName(ABA_BASE_IMOBZI);
+  if (!aba || aba.getLastRow() < 2) return [];
+  return aba.getRange(2, 1, aba.getLastRow() - 1, CAB_BASE_IMOBZI.length).getValues().map(function (r) {
+    var o = {};
+    CAB_BASE_IMOBZI.forEach(function (c, j) { o[c] = r[j] instanceof Date ? dataHora_(r[j]) : r[j]; });
+    return o;
+  }).filter(function (o) { return o.codImobzi !== ''; });
+}
+
+function statusBaseImobzi_() {
+  var props = PropertiesService.getScriptProperties();
+  var ultima = Number(props.getProperty('IMOBZI_ULTIMA_SYNC') || 0);
+  return {
+    configurado: !!tokenImobzi_(),
+    total: Number(props.getProperty('IMOBZI_ULTIMA_SYNC_TOTAL') || 0),
+    vistos: Number(props.getProperty('IMOBZI_ULTIMA_SYNC_VISTOS') || 0),
+    ultimaSync: ultima ? dataHora_(new Date(ultima)) : '',
+    horasDesdeSync: ultima ? Math.round((Date.now() - ultima) / 36e5 * 10) / 10 : null,
+    emCurso: props.getProperty('IMOBZI_SYNC_EM_CURSO') === '1',
+    paginasLidas: Number(props.getProperty('IMOBZI_SYNC_PAGINAS') || 0),
+    ultimoErro: props.getProperty('IMOBZI_ULTIMO_ERRO') || ''
+  };
+}
+
+// ADM → aba "Base Imobzi": situação da cópia + resumo por tipo, bairro e preço.
+function admBaseImobzi_() {
+  var st = statusBaseImobzi_();
+  var imoveis = lerBaseImobzi_();
+  var contar = function (campo) {
+    var m = {};
+    imoveis.forEach(function (i) { var k = String(i[campo] || '—'); m[k] = (m[k] || 0) + 1; });
+    return Object.keys(m).map(function (k) { return { rotulo: k, n: m[k] }; })
+      .sort(function (a, b) { return b.n - a.n; }).slice(0, 12);
+  };
+  var faixas = [[0, 300000, 'Até R$ 300 mil'], [300000, 500000, 'R$ 300 a 500 mil'], [500000, 800000, 'R$ 500 a 800 mil'],
+    [800000, 1500000, 'R$ 800 mil a 1,5 mi'], [1500000, Infinity, 'Acima de R$ 1,5 mi']].map(function (f) {
+    return { rotulo: f[2], n: imoveis.filter(function (i) { var v = Number(i.valorVenda) || 0; return v >= f[0] && v < f[1]; }).length };
+  });
+  st.total = imoveis.length;
+  return { ok: true, base: st, porTipo: contar('tipo'), porBairro: contar('bairro'), porCidade: contar('cidade'), porPreco: faixas };
+}
+
+function admSincronizarImobzi_() {
+  if (!tokenImobzi_()) return { ok: false, erro: 'sem_chave' };
+  var r = sincronizarBaseImobzi_({ forcar: true, orcamentoMs: 200000 });
+  return { ok: r.status === 'ok' || r.status === 'parcial', resultado: r, base: statusBaseImobzi_() };
+}
+
+// ── Para rodar no editor ──────────────────────────────────────
+// testarImobzi: confere a chave e mostra 5 imóveis no registro (não grava nada).
+function testarImobzi() {
+  var token = tokenImobzi_();
+  if (!token) { Logger.log('Chave não encontrada: crie IMOBZI_TOKEN nas Propriedades do script.'); return; }
+  try {
+    var d = paginaImobzi_(token, '');
+    Logger.log('Conexão OK. Imóveis no Imobzi (todos, não só venda): ' + (d.count || '?'));
+    (d.properties || []).slice(0, 5).forEach(function (x) {
+      Logger.log(x.code + ' · ' + x.property_type + ' · ' + x.neighborhood + ' · R$ ' + x.sale_value + ' · ' + x.status +
+        (imobziAVenda_(x) ? ' · entra na base' : ' · fica de fora'));
+    });
+  } catch (err) { Logger.log('Falhou: ' + err.message); }
+}
+
+// sincronizarImobziAgora: refaz a cópia agora (se a base for grande, rode de novo até aparecer "Concluído").
+function sincronizarImobziAgora() {
+  var r = sincronizarBaseImobzi_({ forcar: true, orcamentoMs: 300000 });
+  if (r.status === 'ok') Logger.log('Concluído: ' + r.total + ' imóveis à venda na BASE_IMOBZI (de ' + r.vistos + ' lidos no Imobzi).');
+  else if (r.status === 'parcial') Logger.log('Parcial: ' + r.paginas + ' páginas lidas. Rode de novo para continuar (o gatilho de 5 min também continua sozinho).');
+  else if (r.status === 'sem_chave') Logger.log('Chave não encontrada: crie IMOBZI_TOKEN nas Propriedades do script.');
+  else Logger.log('Erro: ' + r.erro);
+}
 
 // ═══════════════════════════════════════════════════════════════
 // FASE 2 — DOSSIÊ POR IA (OpenAI) EM PDF
