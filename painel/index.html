@@ -356,13 +356,15 @@
       $('quem-top').innerHTML = esc(primeiro(c.nome)) + (c.creci ? '<br><small>CRECI ' + esc(String(c.creci).replace(/^\s*creci\s*/i, '')) + '</small>' : '');
       $('aviso-desligado').hidden = D.ligado;
       $('faixa').innerHTML =
-        '<label class="switch" title="Desligado: você sai do rodízio e seus horários somem do site"><input type="checkbox" id="sw-ativo"' + (c.ativo ? ' checked' : '') + '><span class="trk"></span>' + (c.ativo ? 'Recebendo clientes' : 'Pausado') + '</label>' +
-        '<span class="fila">' + (!c.ativo ? 'Fora do rodízio enquanto estiver pausado.' : c.daVez ? '<b>Você é o próximo do rodízio.</b>' : c.posicaoFila ? 'Posição na fila: <b>' + c.posicaoFila + 'º de ' + c.naFila + '</b>' : '') +
+        (c.desativadoPelaGestao
+          ? '<span class="chip c-alerta">Desativado pela gestão</span>'
+          : '<label class="switch" title="Desligado: você sai do rodízio e seus horários somem do site"><input type="checkbox" id="sw-ativo"' + (!c.pausado ? ' checked' : '') + '><span class="trk"></span>' + (!c.pausado ? 'Recebendo clientes' : 'Pausado por você') + '</label>') +
+        '<span class="fila">' + (c.desativadoPelaGestao ? 'A gestão desativou seu recebimento de clientes. Só ela pode reativar. Suas visitas já marcadas continuam com você.' : c.pausado ? 'Fora do rodízio enquanto estiver pausado. A gestão é avisada.' : c.daVez ? '<b>Você é o próximo do rodízio.</b>' : c.posicaoFila ? 'Posição na fila: <b>' + c.posicaoFila + 'º de ' + c.naFila + '</b>' : '') +
           (c.recebeuDireto ? ' · você recebeu um cliente direto e será pulado uma vez no rodízio' : '') + '</span>';
-      $('sw-ativo').addEventListener('change', async (e) => {
+      if ($('sw-ativo')) $('sw-ativo').addEventListener('change', async (e) => {
         const pausar = !e.target.checked;
-        if (pausar && !confirm('Pausar? Você sai do rodízio e seus horários deixam de aparecer no site. As visitas já marcadas continuam com você.')) { e.target.checked = true; return; }
-        try { const r = await api('painel_pausa', { pausado: pausar }); if (!r.ok) throw new Error('Não foi possível salvar.'); D = r; desenharTudo(); toast(pausar ? 'Pausado: você não recebe novos clientes' : 'Você voltou para o rodízio'); }
+        if (pausar && !confirm('Pausar? Você sai do rodízio, seus horários deixam de aparecer no site e a gestão é avisada. As visitas já marcadas continuam com você.')) { e.target.checked = true; return; }
+        try { const r = await api('painel_pausa', { pausado: pausar }); if (!r.ok) throw new Error(r.erro === 'desativado_pela_gestao' ? 'A gestão desativou seu recebimento: só ela pode reativar.' : 'Não foi possível salvar.'); D = r; desenharTudo(); toast(pausar ? 'Pausado: você não recebe novos clientes' : 'Você voltou para o rodízio'); }
         catch (err) { e.target.checked = !pausar; toast(err.message); }
       });
       desenharPendencias(); desenharAgenda(); desenharClientes();
@@ -447,7 +449,7 @@
     }
     function semHorarios() {
       const prox = D.horarios.dias.slice(0, 3).map(d => d.data);
-      return D.corretor.ativo && !prox.some(d => (D.horarios.marcados[d] || []).length);
+      return D.corretor.ativo && !D.corretor.pausado && !prox.some(d => (D.horarios.marcados[d] || []).length);
     }
     function desenharPendencias() {
       const p = pendencias();
