@@ -501,7 +501,9 @@
   }
 
   // ── "Responda em 20 segundos" (Leo aprovou em 2026-12-07) ──
-  // Um cartão só, uma pergunta de um toque por vez, com "Pular". Junta
+  // Um cartão só, uma pergunta de um toque por vez, TODAS OBRIGATÓRIAS (Leo,
+  // 2026-12-07: sem "Pular"; o que vem depois do bloco só aparece quando o
+  // cliente responde tudo; dá para voltar e revisar). Junta
   // "O que pesa mais", "Quem vai morar" e "Você já conhece a região?" e traz
   // 4 perguntas novas (momento, o que ver primeiro, o que conferir, quem decide).
   // A 1ª pergunta muda conforme o anúncio (ggo.js). Tudo é DECLARADO para o MAX.
@@ -515,9 +517,10 @@
     '.r20 h3{font-size:1.02rem;margin:0 0 4px;line-height:1.3}.r20 .r20-dica{font-size:.82rem;color:var(--muted,#666);margin:0 0 10px}',
     '.r20-nav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;min-height:38px}',
     // Botões de navegação: com cara de botão (contorno ou fundo), nunca só texto solto.
-    '.r20-top .r20-pular{padding:5px 12px;font-size:.84rem}',
-    '.r20-fora{font:inherit;font-size:.84rem;font-weight:700;border:1.5px solid #cfcfcf;background:#fff;color:#555;border-radius:99px;padding:7px 14px;cursor:pointer}',
-    '.r20-pular,.r20-voltar{font:inherit;font-size:.86rem;font-weight:700;border:1.5px solid var(--orange-light,#F47A52);background:#fff;color:var(--orange-ink,#C2431B);border-radius:99px;padding:7px 14px;cursor:pointer}',
+    // Perguntas obrigatórias (Leo, 2026-12-07): o que vem depois do bloco só aparece com tudo respondido.
+    '.conteudo.r20-trava #cz-r20 ~ *{display:none !important}',
+    '.r20-aviso{font-size:.84rem;font-weight:700;color:var(--orange-ink,#C2431B);margin:0 0 10px}',
+    '.r20-voltar{font:inherit;font-size:.86rem;font-weight:700;border:1.5px solid var(--orange-light,#F47A52);background:#fff;color:var(--orange-ink,#C2431B);border-radius:99px;padding:7px 14px;cursor:pointer}',
     '.r20-prox{font:inherit;font-size:.9rem;font-weight:800;border:0;background:var(--orange,#EF6236);color:#fff;border-radius:99px;padding:9px 18px;cursor:pointer;box-shadow:0 3px 10px rgba(239,98,54,.3)}',
     '.r20-prox[disabled]{opacity:.45;cursor:default;box-shadow:none}',
     '.r20 .cz-ok{min-height:1.2em}',
@@ -578,6 +581,7 @@
     var ant = $('cz-r20'); if (ant && ant.dataset.chave === chave) return;
     var qs = perguntasR20();
     var s = ant || secao('cz-r20', 'responda20', 'Responda em 20 segundos', 'Um toque por pergunta. Seu corretor já chega sabendo o que mostrar.');
+    if (!ant) { var av = document.createElement('p'); av.className = 'r20-aviso'; av.textContent = 'Responda para ver o vídeo, os destaques e o restante da página.'; s.insertBefore(av, s.querySelector('.cz-sub').nextSibling); }
     s.dataset.chave = chave;
     var cx = s.querySelector('.r20');
     if (!cx) { cx = document.createElement('div'); cx.className = 'r20'; s.appendChild(cx);
@@ -590,14 +594,27 @@
       else CZ().resposta(q.k, Array.isArray(v) ? v.slice() : v);
       if (q.k === 'pesaMais' && window.LIDDER_GGO && LIDDER_GGO.pelaResposta) LIDDER_GGO.pelaResposta(v); // DIRETO: adapta os textos
     }
-    function ir(n) { clearTimeout(timer); i = Math.max(0, Math.min(qs.length, n)); desenhar(true); }
+    var todas = function () { return qs.every(respondidaR20); };
+    var primeiraAberta = function () { for (var k = 0; k < qs.length; k++) if (!respondidaR20(qs[k])) return k; return qs.length; };
+    // Só passa do fim com tudo respondido; senão volta para a 1ª sem resposta.
+    function ir(n) { clearTimeout(timer); i = Math.max(0, Math.min(qs.length, n)); if (i >= qs.length && !todas()) i = primeiraAberta(); desenhar(true); }
+    function travar() {
+      var c = s.closest('.conteudo') || s.parentNode;
+      if (!c) return;
+      var antes = c.classList.contains('r20-trava');
+      c.classList.toggle('r20-trava', !todas());
+      var av = s.querySelector('.r20-aviso'); if (av) av.hidden = todas();
+      if (antes && !todas()) return;
+      if (antes) try { document.dispatchEvent(new CustomEvent('lidder:responda20', { detail: { completo: true } })); } catch (e) {}
+    }
     function desenhar(anim) {
       var feitas = qs.filter(respondidaR20).length;
+      travar();
       if (i >= qs.length) {
-        cx.innerHTML = '<div class="r20-fim' + (anim ? ' r20-anim' : '') + '"><b>' + (feitas ? '✓ Pronto, obrigado!' : 'Tudo bem, fica para depois.') + '</b>' +
-          '<p>' + (feitas ? 'Você respondeu ' + feitas + ' de ' + qs.length + '. ' : '') + 'Quando quiser, é só escolher o dia da visita.</p>' +
+        cx.innerHTML = '<div class="r20-fim' + (anim ? ' r20-anim' : '') + '"><b>✓ Pronto, obrigado!</b>' +
+          '<p>Veja abaixo o vídeo, os destaques e as perguntas frequentes. Quando quiser, é só escolher o dia da visita.</p>' +
           '<button type="button" class="r20-voltar" data-cz-clique="responda20_revisar">Revisar respostas</button>' +
-          (feitas ? '<div><span class="r20-selo">✓ Seu corretor já vai saber disso</span></div>' : '') + '</div>';
+          '<div><span class="r20-selo">✓ Seu corretor já vai saber disso</span></div></div>';
         cx.querySelector('.r20-voltar').addEventListener('click', function () { ir(0); });
         return;
       }
@@ -614,17 +631,15 @@
         }).join('') + '</div>';
       }
       cx.innerHTML = '<div class="' + (anim ? 'r20-anim' : '') + '">' +
-        '<div class="r20-top"><span>Pergunta ' + (i + 1) + ' de ' + qs.length + ' · ' + feitas + ' respondida' + (feitas === 1 ? '' : 's') + '</span>' +
-          '<button type="button" class="r20-pular" data-cz-clique="responda20_pular">' + (respondidaR20(q) ? 'Seguir ›' : 'Pular ›') + '</button></div>' +
+        '<div class="r20-top"><span>Pergunta ' + (i + 1) + ' de ' + qs.length + '</span><span>' + feitas + ' respondida' + (feitas === 1 ? '' : 's') + '</span></div>' +
         '<div class="r20-barra"><i style="width:' + Math.round(i / qs.length * 100) + '%"></i></div>' +
         '<h3>' + esc(q.titulo) + '</h3>' + (q.dica ? '<p class="r20-dica">' + esc(q.dica) + '</p>' : '') + opc +
         '<p class="cz-ok" role="status"></p>' +
         '<div class="r20-nav">' +
           (i > 0 ? '<button type="button" class="r20-voltar" data-cz-clique="responda20_voltar">‹ Voltar</button>' : '<span></span>') +
-          (q.tipo === 'varios'
-            ? '<button type="button" class="r20-prox" data-cz-clique="responda20_proxima"' + (v.length ? '' : ' disabled') + '>Próxima ›</button>'
+          (q.tipo === 'varios' || respondidaR20(q)
+            ? '<button type="button" class="r20-prox" data-cz-clique="responda20_proxima"' + (respondidaR20(q) ? '' : ' disabled') + '>' + (i === qs.length - 1 ? 'Concluir ✓' : 'Próxima ›') + '</button>'
             : '') +
-          '<button type="button" class="r20-fora" data-cz-clique="responda20_depois">Responder depois</button>' +
         '</div></div>';
       var ok = cx.querySelector('.cz-ok');
       var mostrarOk = function (val) { ok.textContent = (Array.isArray(val) ? val.length : val) ? '✓ Anotado. ' + q.ok(val) : ''; };
@@ -649,7 +664,7 @@
             mostrarOk(sel);
             return;
           }
-          var novo = valorR20(q) === x ? '' : x;
+          var novo = x; // obrigatória: tocar de novo não desmarca
           gravar(q, novo);
           cx.querySelectorAll('[data-v]').forEach(function (y) { y.setAttribute('aria-pressed', String(y.getAttribute('data-v') === novo)); });
           mostrarOk(novo);
@@ -658,15 +673,10 @@
         });
       });
       var pr = cx.querySelector('.r20-prox'); if (pr) pr.addEventListener('click', function () { ir(i + 1); });
-      cx.querySelector('.r20-pular').addEventListener('click', function () { if (!respondidaR20(q)) CZ().marco('pulou_' + q.k); ir(i + 1); });
       var vt = cx.querySelector('.r20-voltar'); if (vt) vt.addEventListener('click', function () { ir(i - 1); });
-      // Sai do bloco sem responder: vai direto para o resto da página.
-      cx.querySelector('.r20-fora').addEventListener('click', function () { CZ().marco('responda20_depois'); ir(qs.length);
-        var prox = s.nextElementSibling; while (prox && (prox.hidden || prox.offsetHeight === 0)) prox = prox.nextElementSibling;
-        if (prox && prox.scrollIntoView) prox.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     }
-    desenhar(false);
     if (!ant) depois($('im-pronto-box'), s);
+    desenhar(false);
   }
 
   // ── Vídeo e Destaques ficam fechados até o cliente pedir para ver ──
