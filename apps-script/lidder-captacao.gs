@@ -190,7 +190,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-07.7';
+var VERSAO_CODIGO = '2026-12-07.8';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -2151,11 +2151,15 @@ var PROMPT_SISTEMA_ = [
   '   leitura rápida. Inclua em "navegacao" pelo menos 1 leitura sobre o que ele NÃO fez, quando houver dado.',
   '',
   'n) COMO A PÁGINA FUNCIONA HOJE (para ler o mapa certo): na ordem, fotos do anúncio (trocam sozinhas a cada 3 s, com "Amei!/Gostei/Não curti"),',
-  '   depois "Vídeo do imóvel" e "Destaques do imóvel" FECHADOS, cada um com "Quero ver ›". Ao tocar, aparecem "Perguntas rápidas!": até 3',
+  '   preço e custos, "Características" (área, quartos, vagas, andar e ficha), "Vídeo do imóvel" e "Destaques do imóvel", os três FECHADOS,',
+  '   cada um com "Quero ver ›". Ao tocar, aparecem "Perguntas rápidas!": até 3',
   '   perguntas OBRIGATÓRIAS (uma por vez, todas DECLARADAS) e só depois o conteúdo abre. Vídeo pergunta, nesta ordem, as primeiras sem',
   '   resposta entre: "O que pesa mais na sua decisão?" (rapidez, segurança, tranquilidade ou novidade), "O que quer ver primeiro na visita?"',
   '   (comodoPrimeiro), "Em que momento você está?" (momento), "Quem vai morar com você?"...; Destaques: "O que quer conferir com calma?"',
-  '   (conferir, até 2), "Quem decide a compra com você?" (quemDecide), "Você já conhece o bairro?"... Quem não abriu vídeo nem destaques',
+  '   (conferir, até 2), "Quem decide a compra com você?" (quemDecide), "Você já conhece o bairro?"...; Características: "Quem vai morar',
+  '   com você?", "Como você pensa em pagar?" (comoPensaEmPagar: financiamento, financiamento + FGTS, à vista, ainda não sei) e "Você tem',
+  '   imóvel para vender ou dar na troca?" (imovelParaVenderOuTrocar). Use pagamento e imóvel atual no orçamento, no ponto crítico e no que',
+  '   o corretor deve levar (ex.: simulação, avaliação do imóvel dele). Quem não abriu nenhum dos três',
   '   não respondeu nada disso (não é sinal de nada além de não ter aberto). Uma resposta isolada pesa menos que várias apontando o mesmo lado.',
   '   Destaques abre também lazer e localização; abriu, fica aberto. Depois vêm',
   '   perguntas frequentes e "Quero ver as opções" (outras opções, com reações nas fotos, "Tenho',
@@ -3420,7 +3424,7 @@ var rotFoto_ = function (k) { var m = String(k).match(/^(.*)#(\d+)$/); return m 
 var CLIQUES_CZ_ = {
   ver_outras_opcoes: 'Quero ver as opções', video_play: 'Assistir ao vídeo', agendar_topo: 'Agendar (topo)', agendar_barra: 'Agendar (barra)',
   simular_parcela: 'Simular parcela', comparar: 'Comparar lado a lado', ver_trajeto: 'Ver trajeto', trabalho_em_casa: 'Trabalho de casa',
-  ver_video: 'Ver vídeo do imóvel', ver_destaques: 'Ver destaques, lazer e localização', revisar_opcoes: 'Revisar minhas opções',
+  ver_video: 'Ver vídeo do imóvel', ver_destaques: 'Ver destaques, lazer e localização', ver_caracteristicas: 'Ver características (ficha do imóvel)', revisar_opcoes: 'Revisar minhas opções',
   revisar_opcoes_barra: 'Revisar minhas opções (barra)', desmarcar_todas: 'Desmarcar todas', foto_seta_anterior: 'Seta: foto anterior',
   foto_seta_proxima: 'Seta: próxima foto', foto_amei: 'Amei! (foto)', foto_gostei: 'Gostei (foto)', foto_nao_curti: 'Não curti (foto)',
   mensagem_topo: 'Tocou na frase do cabeçalho (abre o agendamento)'
@@ -3442,6 +3446,8 @@ function textoRespostas_(r) {
   if (r.comodoPrimeiro) p.push('Quer ver primeiro: ' + r.comodoPrimeiro);
   if (Array.isArray(r.conferir) && r.conferir.length) p.push('Quer conferir: ' + r.conferir.join(', '));
   if (r.quemDecide) p.push('Quem decide: ' + r.quemDecide);
+  if (r.pagamento) p.push('Pagamento: ' + r.pagamento);
+  if (r.imovelAtual) p.push('Imóvel atual: ' + r.imovelAtual);
   if (r.quemVaiMorar && r.quemVaiMorar.length) p.push('Quem vai morar: ' + r.quemVaiMorar.join(', '));
   var s = r.simulacao;
   if (s && (s.forma || s.ajustes)) {
@@ -3551,6 +3557,8 @@ function comportamentoParaIA_(c) {
       querVerPrimeiroNaVisita: r.comodoPrimeiro || 'não respondeu',
       querConferirComCalma: Array.isArray(r.conferir) && r.conferir.length ? r.conferir : 'não respondeu',
       quemDecideACompra: r.quemDecide || 'não respondeu',
+      comoPensaEmPagar: r.pagamento || 'não respondeu',
+      imovelParaVenderOuTrocar: r.imovelAtual || 'não respondeu',
       quemVaiMorar: r.quemVaiMorar || [],
       esteOuAquele: r.esteOuAquele || {},
       simulacaoDeParcela: r.simulacao || null,
@@ -3728,7 +3736,7 @@ function admFunil_(dias) {
     return Object.keys(obj).sort(function (a, b) { return obj[b] - obj[a]; }).slice(0, n || 8).map(function (k) { return { rotulo: k, n: obj[k] }; });
   };
   var f = { visitas: 0, visitantes: 0, ativas10s: 0, rolaram50: 0, viramFotos: 0, interagiram: 0, simularam: 0, abriramVideo: 0, abriramDestaques: 0, responderamRegiao: 0, reagiramFotos: 0, tocaramFraseTopo: 0, abriramFormulario: 0, enviaram: 0 };
-  var pesa = {}, momento = {}, comodo = {}, conferir = {}, decide = {};
+  var pesa = {}, momento = {}, comodo = {}, conferir = {}, decide = {}, pagamento = {}, imovelAtual = {};
   var origem = {}, disp = {}, cidade = {}, faltou = {}, importa = {}, morar = {}, eoa = {}, naoClicou = {}, secoes = {}, condo = {}, bairro = {}, reacoes = {}, frases = {};
   var visitantes = {};
   var aba = planilha_().getSheetByName(ABA_VISITAS);
@@ -3765,6 +3773,8 @@ function admFunil_(dias) {
       if (rs.comodoPrimeiro) conta(comodo, rs.comodoPrimeiro);
       (Array.isArray(rs.conferir) ? rs.conferir : []).forEach(function (x) { conta(conferir, x); });
       if (rs.quemDecide) conta(decide, rs.quemDecide);
+      if (rs.pagamento) conta(pagamento, rs.pagamento);
+      if (rs.imovelAtual) conta(imovelAtual, rs.imovelAtual);
       if (mk.respondeu_esteOuAquele) Object.keys(rs.esteOuAquele || {}).forEach(function (k) { conta(eoa, rs.esteOuAquele[k]); });
       (v.viuSemClicar || []).forEach(function (x) { conta(naoClicou, rotClique_(x)); });
       Object.keys(v.secoesSeg || {}).forEach(function (k) { secoes[rotSecao_(k)] = (secoes[rotSecao_(k)] || 0) + Number(v.secoesSeg[k] || 0); });
@@ -3784,7 +3794,7 @@ function admFunil_(dias) {
   return {
     ok: true, dias: dias, funil: f, cadastros: cad, cadastrosComNavegacao: cadComNav,
     origem: ordenar(origem), dispositivo: ordenar(disp), cidade: ordenar(cidade, 6), oQueFaltou: ordenar(faltou),
-    pesaMais: ordenar(pesa), momento: ordenar(momento), comodoPrimeiro: ordenar(comodo), conferir: ordenar(conferir), quemDecide: ordenar(decide),
+    pesaMais: ordenar(pesa), momento: ordenar(momento), comodoPrimeiro: ordenar(comodo), conferir: ordenar(conferir), quemDecide: ordenar(decide), pagamento: ordenar(pagamento), imovelAtual: ordenar(imovelAtual),
     oQueImporta: ordenar(importa), quemVaiMorar: ordenar(morar), esteOuAquele: ordenar(eoa, 10),
     viuSemClicar: ordenar(naoClicou, 8), tempoMedioPorParte: ordenar(mediaSeg, 10),
     conheceCondominio: ordenar(condo), conheceBairro: ordenar(bairro), reacoesFotos: ordenar(reacoes), frasesDoTopo: ordenar(frases, 10)

@@ -552,7 +552,13 @@
         ok: function (v) { return 'O corretor vai pensar nos espaços para ' + (v.length === 1 && v[0] === 'Só eu' ? 'você' : 'todos') + '.'; } },
       { k: 'quemDecide', clique: 'decide_', titulo: 'Quem decide a compra com você?', tipo: 'chip',
         opcoes: ['Decido sozinho(a)', 'Com cônjuge', 'Com a família', 'Com alguém de confiança'],
-        ok: function (v) { return v === 'Decido sozinho(a)' ? 'Anotado.' : 'Quem decide junto pode vir na visita também.'; } }
+        ok: function (v) { return v === 'Decido sozinho(a)' ? 'Anotado.' : 'Quem decide junto pode vir na visita também.'; } },
+      { k: 'pagamento', clique: 'pagamento_', titulo: 'Como você pensa em pagar?', tipo: 'chip',
+        opcoes: ['Financiamento', 'Financiamento + FGTS', 'À vista', 'Ainda não sei'],
+        ok: function (v) { return v === 'Ainda não sei' ? 'O corretor explica as opções com calma.' : 'O corretor já leva as condições para isso.'; } },
+      { k: 'imovelAtual', clique: 'imovel_atual_', titulo: 'Você tem um imóvel para vender ou dar na troca?', tipo: 'chip',
+        opcoes: ['Preciso vender antes', 'Quero dar na troca', 'Não tenho'],
+        ok: function (v) { return v === 'Não tenho' ? 'Anotado.' : 'O corretor conversa com você sobre isso na visita.'; } }
     ];
     if (imovel && ehCondominio(imovel)) lista.push({ k: 'conheceCondominio', clique: 'conheceCondominio: ', titulo: 'Você já conhece este condomínio?', tipo: 'chip', regiao: true,
       opcoes: ['Já visitei', 'Conheço de nome', 'Não conheço'], ok: function () { return 'O corretor sabe o que mostrar com mais calma.'; } });
@@ -573,7 +579,8 @@
   // conteúdo. Abrindo os dois, o cliente responde 6 perguntas diferentes.
   var ORDEM_RAPIDAS = {
     ver_video: ['pesaMais', 'comodoPrimeiro', 'momento', 'quemVaiMorar', 'quemDecide', 'conferir', 'conheceBairro', 'conheceCondominio'],
-    ver_destaques: ['conferir', 'quemDecide', 'conheceBairro', 'quemVaiMorar', 'conheceCondominio', 'pesaMais', 'momento', 'comodoPrimeiro']
+    ver_destaques: ['conferir', 'quemDecide', 'conheceBairro', 'quemVaiMorar', 'conheceCondominio', 'pesaMais', 'momento', 'comodoPrimeiro'],
+    ver_caracteristicas: ['quemVaiMorar', 'pagamento', 'imovelAtual', 'conheceCondominio', 'quemDecide', 'conferir', 'momento', 'comodoPrimeiro', 'pesaMais', 'conheceBairro']
   };
   function perguntasPendentes(clique) {
     var todas = perguntasR20(), porK = {};
@@ -669,6 +676,13 @@
   // ── Vídeo e Destaques ficam fechados até o cliente pedir para ver ──
   // "Destaques do imóvel" abre junto Lazer do condomínio e Localização.
   var GRUPOS = [
+    { id: 'cz-ver-caract', rotulo: 'Características', clique: 'ver_caracteristicas', caixas: ['im-carac-box'],
+      ic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>',
+      chamada: function () {
+        var p = [];
+        document.querySelectorAll('#im-specs .spec b').forEach(function (x) { var t = x.textContent.trim(); if (t && p.length < 3) p.push(t); });
+        return (p.length ? p.join(' · ') + ' e ' : '') + 'a ficha completa do imóvel.';
+      } },
     { id: 'cz-ver-video', rotulo: 'Vídeo do imóvel', clique: 'ver_video', caixas: ['im-video-box'],
       ic: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
       chamada: function () { return 'Faça um passeio rápido pelo imóvel, como se já estivesse lá dentro.'; } },
@@ -713,13 +727,13 @@
           if (!qs.length) { abrir(); return; }
           b.dataset.rapidas = '1'; b.hidden = true;
           CZ().marco('rapidas_' + g.clique.replace(/^ver_/, ''));
-          var qz = quizRapido(qs, g.clique === 'ver_video' ? 'o vídeo' : 'os destaques', abrir);
+          var qz = quizRapido(qs, { ver_video: 'o vídeo', ver_destaques: 'os destaques', ver_caracteristicas: 'as características' }[g.clique] || 'o conteúdo', abrir);
           qz.id = g.id + '-rapidas';
           b.parentNode.insertBefore(qz, b.nextSibling);
           if (qz.scrollIntoView) qz.scrollIntoView({ behavior: 'smooth', block: 'center' });
         });
       }
-      var tg = window.LIDDER_GGO && LIDDER_GGO.texto ? LIDDER_GGO.texto(g.clique === 'ver_video' ? 'video' : 'destaques') : '';
+      var tg = window.LIDDER_GGO && LIDDER_GGO.texto && g.clique !== 'ver_caracteristicas' ? LIDDER_GGO.texto(g.clique === 'ver_video' ? 'video' : 'destaques') : '';
       b.querySelector('.d').textContent = tg || g.chamada();
       // Some o botão quando o imóvel não tem nada para mostrar no grupo.
       b.hidden = b.getAttribute('aria-expanded') === 'true' || !!b.dataset.rapidas || g.caixas.every(function (id) { var c = $(id); return !c || c.hidden; });
