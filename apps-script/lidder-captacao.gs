@@ -190,7 +190,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-07.3';
+var VERSAO_CODIGO = '2026-12-07.4';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',

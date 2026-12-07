@@ -4,7 +4,7 @@
 //   sistema da Lidder o título curto daquele aparelho e mostra. Se não
 //   conseguir, mostra um aviso genérico.
 // • Não guarda nada em cache: os dados dos clientes nunca ficam no aparelho.
-const VERSAO_SW = '2026-12-07.3';
+const VERSAO_SW = '2026-12-07.4';
 self.window = self; // config.js escreve em window.*
 try { importScripts('/config.js'); } catch (e) { /* sem config: aviso genérico */ }
 
