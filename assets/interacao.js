@@ -34,6 +34,11 @@
     'body.cz-trava-pesa #cz-pesa{box-shadow:0 0 0 2px var(--orange,#EF6236);margin-bottom:40px}',
     '.cz-enquete{display:inline-block;margin:0 0 10px;padding:6px 12px;border-radius:99px;background:var(--orange,#EF6236);color:#fff;font-weight:800;font-size:.9rem;animation:cz-enq 1.6s ease-in-out infinite}',
     '.cz-enquete[hidden]{display:none}',
+    '.cz-pesa-lista{display:grid;gap:10px}',
+    '.cz-pesa-op{grid-template-columns:auto 1fr;justify-items:start;align-items:center;text-align:left;gap:12px;padding:12px 14px}',
+    '.cz-pesa-op .ic{display:flex;color:var(--orange,#EF6236)}.cz-bloco .cz-pesa-op .tx{display:grid;gap:2px;justify-items:start;text-align:left}',
+    '.cz-pesa-op b{font-size:1rem}.cz-pesa-op small{font-weight:500;font-size:.84rem;line-height:1.35;color:var(--muted,#555)}',
+    '.cz-pesa-op[aria-pressed="true"] .ic,.cz-pesa-op[aria-pressed="true"] small{color:#fff}',
     '@keyframes cz-enq{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}',
     '@media (prefers-reduced-motion: reduce){.cz-enquete{animation:none}}',
     '.cz-bloco{margin:0 0 24px;background:var(--bg,#f3f3f3);border:0;border-radius:16px;padding:16px}',
@@ -137,6 +142,14 @@
   // Um toque, uma escolha. É o sinal mais forte do Grupo de Gatilho de Origem
   // confirmado (calculado no Apps Script). Nada aqui cita grupo ou perfil.
   var PESA = [['⏱️', 'Rapidez'], ['🛡️', 'Segurança'], ['🌿', 'Tranquilidade'], ['✨', 'Novidade']];
+  // Leo (2026-12-07): cada opção explica o raciocínio em uma linha, com ícone
+  // simples em traço. Os valores gravados continuam os mesmos (Rapidez etc.).
+  var PESA_DESC = {
+    Rapidez: ['<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>', 'Quero resolver logo: imóvel pronto, visita rápida e decisão sem enrolação.'],
+    'Segurança': ['<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>', 'Quero ter certeza de tudo: documentos, valores e condições bem claros.'],
+    Tranquilidade: ['<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c0-8 6-13 14-14-1 8-6 14-14 14z"/><path d="M5 19l7-7"/></svg>', 'Quero decidir no meu tempo, com calma e sem pressão.'],
+    Novidade: ['<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></svg>', 'Quero algo novo, com acabamento e detalhes que façam diferença.']
+  };
   function montarPesaMais() {
     if ($('cz-pesa')) return;
     var s = secao('cz-pesa', 'pesa_mais', 'O que pesa mais na sua decisão ao adquirir um imóvel nesse momento?', 'Um toque só.');
@@ -145,7 +158,7 @@
     var aviso = document.createElement('p'); aviso.className = 'cz-enquete'; aviso.setAttribute('role', 'status');
     aviso.innerHTML = '<span aria-hidden="true">👇</span> Enquete rápida para continuar...';
     s.insertBefore(aviso, s.firstChild);
-    var grade = document.createElement('div'); grade.className = 'cz-grade cz-grade4';
+    var grade = document.createElement('div'); grade.className = 'cz-pesa-lista';
     var ok = document.createElement('p'); ok.className = 'cz-ok'; ok.hidden = true;
     var atual = resp('pesaMais') || '';
     var desenhar = function () {
@@ -161,8 +174,8 @@
     };
     PESA.forEach(function (c) {
       var b = document.createElement('button');
-      b.type = 'button'; b.className = 'cz-card'; b.dataset.v = c[1]; b.setAttribute('data-cz-clique', 'pesa_mais_' + c[1]);
-      b.innerHTML = '<span class="ic" aria-hidden="true">' + c[0] + '</span><span>' + c[1] + '</span>';
+      b.type = 'button'; b.className = 'cz-card cz-pesa-op'; b.dataset.v = c[1]; b.setAttribute('data-cz-clique', 'pesa_mais_' + c[1]);
+      b.innerHTML = '<span class="ic">' + PESA_DESC[c[1]][0] + '</span><span class="tx"><b>' + c[1] + '</b><small>' + esc(PESA_DESC[c[1]][1]) + '</small></span>';
       b.addEventListener('click', function () {
         if (atual === c[1]) return; // escolha única: tocar de novo não desmarca (pode trocar)
         atual = c[1];
