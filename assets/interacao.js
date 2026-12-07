@@ -139,7 +139,7 @@
   var PESA = [['⏱️', 'Rapidez'], ['🛡️', 'Segurança'], ['🌿', 'Tranquilidade'], ['✨', 'Novidade']];
   function montarPesaMais() {
     if ($('cz-pesa')) return;
-    var s = secao('cz-pesa', 'pesa_mais', 'O que pesa mais na sua decisão?', 'Um toque só.');
+    var s = secao('cz-pesa', 'pesa_mais', 'O que pesa mais na sua decisão ao adquirir um imóvel nesse momento?', 'Um toque só.');
     // Leo (2026-12-07): até responder, o resto da página (inclusive a barra e
     // o formulário de agendamento) fica escondido e aparece só este aviso.
     var aviso = document.createElement('p'); aviso.className = 'cz-enquete'; aviso.setAttribute('role', 'status');
@@ -559,7 +559,7 @@
   function perguntasR20() {
     var bairro = (MIX() && MIX().bairro && MIX().bairro()) || '';
     var lista = [
-      { k: 'pesaMais', clique: 'pesa_mais_', titulo: 'O que pesa mais na sua decisão?', tipo: 'card',
+      { k: 'pesaMais', clique: 'pesa_mais_', titulo: 'O que pesa mais na sua decisão ao adquirir um imóvel nesse momento?', tipo: 'card',
         opcoes: [['⏱️', 'Rapidez'], ['🛡️', 'Segurança'], ['🌿', 'Tranquilidade'], ['✨', 'Novidade']],
         ok: function (v) { return PESA_OK[v]; } },
       { k: 'momento', clique: 'momento_', titulo: 'Em que momento você está?', tipo: 'chip',
