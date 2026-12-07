@@ -10,6 +10,7 @@
   <script src="/config.js"></script>
   <script src="/assets/rastreio.js"></script>
   <script src="/assets/comportamento.js"></script>
+  <script src="/assets/ggo.js"></script>
   <style>
     /* Identidade visual Lidder: grafite #404040, laranja #EF6236, faixa #565658, branco. */
     :root {
@@ -522,7 +523,9 @@
         chaveEnvio,
         ...rastreio,
         // Como navegou no site: /assets/comportamento.js
-        comportamento: window.LIDDER_CZ ? LIDDER_CZ.resumo() : null
+        comportamento: window.LIDDER_CZ ? LIDDER_CZ.resumo() : null,
+        // Grupo de Gatilho de Origem do link do anúncio (1 a 4; 0 = sem grupo): /assets/ggo.js
+        ggo: window.LIDDER_GGO ? LIDDER_GGO.grupo : 0
       };
 
       botao.disabled = true;

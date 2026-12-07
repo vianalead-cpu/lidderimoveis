@@ -166,7 +166,7 @@
     const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
     const MAX_GRAVACAO_S = 5 * 60;
     let opcoes = null, porAudio = false;
-    const estado = { temperatura: '', reacao: '', proximoPasso: '', quemFoi: [], agradou: [], naoAgradou: [], objecoes: [], notas: {} };
+    const estado = { temperatura: '', reacao: '', proximoPasso: '', pareceuMais: '', quemFoi: [], agradou: [], naoAgradou: [], objecoes: [], notas: {} };
 
     // Grupos de botões (as opções vêm do Apps Script, para planilha e MAX usarem os mesmos textos).
     const GRUPOS = [
@@ -176,7 +176,8 @@
       { campo: 'agradou', rotulo: 'O que agradou', fonte: 'caracteristicas' },
       { campo: 'naoAgradou', rotulo: 'O que não agradou', fonte: 'caracteristicas' },
       { campo: 'objecoes', rotulo: 'Objeções que apareceram', fonte: 'objecoes' },
-      { campo: 'proximoPasso', rotulo: 'Próximo passo combinado', fonte: 'proximoPasso', unico: true }
+      { campo: 'proximoPasso', rotulo: 'Próximo passo combinado', fonte: 'proximoPasso', unico: true },
+      { campo: 'pareceuMais', rotulo: 'Na visita, o cliente pareceu mais', fonte: 'pareceuMais', unico: true }
     ];
 
     // Agenda por corretor ligada: estas páginas pedem o login do Painel do Corretor.
@@ -244,7 +245,7 @@
     }
 
     function montarGrupos() {
-      $('grupos').innerHTML = GRUPOS.map(g =>
+      $('grupos').innerHTML = GRUPOS.filter(g => (opcoes[g.fonte] || []).length).map(g =>
         '<div class="grupo"><span class="label">' + esc(g.rotulo) + (g.unico ? '' : ' <small>(pode marcar vários)</small>') + '</span><div class="chips">' +
           (opcoes[g.fonte] || []).map((op, i) =>
             '<button type="button" class="chip' + (g.campo === 'temperatura' ? ' t-' + i : '') + '" aria-pressed="false" data-campo="' + g.campo + '" data-valor="' + esc(op) + '"' +
@@ -288,7 +289,7 @@
       $('corretor').value = r.corretor || '';
       $('relato').value = r.relato || '';
       porAudio = !!r.relatoPorAudio;
-      ['temperatura', 'reacao', 'proximoPasso'].forEach(k => { estado[k] = r[k] || ''; });
+      ['temperatura', 'reacao', 'proximoPasso', 'pareceuMais'].forEach(k => { estado[k] = r[k] || ''; });
       ['quemFoi', 'agradou', 'naoAgradou', 'objecoes'].forEach(k => { estado[k] = r[k] || []; });
       estado.notas = Object.assign({}, r.notas || {});
       sincronizarChips(); sincronizarNotas();
@@ -371,7 +372,7 @@
       if (gravador && gravador.state === 'recording') { toast('Pare a gravação antes de salvar.'); return; }
       const relatorio = {
         corretor: $('corretor').value.trim(), relato: $('relato').value.trim(), relatoPorAudio: porAudio,
-        temperatura: estado.temperatura, reacao: estado.reacao, proximoPasso: estado.proximoPasso,
+        temperatura: estado.temperatura, reacao: estado.reacao, proximoPasso: estado.proximoPasso, pareceuMais: estado.pareceuMais,
         quemFoi: estado.quemFoi, agradou: estado.agradou, naoAgradou: estado.naoAgradou, objecoes: estado.objecoes, notas: estado.notas
       };
       if (relatorio.relato.length < 15 && !relatorio.temperatura && !relatorio.reacao && !relatorio.objecoes.length && !relatorio.agradou.length) {
@@ -400,7 +401,7 @@
       $('feito-dados').innerHTML =
         linha('Corretor', rel.corretor) + linha('Temperatura', rel.temperatura) + linha('Reação ao imóvel', rel.reacao) +
         linha('Quem foi', rel.quemFoi) + linha('Agradou', rel.agradou) + linha('Não agradou', rel.naoAgradou) +
-        linha('Objeções', rel.objecoes) + linha('Próximo passo', rel.proximoPasso) + linha('Notas', notas) +
+        linha('Objeções', rel.objecoes) + linha('Próximo passo', rel.proximoPasso) + linha('Pareceu mais', rel.pareceuMais) + linha('Notas', notas) +
         linha('Relato' + (rel.relatoPorAudio ? ' (áudio transcrito)' : ''), rel.relato.length > 280 ? rel.relato.slice(0, 280) + '…' : rel.relato);
       $('form').hidden = true; $('feito').hidden = false; window.scrollTo(0, 0);
     }

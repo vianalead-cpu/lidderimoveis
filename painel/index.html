@@ -280,6 +280,11 @@
     .tags span { background: var(--bg); border-radius: 99px; padding: 4px 10px; font-size: .76rem; font-weight: 600; }
     .det { margin: 10px 16px 0; display: grid; gap: 6px; font-size: .85rem; line-height: 1.4; }
     .det span { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
+    /* Grupo de Gatilho de Origem: selo + "Como falar" (insights do MAX, sem teoria) */
+    .ggo-selo { display: inline-block; margin-left: 6px; background: #eef2ff; color: #3730a3; border-radius: 99px; padding: 1px 8px; font-size: .68rem; font-weight: 800; letter-spacing: .04em; vertical-align: middle; }
+    .falar { margin: 10px 16px 0; background: #f5f7ff; border: 1px solid #dfe4ff; border-radius: 12px; padding: 8px 12px; font-size: .84rem; line-height: 1.4; }
+    .falar summary { cursor: pointer; font-weight: 800; color: #3730a3; font-size: .8rem; }
+    .falar dl { margin: 6px 0 0; display: grid; gap: 5px; } .falar dt { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; } .falar dd { margin: 0; }
     @media (max-width: 480px) { .tag { display: none !important; } }
     .top-in { min-width: 0; }
     .quem-top { min-width: 0; overflow: hidden; white-space: nowrap; }
@@ -545,6 +550,18 @@
     }
     const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
     const TEMP = { Quente: 't-quente', Morno: 't-morno', Frio: 't-frio' };
+    const seloGgo = (c) => c && c.ggo ? '<span class="ggo-selo" title="Tom de atendimento indicado pelo MAX">🎯 ' + esc(c.ggo) + '</span>' : '';
+    function comoFalar(c, aberto) {
+      const x = c && c.comoFalar; if (!x) return '';
+      const l = (k, v) => v ? '<div><dt>' + k + '</dt><dd>' + esc(v) + '</dd></div>' : '';
+      return '<details class="falar"' + (aberto ? ' open' : '') + '><summary>Como falar com ' + esc(primeiro(c.nome)) + '</summary><dl>' +
+        l('1º contato', x.primeiroContato) + l('Na visita', x.ritmoDaVisita) + l('O que levar', x.oQueLevar) + l('Pergunta para avançar', x.perguntaChave) + '</dl></details>';
+    }
+    function zapFollowUp(a, cli) {
+      if (!cli || !cli.followUp || !a.telefone) return '';
+      const txt = cli.followUp.replace('{n}', primeiro(a.nome));
+      return lk('b-zap', '💬', 'Mensagem pós-visita', 'https://wa.me/' + telZap(a.telefone) + '?text=' + encodeURIComponent(txt), ' target="_blank" rel="noopener" data-zap="' + esc(a.idAgendamento) + '" title="' + esc(txt) + '"');
+    }
     const ROT_CURTO = { SOLICITADO: 'Aguardando confirmação', CONFIRMADO: 'Confirmada', REALIZADO: 'Realizada', CANCELADO: 'Cancelada', ERRO_CADASTRO: 'Erro no cadastro' };
     const bt = (cls, ic, txt, attrs) => '<button type="button" class="btn ' + cls + '" ' + attrs + '><span class="bi">' + ic + '</span>' + esc(txt) + '</button>';
     const lk = (cls, ic, txt, href, extra) => '<a class="btn ' + cls + '" href="' + esc(href) + '"' + (extra || '') + '><span class="bi">' + ic + '</span>' + esc(txt) + '</a>';
@@ -581,6 +598,7 @@
         if (sg && sg.chaveOferta) (sg.total > sg.oferecer + sg.naoServe ? prim : sec).push(lk(sg.total > sg.oferecer + sg.naoServe ? 'b-orange' : 'b-ghost', '🏠', 'Imóveis sugeridos (' + sg.total + ')', '/oferta/?k=' + sg.chaveOferta));
         if (sg && sg.chaveSelecao && sg.oferecer) sec.push(bt('b-zap', '💬', 'Enviar seleção ao cliente', 'data-selecao="' + esc(sg.chaveSelecao) + '" data-ag="' + id + '"'));
         sec.push(dossie);
+        sec.push(zapFollowUp(a, cli));
         if (a.relatorio) sec.push(lk('b-ghost', '📝', 'Ver / refazer relatório', '/relatorio/?k=' + a.chave));
       } else sec.push(dossie);
 
@@ -602,7 +620,7 @@
         (tarefa ? '<div class="vc-tarefa">' + esc(tarefa) + '</div>' : '') +
         '<div class="vc-cab">' +
           '<div class="vc-data' + (hoje ? ' hoje' : '') + '"><span>' + (hoje ? 'HOJE' : esc(semanaDe(a.data).toUpperCase())) + '</span><b>' + esc(a.data.slice(8, 10)) + '</b><span>' + MESES[d.getMonth()] + '</span></div>' +
-          '<div class="vc-quem"><div class="vc-nome">' + esc(a.nome) + '</div>' +
+          '<div class="vc-quem"><div class="vc-nome">' + esc(a.nome) + seloGgo(cli) + '</div>' +
             '<div class="vc-hora">🕘 ' + esc(a.hora) + ' <span class="chip c-' + esc(a.status) + '">' + esc(ROT_CURTO[a.status] || a.status) + '</span></div></div>' +
           (temNota ? '<div class="vc-max ' + (TEMP[cli.temperatura] || '') + '" title="Nota do MAX: chance de compra"><b>' + esc(cli.nota) + '</b><span>' + esc(cli.temperatura || 'MAX') + '</span></div>' : '') +
         '</div>' +
@@ -612,6 +630,7 @@
           '<div class="vc-im-cods">' + (a.imovel ? '<span class="mixcod">MIX ' + esc(a.imovel) + '</span>' : '') + (a.codImobzi ? '<span class="cod">COD IMOBZI ' + esc(a.codImobzi) + '</span>' : '') + '</div>' +
         '</div></div>') +
         '<div class="vc-meta">' + meta.join('') + '</div>' +
+        (a.status === 'SOLICITADO' || a.status === 'CONFIRMADO' ? comoFalar(cli, false) : '') +
         (prim.filter(Boolean).length ? '<div class="vc-prim">' + prim.filter(Boolean).join('') + '</div>' : '') +
         (sec.filter(Boolean).length ? '<div class="vc-sec">' + sec.filter(Boolean).join('') + '</div>' : '') +
         (mais.length ? '<details class="vc-mais"><summary>Outras opções</summary><div class="vc-sec">' + mais.join('') + '</div></details>' : '') +
@@ -685,11 +704,11 @@
           ].filter(Boolean).join('');
           return '<article class="vc" id="cli-' + esc(c.idCadastro) + '"><div class="vc-cab">' +
             '<div class="avatar-g">' + esc(primeiro(c.nome).slice(0, 1).toUpperCase()) + '</div>' +
-            '<div class="vc-quem"><div class="vc-nome">' + esc(c.nome) + '</div><div class="vc-hora" style="font-weight:500;color:var(--muted);font-size:.8rem">Recebido em ' + esc(String(c.recebidoEm).slice(0, 16)) + '</div></div>' +
+            '<div class="vc-quem"><div class="vc-nome">' + esc(c.nome) + seloGgo(c) + '</div><div class="vc-hora" style="font-weight:500;color:var(--muted);font-size:.8rem">Recebido em ' + esc(String(c.recebidoEm).slice(0, 16)) + '</div></div>' +
             (temNota ? '<div class="vc-max ' + (TEMP[c.temperatura] || '') + '"><b>' + esc(c.nota) + '</b><span>' + esc(c.temperatura || 'MAX') + '</span></div>' : '') + '</div>' +
             '<div class="docs">' + docDossie(c) + '</div>' +
             (tags.length ? '<div class="tags">' + tags.map(t => '<span>' + esc(t) + '</span>').join('') + '</div>' : '') +
-            (det ? '<div class="det">' + det + '</div>' : '') +
+            (det ? '<div class="det">' + det + '</div>' : '') + comoFalar(c, false) +
             '<div class="vc-meta">' + (c.telefone ? '<a href="tel:+' + esc(telZap(c.telefone)) + '">📞 ' + esc(foneBr(c.telefone)) + '</a>' : '') + (c.email ? '<span class="cinza">' + esc(c.email) + '</span>' : '') + '</div>' +
             '<div class="vc-prim">' + (c.telefone ? lk('b-zap', '💬', 'WhatsApp', zap, ' target="_blank" rel="noopener" data-zap-cad="' + esc(c.idCadastro) + '"') : '') +
               (c.idAgendamento ? bt('b-ghost', '📅', 'Ver visita', 'data-ver-visita="' + esc(c.idAgendamento) + '"') : '') + '</div>' +

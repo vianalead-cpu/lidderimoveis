@@ -3,6 +3,7 @@
 // e vão junto com o cadastro (e, com consentimento, para a aba VISITAS).
 //
 //   1. "O que mais importa para você?"  → cartões de prioridade (até 3)
+//  1b. "O que pesa mais na sua decisão?" → um toque (sinal do Grupo de Gatilho de Origem)
 //   2. Amei! / Gostei / Não curti nas fotos (isca e outras opções) → ambientes que encantam ou incomodam
 //   3. (Simulador de parcela: retirado do site a pedido do Leo em 2026-12-05)
 //   4. "Quem vai morar?"                → composição da família
@@ -30,6 +31,7 @@
     '.cz-bloco{margin:0 0 24px;background:var(--bg,#f3f3f3);border:0;border-radius:16px;padding:16px}',
     '.cz-bloco h2{font-size:1.02rem;margin:0 0 4px}.cz-bloco .cz-sub{color:var(--muted,#666);font-size:.86rem;margin:0 0 12px}',
     '.cz-grade{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}@media(max-width:420px){.cz-grade{grid-template-columns:repeat(2,1fr)}}',
+    '.cz-grade.cz-grade4{grid-template-columns:repeat(4,1fr)}@media(max-width:420px){.cz-grade.cz-grade4{grid-template-columns:repeat(2,1fr)}}',
     '.cz-card{border:1.5px solid var(--orange-light,#F47A52);background:#fff;border-radius:12px;padding:10px 8px;cursor:pointer;text-align:center;font-weight:600;font-size:.86rem;color:#333;display:grid;gap:4px;justify-items:center}',
     '.cz-card .ic{font-size:1.35rem;line-height:1}.cz-card[aria-pressed="true"]{border-color:var(--orange,#EF6236);background:var(--orange,#EF6236);color:#fff}',
     '.cz-card .ord{font-size:.7rem;background:var(--orange,#EF6236);color:#fff;border-radius:99px;padding:0 6px;min-width:18px}',
@@ -120,6 +122,38 @@
     });
     s.appendChild(grade); s.appendChild(ok);
     depois($('im-pronto-box'), s);
+    desenhar();
+  }
+
+  // ── 1b. O que pesa mais na sua decisão? (Leo, 2026-12-07) ──
+  // Um toque, uma escolha. É o sinal mais forte do Grupo de Gatilho de Origem
+  // confirmado (calculado no Apps Script). Nada aqui cita grupo ou perfil.
+  var PESA = [['⏱️', 'Rapidez'], ['🛡️', 'Segurança'], ['🌿', 'Tranquilidade'], ['✨', 'Novidade']];
+  var PESA_OK = { 'Rapidez': 'Vamos direto ao que importa.', 'Segurança': 'Na visita você confere cada detalhe com calma.',
+    'Tranquilidade': 'Tudo no seu ritmo, sem pressa.', 'Novidade': 'Prepare-se para ver cada ambiente de pertinho.' };
+  function montarPesaMais() {
+    if ($('cz-pesa')) return;
+    var s = secao('cz-pesa', 'pesa_mais', 'O que pesa mais na sua decisão?', 'Um toque só.');
+    var grade = document.createElement('div'); grade.className = 'cz-grade cz-grade4';
+    var ok = document.createElement('p'); ok.className = 'cz-ok'; ok.hidden = true;
+    var atual = resp('pesaMais') || '';
+    var desenhar = function () {
+      grade.querySelectorAll('.cz-card').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === atual)); });
+      ok.hidden = !atual; ok.textContent = atual ? '✓ Anotado. ' + PESA_OK[atual] : '';
+    };
+    PESA.forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'cz-card'; b.dataset.v = c[1]; b.setAttribute('data-cz-clique', 'pesa_mais_' + c[1]);
+      b.innerHTML = '<span class="ic" aria-hidden="true">' + c[0] + '</span><span>' + c[1] + '</span>';
+      b.addEventListener('click', function () {
+        atual = atual === c[1] ? '' : c[1];
+        CZ().resposta('pesaMais', atual);
+        desenhar();
+      });
+      grade.appendChild(b);
+    });
+    s.appendChild(grade); s.appendChild(ok);
+    depois($('cz-prio') || $('im-pronto-box'), s);
     desenhar();
   }
 
@@ -264,7 +298,7 @@
       box.appendChild(b);
     });
     s.appendChild(box); s.appendChild(ok);
-    depois($('cz-prio') || $('im-pronto-box'), s); // logo depois de "O que mais importa"
+    depois($('cz-pesa') || $('cz-prio') || $('im-pronto-box'), s); // logo depois de "O que pesa mais"
   }
 
   // ── 5. Este ou aquele? ────────────────────────────────
@@ -520,6 +554,7 @@
     if (!imovel) return;
     try { CZ().imovel(imovel.codigo); } catch (e) {}
     montarPrioridades();
+    montarPesaMais();
     montarReacoes();
     // montarSimulador(); — retirado a pedido do Leo (2026-12-05)
     montarMorar();
