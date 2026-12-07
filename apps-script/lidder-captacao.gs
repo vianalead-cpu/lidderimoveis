@@ -190,7 +190,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-07.5';
+var VERSAO_CODIGO = '2026-12-07.6';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -2151,11 +2151,11 @@ var PROMPT_SISTEMA_ = [
   '   leitura rápida. Inclua em "navegacao" pelo menos 1 leitura sobre o que ele NÃO fez, quando houver dado.',
   '',
   'n) COMO A PÁGINA FUNCIONA HOJE (para ler o mapa certo): na ordem, fotos do anúncio (trocam sozinhas a cada 3 s, com "Amei!/Gostei/Não curti"),',
-  '   o bloco "Responda em 20 segundos" (uma pergunta por vez, todas DECLARADAS e com "Pular": "O que pesa mais na sua decisão?"',
+  '   o bloco "Responda em 20 segundos" (uma pergunta por vez, todas DECLARADAS e OBRIGATÓRIAS: o resto da página só aparece depois: "O que pesa mais na sua decisão?"',
   '   (rapidez, segurança, tranquilidade ou novidade), "Em que momento você está?" (momento), "O que quer ver primeiro na visita?"',
   '   (comodoPrimeiro), "O que quer conferir com calma?" (conferir, até 2), "Quem vai morar com você?", "Quem decide a compra com você?"',
-  '   (quemDecide) e "Você já conhece a região?" (condomínio e bairro); a ordem das perguntas muda conforme o anúncio). Pergunta pulada',
-  '   não é sinal forte. Depois "Vídeo do imóvel" e "Destaques do imóvel" FECHADOS, cada um com um link "Quero ver ›" (destaques abre também',
+  '   (quemDecide) e "Você já conhece a região?" (condomínio e bairro); a ordem das perguntas muda conforme o anúncio). Como são obrigatórias,',
+  '   uma resposta isolada pesa menos que várias apontando o mesmo lado. Depois "Vídeo do imóvel" e "Destaques do imóvel" FECHADOS, cada um com um link "Quero ver ›" (destaques abre também',
   '   lazer e localização; abriu, fica aberto), perguntas frequentes e "Quero ver as opções" (outras opções, com reações nas fotos, "Tenho',
   '   interesse" e comparação). Abrir vídeo/destaques é escolha ATIVA de se aprofundar (vale mais que só rolar); não abrir nenhum dos dois e',
   '   agendar = decidido ou quer ver ao vivo; abrir os dois e ficar muito tempo = está avaliando com cuidado (prepare detalhes).',
