@@ -620,17 +620,20 @@
     ver_destaques: ['conferir', 'quemDecide', 'conheceBairro', 'quemVaiMorar', 'conheceCondominio', 'momento', 'comodoPrimeiro', 'pagamento', 'imovelAtual'],
     ver_caracteristicas: ['quemVaiMorar', 'pagamento', 'imovelAtual', 'conheceCondominio', 'quemDecide', 'conferir', 'momento', 'comodoPrimeiro', 'conheceBairro']
   };
+  // Leo (2026-12-07): Vídeo pede 2, Características 3, Destaques 3.
+  var QTD_RAPIDAS = { ver_video: 2, ver_caracteristicas: 3, ver_destaques: 3 };
   function perguntasPendentes(clique) {
     var todas = perguntasR20(), porK = {};
     todas.forEach(function (q) { porK[q.k] = q; });
     return (ORDEM_RAPIDAS[clique] || []).map(function (k) { return porK[k]; })
-      .filter(function (q) { return q && !respondidaR20(q); }).slice(0, 3);
+      .filter(function (q) { return q && !respondidaR20(q); }).slice(0, QTD_RAPIDAS[clique] || 3);
   }
   function quizRapido(qs, rotulo, aoTerminar) {
     var bairro = (MIX() && MIX().bairro && MIX().bairro()) || '';
     var s = document.createElement('div');
     s.className = 'cz-bloco r20-rapidas';
-    s.innerHTML = '<h2>Perguntas rápidas!</h2><p class="cz-sub">Responda ' + (qs.length === 1 ? 'a pergunta' : 'as ' + qs.length + ' perguntas') + ' para ver ' + esc(rotulo) + '. Um toque em cada.</p>';
+    // Mesmo aviso de "O que pesa mais" (Leo, 2026-12-07).
+    s.innerHTML = '<p class="cz-enquete" role="status"><span aria-hidden="true">👇</span> Enquete rápida para continuar...</p><p class="cz-sub">Responda ' + (qs.length === 1 ? 'a pergunta' : 'as ' + qs.length + ' perguntas') + ' para ver ' + esc(rotulo) + '. Um toque em cada.</p>';
     var cx = document.createElement('div'); cx.className = 'r20'; s.appendChild(cx);
     var tr = document.createElement('p'); tr.className = 'r20-transp'; tr.textContent = 'Usamos suas respostas só para preparar a sua visita.'; s.appendChild(tr);
     var i = 0, timer = null, fim = false;
