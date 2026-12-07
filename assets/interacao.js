@@ -145,14 +145,18 @@
       b.type = 'button'; b.className = 'cz-card'; b.dataset.v = c[1]; b.setAttribute('data-cz-clique', 'pesa_mais_' + c[1]);
       b.innerHTML = '<span class="ic" aria-hidden="true">' + c[0] + '</span><span>' + c[1] + '</span>';
       b.addEventListener('click', function () {
-        atual = atual === c[1] ? '' : c[1];
+        if (atual === c[1]) return; // escolha única: tocar de novo não desmarca (pode trocar)
+        atual = c[1];
         CZ().resposta('pesaMais', atual);
+        if (window.LIDDER_GGO && LIDDER_GGO.pelaResposta) LIDDER_GGO.pelaResposta(atual); // DIRETO: adapta os textos
         desenhar();
       });
       grade.appendChild(b);
     });
     s.appendChild(grade); s.appendChild(ok);
-    depois($('cz-prio') || $('im-pronto-box'), s);
+    // Leo (2026-12-07): pergunta sozinha, sempre visível, logo depois de
+    // "Condomínio · IPTU" (antes de Características), para confirmar o grupo.
+    depois($('im-preco-box'), s);
     desenhar();
   }
 
@@ -578,9 +582,10 @@
   // (as primeiras ainda sem resposta da lista de cada um) e, respondidas, abre o
   // conteúdo. Abrindo os dois, o cliente responde 6 perguntas diferentes.
   var ORDEM_RAPIDAS = {
-    ver_video: ['pesaMais', 'comodoPrimeiro', 'momento', 'quemVaiMorar', 'quemDecide', 'conferir', 'conheceBairro', 'conheceCondominio'],
-    ver_destaques: ['conferir', 'quemDecide', 'conheceBairro', 'quemVaiMorar', 'conheceCondominio', 'pesaMais', 'momento', 'comodoPrimeiro'],
-    ver_caracteristicas: ['quemVaiMorar', 'pagamento', 'imovelAtual', 'conheceCondominio', 'quemDecide', 'conferir', 'momento', 'comodoPrimeiro', 'pesaMais', 'conheceBairro']
+    // "O que pesa mais" saiu daqui: fica sozinha e visível na página (Leo, 2026-12-07).
+    ver_video: ['comodoPrimeiro', 'momento', 'conheceCondominio', 'quemDecide', 'conferir', 'conheceBairro', 'quemVaiMorar', 'pagamento', 'imovelAtual'],
+    ver_destaques: ['conferir', 'quemDecide', 'conheceBairro', 'quemVaiMorar', 'conheceCondominio', 'momento', 'comodoPrimeiro', 'pagamento', 'imovelAtual'],
+    ver_caracteristicas: ['quemVaiMorar', 'pagamento', 'imovelAtual', 'conheceCondominio', 'quemDecide', 'conferir', 'momento', 'comodoPrimeiro', 'conheceBairro']
   };
   function perguntasPendentes(clique) {
     var todas = perguntasR20(), porK = {};
@@ -727,7 +732,8 @@
     if (!imovel) return;
     try { CZ().imovel(imovel.codigo); } catch (e) {}
     // montarPrioridades(); — retirado a pedido do Leo (2026-12-07): "O que mais importa para você?"
-    // montarPesaMais(); montarMorar(); montarConhece(); — viraram "Perguntas rápidas!" dentro de Vídeo e Destaques (Leo, 2026-12-07)
+    montarPesaMais(); // de volta, sozinha e visível depois de Condomínio · IPTU (Leo, 2026-12-07)
+    // montarMorar(); montarConhece(); — viraram "Perguntas rápidas!" dentro de Vídeo e Destaques (Leo, 2026-12-07)
     montarReacoes();
     // montarSimulador(); — retirado a pedido do Leo (2026-12-05)
     // montarEstOuAquele(); — retirado a pedido do Leo (2026-12-05): página mais curta para quem tem pressa

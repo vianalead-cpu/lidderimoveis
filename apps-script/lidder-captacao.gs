@@ -190,7 +190,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-07.9';
+var VERSAO_CODIGO = '2026-12-07.10';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -2151,11 +2151,12 @@ var PROMPT_SISTEMA_ = [
   '   leitura rápida. Inclua em "navegacao" pelo menos 1 leitura sobre o que ele NÃO fez, quando houver dado.',
   '',
   'n) COMO A PÁGINA FUNCIONA HOJE (para ler o mapa certo): na ordem, fotos do anúncio (trocam sozinhas a cada 3 s, com "Amei!/Gostei/Não curti"),',
-  '   preço e custos, "Características" (área, quartos, vagas, andar e ficha), "Vídeo do imóvel" e "Destaques do imóvel", os três FECHADOS,',
+  '   preço e custos, a pergunta SOZINHA e sempre visível "O que pesa mais na sua decisão?" (rapidez, segurança, tranquilidade ou',
+  '   novidade; opcional, um toque; é o sinal mais forte do grupo), "Características" (área, quartos, vagas, andar e ficha), "Vídeo do imóvel" e "Destaques do imóvel", os três FECHADOS,',
   '   cada um com "Quero ver ›". Ao tocar, aparecem "Perguntas rápidas!": até 3',
   '   perguntas OBRIGATÓRIAS (uma por vez, todas DECLARADAS) e só depois o conteúdo abre. Vídeo pergunta, nesta ordem, as primeiras sem',
-  '   resposta entre: "O que pesa mais na sua decisão?" (rapidez, segurança, tranquilidade ou novidade), "O que quer ver primeiro na visita?"',
-  '   (comodoPrimeiro), "Em que momento você está?" (momento), "Quem vai morar com você?"...; Destaques: "O que mais quer conferir com calma?"',
+  '   resposta entre: "O que quer ver primeiro na visita?"',
+  '   (comodoPrimeiro), "Em que momento você está?" (momento), "Você já conhece este condomínio?"...; Destaques: "O que mais quer conferir com calma?"',
   '   (conferir; um toque só = o que MAIS pesa, desde 2026-12-07.9; "Quem vai morar" também virou um toque só), "Quem decide a compra com você?" (quemDecide), "Você já conhece o bairro?"...; Características: "Quem vai morar',
   '   com você?", "Como você pensa em pagar?" (comoPensaEmPagar: financiamento, financiamento + FGTS, à vista, ainda não sei) e "Você tem',
   '   imóvel para vender ou dar na troca?" (imovelParaVenderOuTrocar). Use pagamento e imóvel atual no orçamento, no ponto crítico e no que',
