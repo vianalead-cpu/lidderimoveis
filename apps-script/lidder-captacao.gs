@@ -190,7 +190,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-07.1';
+var VERSAO_CODIGO = '2026-12-07.2';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -2152,13 +2152,13 @@ var PROMPT_SISTEMA_ = [
   '   leitura rápida. Inclua em "navegacao" pelo menos 1 leitura sobre o que ele NÃO fez, quando houver dado.',
   '',
   'n) COMO A PÁGINA FUNCIONA HOJE (para ler o mapa certo): na ordem, fotos do anúncio (trocam sozinhas a cada 3 s, com "Amei!/Gostei/Não curti"),',
-  '   "O que mais importa para você?" (até 3 cartões, em ordem), "O que pesa mais na sua decisão?" (um toque: rapidez, segurança,',
+  '   "O que pesa mais na sua decisão?" (um toque: rapidez, segurança,',
   '   tranquilidade ou novidade — é escolha DECLARADA), "Quem vai morar com você?", "Você já conhece a região?"',
   '   (condomínio e bairro), depois "Vídeo do imóvel" e "Destaques do imóvel" FECHADOS, cada um com um link "Quero ver ›" (destaques abre também',
   '   lazer e localização; abriu, fica aberto), perguntas frequentes e "Quero ver as opções" (outras opções, com reações nas fotos, "Tenho',
   '   interesse" e comparação). Abrir vídeo/destaques é escolha ATIVA de se aprofundar (vale mais que só rolar); não abrir nenhum dos dois e',
   '   agendar = decidido ou quer ver ao vivo; abrir os dois e ficar muito tempo = está avaliando com cuidado (prepare detalhes).',
-  '   "Este ou aquele?", "Simular parcela" e "trajeto até o trabalho" foram RETIRADOS da página: use se vierem em dados antigos, mas a ausência',
+  '   "O que mais importa para você?" (cartões), "Este ou aquele?", "Simular parcela" e "trajeto até o trabalho" foram RETIRADOS da página: use se vierem em dados antigos, mas a ausência',
   '   deles não é sinal. O tempo por parte da página conta só a parte que estava no meio da tela, com a janela em foco.',
   'o) "frasesDoCabecalhoQueViu" são frases curtas que O SITE mostrou no topo, reagindo aos cliques dele (ex.: escolheu "Espaço" → "Sinta o espaço ao',
   '   vivo"). NÃO são fala nem escolha do cliente: não trate como declarado. "tocouNaFraseDoCabecalho" = tocou numa delas para abrir o agendamento',

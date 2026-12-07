@@ -553,7 +553,7 @@
     imovel = im || imovel;
     if (!imovel) return;
     try { CZ().imovel(imovel.codigo); } catch (e) {}
-    montarPrioridades();
+    // montarPrioridades(); — retirado a pedido do Leo (2026-12-07): "O que mais importa para você?"
     montarPesaMais();
     montarReacoes();
     // montarSimulador(); — retirado a pedido do Leo (2026-12-05)
