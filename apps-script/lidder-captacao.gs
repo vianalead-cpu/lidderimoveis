@@ -190,7 +190,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-07.4';
+var VERSAO_CODIGO = '2026-12-07.5';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -4917,7 +4917,9 @@ function gerarPdfVisita_(r, c, a) {
 
   var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' +
     'body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:10.5pt;line-height:1.4;margin:0;}' +
-    '.faixa td{padding:12px 26px;color:#f0c674;font-size:9pt;letter-spacing:2px;font-weight:bold;}' +
+    '.faixa td{padding:10px 26px;color:#f0c674;font-size:9pt;letter-spacing:2px;font-weight:bold;}' +
+    '.tipo-doc td{padding:12px 26px;color:#fff;}.tipo-doc .t1{display:block;font-size:22pt;font-weight:bold;letter-spacing:1px;}' +
+    '.tipo-doc .t2{display:block;font-size:9.5pt;color:#ffe6dc;}' +
     '.cliente{padding:14px 26px 2px;}.cliente .rotulo{color:#5b6b82;font-size:9pt;letter-spacing:1px;text-transform:uppercase;}' +
     '.cliente .nome{font-size:20pt;font-weight:bold;color:#0b1f3a;margin:2px 0 4px;}' +
     '.cliente .sub{color:#5b6b82;font-size:9.5pt;padding-bottom:8px;border-bottom:2px solid #c8963e;}' +
@@ -4944,7 +4946,9 @@ function gerarPdfVisita_(r, c, a) {
     '.elim{color:#a3342a;font-weight:bold;}.cols td{width:50%;border:0;padding:0 8px 0 0;}' +
     '.rodape{color:#8a97a9;font-size:8pt;border-top:1px solid #dfe5ee;padding-top:7px;margin-top:6px;}' +
     '</style></head><body>' +
-    '<table class="faixa" bgcolor="#0b1f3a" style="background:#0b1f3a;"><tr><td bgcolor="#0b1f3a">LIDDER IMÓVEIS · DOSSIÊ ANALÍTICO PÓS-VISITA · MAX</td></tr></table>' +
+    '<table class="faixa" bgcolor="#0b1f3a" style="background:#0b1f3a;"><tr><td bgcolor="#0b1f3a">LIDDER IMÓVEIS · MAX</td></tr></table>' +
+    '<table class="tipo-doc" bgcolor="#EF6236" style="background:#EF6236;"><tr><td bgcolor="#EF6236"><span class="t1">DOSSIÊ PÓS-VISITA</span>' +
+      '<span class="t2">Análise feita depois da visita, a partir do relatório do corretor</span></td></tr></table>' +
     '<div class="cliente"><div class="rotulo">Cliente</div><div class="nome">' + e(primeiroNome_(nome) || 'Cliente') + '</div>' +
       '<div class="sub">Visita ' + e(r.idAgendamento) + ' em ' + e(dataTexto_(r.dataVisita).split('-').reverse().join('/')) + ' às ' + e(horaTexto_(r.horaVisita)) +
       ' · Imóvel visitado ' + e(r.imovel) + (titulo ? ' — ' + e(titulo) : '') + ' ' + seloCodImobzi_(codLimpo_(r.codImobzi)) +
@@ -4979,11 +4983,6 @@ function gerarPdfVisita_(r, c, a) {
       '<table class="cols"><tr><td><div class="k">Funcionou</div>' + lista(a.atendimento.funcionou) + '</td><td><div class="k">Oportunidades</div>' + lista(a.atendimento.oportunidades) + '</td></tr></table>' +
       (a.atendimento.dica ? '<div class="k">Dica para o próximo contato</div><div class="destaque">' + e(a.atendimento.dica) + '</div>' : '') +
       '<div class="k">O que ainda falta descobrir</div>' + lista(a.pendencias) + (a.alertas.length ? '<div class="k">Pontos de atenção</div>' + lista(a.alertas) : '')) +
-    secao(8, 'Relatório do corretor', 'decl', '<table>' +
-        linhaTab('Temperatura', r.temperatura) + linhaTab('Reação ao imóvel', r.reacao) + linhaTab('Quem foi à visita', listaCelula_(r.quemFoi).join(', ')) +
-        linhaTab('Agradou', listaCelula_(r.agradou).join(', ')) + linhaTab('Não agradou', listaCelula_(r.naoAgradou).join(', ')) +
-        linhaTab('Objeções marcadas', listaCelula_(r.objecoes).join(', ')) + linhaTab('Próximo passo combinado', r.proximoPasso) + notas + '</table>' +
-      (r.relato ? '<div class="k">Relato' + (r.relatoPorAudio === 'SIM' ? ' (falado e transcrito)' : '') + '</div><div class="citacao">' + e(String(r.relato).slice(0, 1500)) + (String(r.relato).length > 1500 ? '…' : '') + '</div>' : '')) +
     '<div class="rodape">Documento interno de apoio ao atendimento. A nota do MAX é calculada pelo sistema (antes = dossiê da captação; depois = imóveis compatíveis, ' +
       'interesse, chance, clareza, condição financeira e decisão). As partes “Leitura do MAX” são hipóteses a partir do relato do corretor: confirme na conversa. ' +
       'Não é avaliação definitiva nem decisão automatizada sobre o comprador. Gerado em ' + e(dataHora_(new Date())) + '.</div>' +
@@ -5005,7 +5004,8 @@ function enviarEmailVisita_(r, c, a, pdf, urlPdf, para) {
   var html =
     '<div style="font-family:Arial,Helvetica,sans-serif;max-width:540px;margin:0 auto;color:#1f2933;">' +
       '<div style="background:#0b1f3a;color:#fff;padding:16px 20px;border-radius:8px 8px 0 0;">' +
-        '<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#f0c674;">Dossiê analítico pós-visita · MAX · ' + e(r.idAgendamento) + '</div>' +
+        '<div style="display:inline-block;background:#EF6236;color:#fff;font-weight:bold;font-size:15px;letter-spacing:.06em;padding:5px 12px;border-radius:5px;margin-bottom:6px;">DOSSIÊ PÓS-VISITA</div>' +
+        '<div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#f0c674;">MAX · visita ' + e(r.idAgendamento) + '</div>' +
         '<div style="font-size:20px;font-weight:bold;margin-top:2px;">' + e(nome) + '</div>' +
         '<div style="font-size:13px;color:#cbd5e1;">Imóvel visitado ' + e(r.imovel) + ' · COD IMOBZI ' + e(codLimpo_(r.codImobzi) || 'não informado') + (r.corretor ? ' · ' + e(r.corretor) : '') + '</div>' +
       '</div>' +
@@ -5442,7 +5442,19 @@ function htmlSugestoesPdf_(a) {
     ' imóveis (' + (br.imoveisNoMix || 0) + ' do mix, ' + (br.imoveisNaBase || 0) + ' da base' + (br.baseAtualizadaEm ? ', base de ' + e(br.baseAtualizadaEm) : '') +
     '); ' + (br.passaramNoFiltro || 0) + ' passaram no filtro.</p>';
   var marcar = a.chaveOferta ? '<p style="margin:0 0 8px;font-size:9.5pt;"><b>Marque cada imóvel:</b> <a href="' + e(linkOferta_(a.chaveOferta)) + '">Vou oferecer / Não serve</a> · a seleção para o cliente sai dos marcados com "Vou oferecer".</p>' : '';
-  return legenda + marcar + (cards || vazio) + nao + rodape;
+  return legenda + avisoSemBase_(a, false) + marcar + (cards || vazio) + nao + rodape;
+}
+
+// Regra do Leo: sem imóvel da BASE (fora da campanha) na lista, avisar de forma clara.
+function avisoSemBase_(a, emEmail) {
+  var temBase = (a.imoveisSugeridos || []).some(function (s) { return s.origem === ORIGEM_.BASE; });
+  if (temBase) return '';
+  var br = a.buscaResumo || {};
+  var porque = br.imoveisNaBase ? 'Nenhum imóvel da base do CRM, fora da campanha, combinou com a busca deste cliente.'
+    : 'A cópia da base do CRM ainda não estava disponível no momento da análise.';
+  return '<div style="border:2px solid #a3342a;background:#fdecea;color:#a3342a;border-radius:6px;padding:' + (emEmail ? '10px 12px' : '8px 11px') +
+    ';margin:' + (emEmail ? '0 0 12px' : '6px 0 8px') + ';font-weight:bold;font-size:' + (emEmail ? '15px' : '11pt') + ';">Não foram encontrados outros imóveis no CRM' +
+    '<div style="font-weight:normal;font-size:' + (emEmail ? '13px' : '9pt') + ';color:#7f2a22;margin-top:2px;">' + porque + '</div></div>';
 }
 
 function resumoBusca_(b) {
@@ -5463,8 +5475,8 @@ function resumoBusca_(b) {
 function htmlSugestoesEmail_(a) {
   var e = escaparHtml_;
   var l = a.imoveisSugeridos || [];
-  if (!l.length) return '';
-  return '<p style="margin:0 0 6px;"><b>Imóveis para oferecer agora</b></p>' + l.map(function (s) {
+  if (!l.length) return '<p style="margin:0 0 6px;"><b>Imóveis para oferecer agora</b></p>' + avisoSemBase_(a, true);
+  return '<p style="margin:0 0 6px;"><b>Imóveis para oferecer agora</b></p>' + avisoSemBase_(a, true) + l.map(function (s) {
     return '<div style="border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;margin:0 0 8px;">' +
       '<div style="margin-bottom:4px;">' + seloCodImobzi_(s.codImobzi, true) + ' ' + seloOrigem_(s.origem, true) + '</div>' +
       '<div style="font-size:13px;color:#334155;"><b>' + s.ordem + 'º</b> ' + e(fichaSugestao_(s)) + '</div>' +
