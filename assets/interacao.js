@@ -500,10 +500,9 @@
     depois($('cz-eoa') || $('cz-morar') || $('cz-prio') || $('im-pronto-box'), s);
   }
 
-  // ── "Responda em 20 segundos" (Leo aprovou em 2026-12-07) ──
-  // Um cartão só, uma pergunta de um toque por vez, TODAS OBRIGATÓRIAS (Leo,
-  // 2026-12-07: sem "Pular"; o que vem depois do bloco só aparece quando o
-  // cliente responde tudo; dá para voltar e revisar). Junta
+  // ── Perguntas do perfil (antes "Responda em 20 segundos"; desde 2026-12-07
+  // são as "Perguntas rápidas!" que aparecem ao tocar em Vídeo/Destaques).
+  // Uma pergunta de um toque por vez, obrigatórias, com Voltar. Junta
   // "O que pesa mais", "Quem vai morar" e "Você já conhece a região?" e traz
   // 4 perguntas novas (momento, o que ver primeiro, o que conferir, quem decide).
   // A 1ª pergunta muda conforme o anúncio (ggo.js). Tudo é DECLARADO para o MAX.
@@ -517,9 +516,7 @@
     '.r20 h3{font-size:1.02rem;margin:0 0 4px;line-height:1.3}.r20 .r20-dica{font-size:.82rem;color:var(--muted,#666);margin:0 0 10px}',
     '.r20-nav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;min-height:38px}',
     // Botões de navegação: com cara de botão (contorno ou fundo), nunca só texto solto.
-    // Perguntas obrigatórias (Leo, 2026-12-07): o que vem depois do bloco só aparece com tudo respondido.
-    '.conteudo.r20-trava #cz-r20 ~ *{display:none !important}',
-    '.r20-aviso{font-size:.84rem;font-weight:700;color:var(--orange-ink,#C2431B);margin:0 0 10px}',
+    '.r20-rapidas{margin:6px 0 18px}',
     '.r20-voltar{font:inherit;font-size:.86rem;font-weight:700;border:1.5px solid var(--orange-light,#F47A52);background:#fff;color:var(--orange-ink,#C2431B);border-radius:99px;padding:7px 14px;cursor:pointer}',
     '.r20-prox{font:inherit;font-size:.9rem;font-weight:800;border:0;background:var(--orange,#EF6236);color:#fff;border-radius:99px;padding:9px 18px;cursor:pointer;box-shadow:0 3px 10px rgba(239,98,54,.3)}',
     '.r20-prox[disabled]{opacity:.45;cursor:default;box-shadow:none}',
@@ -561,10 +558,6 @@
       opcoes: ['Já visitei', 'Conheço de nome', 'Não conheço'], ok: function () { return 'O corretor sabe o que mostrar com mais calma.'; } });
     lista.push({ k: 'conheceBairro', clique: 'conheceBairro: ', titulo: bairro ? 'Você já conhece o bairro ' + bairro + '?' : 'Você já conhece o bairro?', tipo: 'chip', regiao: true, bairro: bairro,
       opcoes: ['Moro ou já morei', 'Conheço bem', 'Conheço pouco', 'Não conheço'], ok: function () { return 'O corretor sabe o que mostrar com mais calma.'; } });
-    // A 1ª pergunta conversa com o anúncio (G1 momento, G2 conferir, G3 quem decide, G4 o que ver primeiro).
-    var g = window.LIDDER_GGO ? Number(LIDDER_GGO.grupo) || 0 : 0;
-    var primeira = { 1: 'momento', 2: 'conferir', 3: 'quemDecide', 4: 'comodoPrimeiro' }[g];
-    if (primeira) lista.sort(function (a, b) { return (a.k === primeira ? -1 : 0) - (b.k === primeira ? -1 : 0); });
     return lista;
   }
   function valorR20(q) {
@@ -574,50 +567,44 @@
     return v || '';
   }
   function respondidaR20(q) { var v = valorR20(q); return Array.isArray(v) ? v.length > 0 : !!v; }
-  function montarResponda() {
-    if (!imovel) return;
+  // "Perguntas rápidas!" (Leo, 2026-12-07): no lugar do bloco fixo, ao tocar
+  // em "Quero ver" do vídeo ou dos destaques aparecem 3 perguntas obrigatórias
+  // (as primeiras ainda sem resposta da lista de cada um) e, respondidas, abre o
+  // conteúdo. Abrindo os dois, o cliente responde 6 perguntas diferentes.
+  var ORDEM_RAPIDAS = {
+    ver_video: ['pesaMais', 'comodoPrimeiro', 'momento', 'quemVaiMorar', 'quemDecide', 'conferir', 'conheceBairro', 'conheceCondominio'],
+    ver_destaques: ['conferir', 'quemDecide', 'conheceBairro', 'quemVaiMorar', 'conheceCondominio', 'pesaMais', 'momento', 'comodoPrimeiro']
+  };
+  function perguntasPendentes(clique) {
+    var todas = perguntasR20(), porK = {};
+    todas.forEach(function (q) { porK[q.k] = q; });
+    return (ORDEM_RAPIDAS[clique] || []).map(function (k) { return porK[k]; })
+      .filter(function (q) { return q && !respondidaR20(q); }).slice(0, 3);
+  }
+  function quizRapido(qs, rotulo, aoTerminar) {
     var bairro = (MIX() && MIX().bairro && MIX().bairro()) || '';
-    var chave = imovel.codigo + '|' + bairro + '|' + (window.LIDDER_GGO ? LIDDER_GGO.grupo : 0);
-    var ant = $('cz-r20'); if (ant && ant.dataset.chave === chave) return;
-    var qs = perguntasR20();
-    var s = ant || secao('cz-r20', 'responda20', 'Responda em 20 segundos', 'Um toque por pergunta. Seu corretor já chega sabendo o que mostrar.');
-    if (!ant) { var av = document.createElement('p'); av.className = 'r20-aviso'; av.textContent = 'Responda para ver o vídeo, os destaques e o restante da página.'; s.insertBefore(av, s.querySelector('.cz-sub').nextSibling); }
-    s.dataset.chave = chave;
-    var cx = s.querySelector('.r20');
-    if (!cx) { cx = document.createElement('div'); cx.className = 'r20'; s.appendChild(cx);
-      var tr = document.createElement('p'); tr.className = 'r20-transp'; tr.textContent = 'Usamos suas respostas só para preparar a sua visita.'; s.appendChild(tr); }
-    // Começa na 1ª pergunta ainda sem resposta.
-    var i = 0; while (i < qs.length && respondidaR20(qs[i])) i++;
-    var timer = null;
+    var s = document.createElement('div');
+    s.className = 'cz-bloco r20-rapidas';
+    s.innerHTML = '<h2>Perguntas rápidas!</h2><p class="cz-sub">Responda ' + (qs.length === 1 ? 'a pergunta' : 'as ' + qs.length + ' perguntas') + ' para ver ' + esc(rotulo) + '. Um toque em cada.</p>';
+    var cx = document.createElement('div'); cx.className = 'r20'; s.appendChild(cx);
+    var tr = document.createElement('p'); tr.className = 'r20-transp'; tr.textContent = 'Usamos suas respostas só para preparar a sua visita.'; s.appendChild(tr);
+    var i = 0, timer = null, fim = false;
     function gravar(q, v) {
       if (q.regiao) CZ().resposta(q.k, v ? { resposta: v, imovel: imovel.codigo, bairro: q.bairro || bairro } : null);
       else CZ().resposta(q.k, Array.isArray(v) ? v.slice() : v);
       if (q.k === 'pesaMais' && window.LIDDER_GGO && LIDDER_GGO.pelaResposta) LIDDER_GGO.pelaResposta(v); // DIRETO: adapta os textos
     }
-    var todas = function () { return qs.every(respondidaR20); };
-    var primeiraAberta = function () { for (var k = 0; k < qs.length; k++) if (!respondidaR20(qs[k])) return k; return qs.length; };
-    // Só passa do fim com tudo respondido; senão volta para a 1ª sem resposta.
-    function ir(n) { clearTimeout(timer); i = Math.max(0, Math.min(qs.length, n)); if (i >= qs.length && !todas()) i = primeiraAberta(); desenhar(true); }
-    function travar() {
-      var c = s.closest('.conteudo') || s.parentNode;
-      if (!c) return;
-      var antes = c.classList.contains('r20-trava');
-      c.classList.toggle('r20-trava', !todas());
-      var av = s.querySelector('.r20-aviso'); if (av) av.hidden = todas();
-      if (antes && !todas()) return;
-      if (antes) try { document.dispatchEvent(new CustomEvent('lidder:responda20', { detail: { completo: true } })); } catch (e) {}
+    function ir(n) {
+      clearTimeout(timer);
+      i = Math.max(0, n);
+      if (i >= qs.length) {
+        var falta = -1; for (var k = 0; k < qs.length; k++) if (!respondidaR20(qs[k])) { falta = k; break; }
+        if (falta >= 0) i = falta;
+        else { if (!fim) { fim = true; aoTerminar(); } return; }
+      }
+      desenhar(true);
     }
     function desenhar(anim) {
-      var feitas = qs.filter(respondidaR20).length;
-      travar();
-      if (i >= qs.length) {
-        cx.innerHTML = '<div class="r20-fim' + (anim ? ' r20-anim' : '') + '"><b>✓ Pronto, obrigado!</b>' +
-          '<p>Veja abaixo o vídeo, os destaques e as perguntas frequentes. Quando quiser, é só escolher o dia da visita.</p>' +
-          '<button type="button" class="r20-voltar" data-cz-clique="responda20_revisar">Revisar respostas</button>' +
-          '<div><span class="r20-selo">✓ Seu corretor já vai saber disso</span></div></div>';
-        cx.querySelector('.r20-voltar').addEventListener('click', function () { ir(0); });
-        return;
-      }
       var q = qs[i], v = valorR20(q);
       var opc;
       if (q.tipo === 'card') {
@@ -630,15 +617,16 @@
           return '<button type="button" class="cz-chip" data-v="' + esc(o) + '" data-cz-clique="' + esc(q.clique + o) + '" aria-pressed="' + on + '">' + esc(o) + '</button>';
         }).join('') + '</div>';
       }
+      var ult = i === qs.length - 1;
       cx.innerHTML = '<div class="' + (anim ? 'r20-anim' : '') + '">' +
-        '<div class="r20-top"><span>Pergunta ' + (i + 1) + ' de ' + qs.length + '</span><span>' + feitas + ' respondida' + (feitas === 1 ? '' : 's') + '</span></div>' +
+        '<div class="r20-top"><span>Pergunta ' + (i + 1) + ' de ' + qs.length + '</span></div>' +
         '<div class="r20-barra"><i style="width:' + Math.round(i / qs.length * 100) + '%"></i></div>' +
         '<h3>' + esc(q.titulo) + '</h3>' + (q.dica ? '<p class="r20-dica">' + esc(q.dica) + '</p>' : '') + opc +
         '<p class="cz-ok" role="status"></p>' +
         '<div class="r20-nav">' +
-          (i > 0 ? '<button type="button" class="r20-voltar" data-cz-clique="responda20_voltar">‹ Voltar</button>' : '<span></span>') +
+          (i > 0 ? '<button type="button" class="r20-voltar" data-cz-clique="rapidas_voltar">‹ Voltar</button>' : '<span></span>') +
           (q.tipo === 'varios' || respondidaR20(q)
-            ? '<button type="button" class="r20-prox" data-cz-clique="responda20_proxima"' + (respondidaR20(q) ? '' : ' disabled') + '>' + (i === qs.length - 1 ? 'Concluir ✓' : 'Próxima ›') + '</button>'
+            ? '<button type="button" class="r20-prox" data-cz-clique="rapidas_proxima"' + (respondidaR20(q) ? '' : ' disabled') + '>' + (ult ? 'Ver ' + esc(rotulo) + ' ›' : 'Próxima ›') + '</button>'
             : '') +
         '</div></div>';
       var ok = cx.querySelector('.cz-ok');
@@ -664,19 +652,18 @@
             mostrarOk(sel);
             return;
           }
-          var novo = x; // obrigatória: tocar de novo não desmarca
-          gravar(q, novo);
-          cx.querySelectorAll('[data-v]').forEach(function (y) { y.setAttribute('aria-pressed', String(y.getAttribute('data-v') === novo)); });
-          mostrarOk(novo);
+          gravar(q, x); // obrigatória: tocar de novo não desmarca
+          cx.querySelectorAll('[data-v]').forEach(function (y) { y.setAttribute('aria-pressed', String(y.getAttribute('data-v') === x)); });
+          mostrarOk(x);
           clearTimeout(timer);
-          if (novo) timer = setTimeout(function () { ir(i + 1); }, 1300); // tempo para ler o retorno
+          timer = setTimeout(function () { ir(i + 1); }, 1100); // tempo para ler o retorno
         });
       });
       var pr = cx.querySelector('.r20-prox'); if (pr) pr.addEventListener('click', function () { ir(i + 1); });
       var vt = cx.querySelector('.r20-voltar'); if (vt) vt.addEventListener('click', function () { ir(i - 1); });
     }
-    if (!ant) depois($('im-pronto-box'), s);
     desenhar(false);
+    return s;
   }
 
   // ── Vídeo e Destaques ficam fechados até o cliente pedir para ver ──
@@ -710,19 +697,32 @@
         b.innerHTML = '<span class="ic">' + g.ic + '</span><span class="t">' + esc(g.rotulo) + '</span><span class="d"></span><span class="v">Quero ver <span aria-hidden="true">›</span></span>';
         primeira.parentNode.insertBefore(b, primeira);
         g.caixas.forEach(function (id) { var c = $(id); if (c) c.classList.add('cz-oculto'); });
-        b.addEventListener('click', function () {
-          if (b.getAttribute('aria-expanded') === 'true') return;
+        var abrir = function () {
           // Abriu, fica aberto: o link some e o título da própria seção aparece.
           b.setAttribute('aria-expanded', 'true');
           b.hidden = true;
+          var qz = $(g.id + '-rapidas'); if (qz) qz.remove();
           g.caixas.forEach(function (id) { var c = $(id); if (c) c.classList.remove('cz-oculto'); });
           CZ().marco('abriu_' + g.clique.replace(/^ver_/, ''));
+          var alvo = $(g.caixas[0]); if (alvo && alvo.scrollIntoView) alvo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+        b.addEventListener('click', function () {
+          if (b.getAttribute('aria-expanded') === 'true' || b.dataset.rapidas) return;
+          // Antes de abrir: até 3 "Perguntas rápidas!" ainda sem resposta (obrigatórias).
+          var qs = perguntasPendentes(g.clique);
+          if (!qs.length) { abrir(); return; }
+          b.dataset.rapidas = '1'; b.hidden = true;
+          CZ().marco('rapidas_' + g.clique.replace(/^ver_/, ''));
+          var qz = quizRapido(qs, g.clique === 'ver_video' ? 'o vídeo' : 'os destaques', abrir);
+          qz.id = g.id + '-rapidas';
+          b.parentNode.insertBefore(qz, b.nextSibling);
+          if (qz.scrollIntoView) qz.scrollIntoView({ behavior: 'smooth', block: 'center' });
         });
       }
       var tg = window.LIDDER_GGO && LIDDER_GGO.texto ? LIDDER_GGO.texto(g.clique === 'ver_video' ? 'video' : 'destaques') : '';
       b.querySelector('.d').textContent = tg || g.chamada();
       // Some o botão quando o imóvel não tem nada para mostrar no grupo.
-      b.hidden = b.getAttribute('aria-expanded') === 'true' || g.caixas.every(function (id) { var c = $(id); return !c || c.hidden; });
+      b.hidden = b.getAttribute('aria-expanded') === 'true' || !!b.dataset.rapidas || g.caixas.every(function (id) { var c = $(id); return !c || c.hidden; });
     });
   }
 
@@ -732,8 +732,7 @@
     if (!imovel) return;
     try { CZ().imovel(imovel.codigo); } catch (e) {}
     // montarPrioridades(); — retirado a pedido do Leo (2026-12-07): "O que mais importa para você?"
-    // montarPesaMais(); montarMorar(); montarConhece(); — agora dentro do bloco único "Responda em 20 segundos" (Leo, 2026-12-07)
-    montarResponda();
+    // montarPesaMais(); montarMorar(); montarConhece(); — viraram "Perguntas rápidas!" dentro de Vídeo e Destaques (Leo, 2026-12-07)
     montarReacoes();
     // montarSimulador(); — retirado a pedido do Leo (2026-12-05)
     // montarEstOuAquele(); — retirado a pedido do Leo (2026-12-05): página mais curta para quem tem pressa
