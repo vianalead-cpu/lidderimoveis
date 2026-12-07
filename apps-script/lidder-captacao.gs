@@ -190,7 +190,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-07.8';
+var VERSAO_CODIGO = '2026-12-07.9';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -2155,8 +2155,8 @@ var PROMPT_SISTEMA_ = [
   '   cada um com "Quero ver ›". Ao tocar, aparecem "Perguntas rápidas!": até 3',
   '   perguntas OBRIGATÓRIAS (uma por vez, todas DECLARADAS) e só depois o conteúdo abre. Vídeo pergunta, nesta ordem, as primeiras sem',
   '   resposta entre: "O que pesa mais na sua decisão?" (rapidez, segurança, tranquilidade ou novidade), "O que quer ver primeiro na visita?"',
-  '   (comodoPrimeiro), "Em que momento você está?" (momento), "Quem vai morar com você?"...; Destaques: "O que quer conferir com calma?"',
-  '   (conferir, até 2), "Quem decide a compra com você?" (quemDecide), "Você já conhece o bairro?"...; Características: "Quem vai morar',
+  '   (comodoPrimeiro), "Em que momento você está?" (momento), "Quem vai morar com você?"...; Destaques: "O que mais quer conferir com calma?"',
+  '   (conferir; um toque só = o que MAIS pesa, desde 2026-12-07.9; "Quem vai morar" também virou um toque só), "Quem decide a compra com você?" (quemDecide), "Você já conhece o bairro?"...; Características: "Quem vai morar',
   '   com você?", "Como você pensa em pagar?" (comoPensaEmPagar: financiamento, financiamento + FGTS, à vista, ainda não sei) e "Você tem',
   '   imóvel para vender ou dar na troca?" (imovelParaVenderOuTrocar). Use pagamento e imóvel atual no orçamento, no ponto crítico e no que',
   '   o corretor deve levar (ex.: simulação, avaliação do imóvel dele). Quem não abriu nenhum dos três',
