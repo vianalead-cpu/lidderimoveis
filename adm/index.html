@@ -530,7 +530,7 @@
     <section id="painel-funil" hidden>
       <div class="ag-card">
         <h2>Funil do site</h2>
-        <p class="sub">Visitantes que aceitaram cookies (90 dias) e todos os cadastros do período.</p>
+        <p class="sub">Acessos ao site de quem aceitou cookies (90 dias) e todos os cadastros do período. "Visita" aqui no ADM é só a visita ao imóvel.</p>
         <div class="fz-per" role="group" aria-label="Período">
           <button type="button" class="sub-aba" data-dias="7" aria-selected="false">7 dias</button>
           <button type="button" class="sub-aba" data-dias="30" aria-selected="true">30 dias</button>
@@ -1716,7 +1716,7 @@
       }
     });
 
-    // ── Funil do site (aba VISITAS) ─────────────────────
+    // ── Funil do site (aba VISITAS da planilha = acessos ao site) ─────
     let funilDias = 30;
     async function carregarFunil() {
       $('funil-corpo').innerHTML = '<div class="carregando">Carregando…</div>';
@@ -1733,7 +1733,7 @@
     function desenharFunil(r) {
       const f = r.funil, base = Math.max(1, f.visitas);
       const etapas = [
-        ['Visitas', f.visitas], ['Ficaram 10 s ou mais', f.ativas10s], ['Rolaram metade da página', f.rolaram50],
+        ['Acessos', f.visitas], ['Ficaram 10 s ou mais', f.ativas10s], ['Rolaram metade da página', f.rolaram50],
         ['Olharam as fotos', f.viramFotos], ['Tocaram em alguma pergunta', f.interagiram], ['Reagiram às fotos (Amei!/Gostei/Não curti)', f.reagiramFotos || 0], ['Responderam se conhecem a região', f.responderamRegiao || 0],
         ['Abriram o vídeo (Quero ver)', f.abriramVideo || 0], ['Abriram os destaques (Quero ver)', f.abriramDestaques || 0], ['Tocaram na frase do topo', f.tocaramFraseTopo || 0],
         ['Abriram o formulário', f.abriramFormulario], ['Enviaram o cadastro', f.enviaram]
@@ -1742,14 +1742,16 @@
         ? '<ol>' + itens.map(x => '<li>' + esc(x.rotulo) + ' <span class="n">· ' + x.n + (sufixo || '') + '</span></li>').join('') + '</ol>'
         : '<p class="n" style="margin:0;font-size:.86rem">Sem dados ainda.</p>') + '</div>';
       $('funil-corpo').innerHTML =
-        '<p class="fz-resumo"><b>' + f.visitantes + '</b> visitantes, <b>' + f.visitas + '</b> visitas e <b>' + r.cadastros + '</b> cadastros nos últimos ' + r.dias + ' dias' +
+        '<p class="fz-resumo"><b>' + f.visitantes + '</b> pessoas (aparelhos), <b>' + f.visitas + '</b> acessos e <b>' + r.cadastros + '</b> cadastros nos últimos ' + r.dias + ' dias' +
           (r.cadastros ? ' (' + r.cadastrosComNavegacao + ' com dados de navegação no dossiê)' : '') + '.</p>' +
         '<div class="fz-etapas">' + etapas.map(([rot, n]) =>
           '<div class="fz-et"><span>' + esc(rot) + '</span><div class="fz-barra"><i style="width:' + Math.round(n / base * 100) + '%"></i></div><b>' + n +
           (f.visitas ? ' <small class="n">(' + Math.round(n / base * 100) + '%)</small>' : '') + '</b></div>').join('') + '</div>' +
         '<div class="fz-grade">' +
           lista('O que faltou (quem saiu)', r.oQueFaltou) + lista('Origem do acesso', r.origem) + lista('Aparelho', r.dispositivo) +
-          lista('Cidade aproximada', r.cidade) + lista('O que mais importa', r.oQueImporta) + lista('Quem vai morar', r.quemVaiMorar) +
+          lista('Cidade aproximada', r.cidade) + lista('O que pesa mais', r.pesaMais) + lista('Em que momento está', r.momento) +
+          lista('Quer ver primeiro', r.comodoPrimeiro) + lista('Quer conferir com calma', r.conferir) + lista('Quem decide', r.quemDecide) +
+          lista('O que mais importa', r.oQueImporta) + lista('Quem vai morar', r.quemVaiMorar) +
           lista('Este ou aquele', r.esteOuAquele) + lista('Tempo médio por parte da página', r.tempoMedioPorParte, ' s') +
           lista('Já conhece o condomínio?', r.conheceCondominio) + lista('Já conhece o bairro?', r.conheceBairro) +
           lista('Reações nas fotos', r.reacoesFotos) + lista('Frases do topo mais mostradas', r.frasesDoTopo) +
@@ -1859,7 +1861,18 @@
             '</td><td>' + x.realizadas + '</td><td>' + x.propostas + '</td><td>' + (x.custo ? brl(x.custo) : '—') + '</td><td>' + (x.custo && x.realizadas ? brl(x.custo / x.realizadas) : '—') + '</td></tr>').join('') +
           '</table></div></details>' : '') +
         '<div class="fz-grade" style="margin-top:12px">' + matriz(r.concordancia, 'Anúncio × página (grupo confirmado)', 'página') + matriz(r.corretor, 'Grupo × percepção do corretor', 'corretor') + '</div>' +
-        (r.custosNoPeriodo ? '' : '<p class="sub" style="margin-top:10px">Sem custos lançados: preencha "Custos das campanhas" abaixo para ver o custo por visita realizada.</p>');
+        (r.custosNoPeriodo ? '' : '<p class="sub" style="margin-top:10px">Sem custos lançados: preencha "Custos das campanhas" abaixo para ver o custo por visita realizada.</p>') +
+        cardsGgo(r.cards);
+    }
+    // Cards do MAX: visitas realizadas com cards lidos antes e acerto por tipo ("Os cards ajudaram?" do relatório).
+    function cardsGgo(c) {
+      if (!c) return '';
+      const linhas = Object.keys(c.porTipo).map(k => { const x = c.porTipo[k], n = x.ajudou + x.emParte + x.naoAjudou;
+        return '<tr><td class="esq">' + esc(x.rotulo) + '</td><td>' + n + '</td><td>' + x.ajudou + '</td><td>' + x.emParte + '</td><td>' + x.naoAjudou + '</td><td><b>' + (n ? pct(x.ajudou + x.emParte / 2, n) : '—') + '</b></td></tr>'; }).join('');
+      return '<div class="fz-caixa" style="margin-top:12px"><h3>Cards do MAX</h3>' +
+        '<p class="fz-resumo" style="margin:0 0 8px">' + c.visitasComCards + ' visitas realizadas com cards · <b>' + pct(c.lidos, c.visitasComCards) + '</b> com "Li os cards" antes · ' + c.avaliados + ' avaliadas no relatório.</p>' +
+        '<div class="ggo-rolar"><table class="ggo-tab"><tr><th class="esq">Tipo</th><th>Avaliações</th><th>Ajudou</th><th>Em parte</th><th>Não ajudou</th><th>Acerto</th></tr>' + linhas + '</table></div>' +
+        '<p class="sub" style="margin:6px 0 0">Acerto = Ajudou + metade de Em parte.</p></div>';
     }
     document.querySelectorAll('#painel-ggo .fz-per .sub-aba').forEach(b => b.addEventListener('click', () => {
       ggoDias = Number(b.dataset.dias);

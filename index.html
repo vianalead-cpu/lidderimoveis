@@ -275,6 +275,7 @@
     @keyframes entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
     .step h3 { margin: 0 0 4px; font-size: 1.22rem; letter-spacing: -.01em; }
     .step .hint { margin: 0 0 16px; color: var(--muted); font-size: .92rem; line-height: 1.45; }
+    .step .ja-resp { margin: -8px 0 12px; color: var(--ok, #1f9d63); font-size: .84rem; font-weight: 600; }
 
     .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .choice { position: relative; }
@@ -402,6 +403,16 @@
     .tag { border: 0 !important; background: var(--bg, #f3f3f3) !important; }
     .dest { border: 0 !important; background: var(--bg, #f3f3f3); }
     .pronto { border: 0 !important; }
+    /* Regra do Leo (2026-12-07): texto de leitura NÃO pode parecer botão.
+       Etiquetas de informação viram rótulo (canto reto, sem pílula); tudo
+       que é clicável tem contorno/fundo laranja e cursor de mão. */
+    .tag { border-radius: 6px !important; padding: 5px 9px !important; color: #3a3a3a; cursor: default; }
+    .tag::before { content: "✓ "; color: var(--ok, #1f9d63); font-weight: 700; }
+    .selo { border-radius: 6px !important; cursor: default; }
+    .preco .preco-off { border-radius: 6px !important; }
+    .cz-abrir .v { display: inline-flex !important; align-items: center; gap: 4px; text-decoration: none !important; border: 2px solid var(--orange, #EF6236); border-radius: 99px; padding: 6px 16px; background: #fff; color: var(--orange-ink, #C2431B) !important; }
+    .cz-abrir:hover .v { background: var(--orange, #EF6236); color: #fff !important; }
+    button, [role="button"], summary, .chip, .prio, .cz-card, .cz-chip { cursor: pointer; }
       /* ── Selecionado (pedido do Leo, 2026-12-05): botão clicado fica
        com fundo laranja e letra branca. ── */
     .chip[aria-pressed="true"], .prio[aria-pressed="true"], .choice input:checked + label, .quartos input:checked + label, .opt input:checked + label, .op .interesse[aria-pressed="true"] { background: var(--orange, #EF6236) !important; border-color: var(--orange, #EF6236) !important; color: #fff !important; }
@@ -547,6 +558,7 @@
           <section class="step" data-step="2" aria-labelledby="t2o">
             <h3 id="t2o">Você busca o imóvel para…</h3>
             <p class="hint">Assim o corretor já chega sabendo o que importa para você.</p>
+            <p class="ja-resp" id="obj-ja" hidden>✓ já respondido: marcamos pelo que você contou. Pode trocar se quiser.</p>
             <div class="field" id="objetivo-box">
               <div class="choices" role="radiogroup" aria-labelledby="t2o">
                 <div class="choice">
@@ -598,7 +610,7 @@
 
           <section class="step" data-step="5" aria-labelledby="t3">
             <h3 id="t3">O que é mais importante encontrar?</h3>
-            <p class="hint">Toque quantas quiser, <b>na ordem de importância</b>. Mostramos na hora o que este apartamento atende.</p>
+            <p class="hint">Toque em <b>até 3, na ordem de importância</b>. Mostramos na hora o que este apartamento atende.</p>
             <div class="field" id="prios-box">
               <div class="prios" id="prios" role="group" aria-labelledby="t3"></div>
               <div class="error">Escolha pelo menos uma prioridade.</div>
@@ -608,13 +620,13 @@
 
           <section class="step" data-step="6" aria-labelledby="t4">
             <h3 id="t4">O que te motivou a procurar um imóvel agora?</h3>
-            <p class="hint">Conte um pouco sobre o que você está buscando. Quanto mais você contar, mais certeira fica a seleção de imóveis.</p>
+            <p class="hint">Um toque já basta. Se quiser, conte com suas palavras.</p>
             <div class="chips" id="chips" aria-label="Sugestões para começar"></div>
             <div class="field">
               <label for="motivo" class="sr-only">O que te motivou a procurar um imóvel agora?</label>
               <textarea class="input" id="motivo" name="motivo" maxlength="2000" placeholder="Ex.: Meu filho vai nascer e o apartamento atual ficou pequeno. Queremos mais espaço e lazer perto de casa."></textarea>
               <div class="medidor" id="medidor" aria-live="polite"><div class="trilho"><i></i></div><span>Conte com suas palavras</span></div>
-              <div class="error">Conte, mesmo que brevemente, o que você procura.</div>
+              <div class="error">Toque em uma opção ou escreva algumas palavras.</div>
             </div>
           </section>
 
@@ -703,8 +715,8 @@
     const FAIXAS = ['Até R$ 700 mil', 'R$ 700 a 850 mil', 'R$ 850 mil a R$ 1 milhão', 'Acima de R$ 1 milhão'];
     const PRAZOS = ['O quanto antes', 'Em até 3 meses', 'De 3 a 6 meses', 'Mais de 6 meses'];
     const SUGESTOES = {
-      moradia: ['Sair do aluguel', 'Mais espaço para a família', 'Morar perto do parque', 'Imóvel novo, sem reforma', 'Primeiro imóvel'],
-      investimento: ['Renda com aluguel', 'Valorização da região', 'Imóvel novo, fácil de alugar', 'Diversificar investimentos', 'Proteger o patrimônio']
+      moradia: ['Sair do aluguel', 'Família crescendo', 'Mais espaço', 'Mudar de bairro', 'Ficar perto do trabalho/escola', 'Outro'],
+      investimento: ['Investir', 'Renda com aluguel', 'Valorização da região', 'Outro']
     };
 
     const $ = (id) => document.getElementById(id);
@@ -796,9 +808,23 @@
       $('voltar').hidden = n === 1;
       textoBotao();
       mostrarErro('');
+      if (n === 2) jaRespondido();
       if (n === 6) montarSugestoes();
       folha.scrollTop = 0;
       focarPasso();
+    }
+    // Sem perguntas repetidas: se já disse em "Quem vai morar" que é para investir
+    // (ou para morar), o passo 2 vem marcado com "✓ já respondido".
+    function jaRespondido() {
+      const r = (window.LIDDER_CZ && LIDDER_CZ.respostas && LIDDER_CZ.respostas()) || {};
+      const m = Array.isArray(r.quemVaiMorar) ? r.quemVaiMorar : [];
+      const nota = $('obj-ja');
+      if (form.objetivo.value || !m.length) return;
+      const v = m.length === 1 && m[0] === 'É para investir' ? 'investimento' : m.indexOf('É para investir') < 0 ? 'moradia' : '';
+      if (!v) return;
+      const el = $('obj-' + v); if (!el) return;
+      el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true }));
+      if (nota) nota.hidden = false;
     }
     function textoBotao() {
       $('avancar').classList.toggle('final', passo === TOTAL_PASSOS);
@@ -868,7 +894,7 @@
         b.lastChild.textContent = rotulo;
         b.addEventListener('click', () => {
           const i = selecionadas.indexOf(rotulo);
-          if (i >= 0) selecionadas.splice(i, 1); else selecionadas.push(rotulo);
+          if (i >= 0) selecionadas.splice(i, 1); else { if (selecionadas.length >= 3) selecionadas.shift(); selecionadas.push(rotulo); } // até 3, na ordem
           atualizarPrioridades();
         });
         box.appendChild(b);
@@ -915,6 +941,7 @@
         b.type = 'button'; b.className = 'chip'; b.textContent = txt;
         b.setAttribute('aria-pressed', motivo.value.includes(txt) ? 'true' : 'false');
         b.addEventListener('click', () => {
+          if (txt === 'Outro') { motivo.placeholder = 'Conte em poucas palavras o que você procura.'; motivo.focus(); return; }
           if (motivo.value.includes(txt)) {
             motivo.value = motivo.value.replace(new RegExp('(^|[,.] ?)' + txt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[,.]? ?'), '$1').replace(/^[,.] ?/, '').replace(/[,\s]+$/, '').trim();
           } else {
@@ -933,7 +960,7 @@
       med.querySelector('i').style.width = Math.min(100, n / 160 * 100) + '%';
       med.classList.toggle('boa', n >= 30 && n < 120);
       med.classList.toggle('otima', n >= 120);
-      med.querySelector('span').textContent = n === 0 ? 'Conte com suas palavras'
+      med.querySelector('span').textContent = n === 0 ? 'Um toque já basta (texto é opcional)'
         : n < 30 ? 'Pode contar um pouco mais?'
         : n < 120 ? 'Boa! Mais um detalhe ajuda ainda mais'
         : 'Ótimo, isso ajuda muito na seleção';
@@ -1388,7 +1415,9 @@
       try {
         const r = await enviar(dados);
         if (r.ok) {
-          $('sucesso-titulo').textContent = 'Pedido recebido, ' + dados.nome.split(/\s+/)[0] + '!';
+          // Mensagem de sucesso no tom do grupo ativo (ggo.js); sem grupo, a padrão.
+          const sucessoGgo = window.LIDDER_GGO && LIDDER_GGO.texto ? LIDDER_GGO.texto('sucesso') : '';
+          $('sucesso-titulo').textContent = sucessoGgo || 'Pedido recebido, ' + dados.nome.split(/\s+/)[0] + '!';
           $('sucesso-texto').textContent = dados.visitaCombinar
             ? 'O corretor vai chamar você no WhatsApp informado para combinar o dia e o horário da visita.'
             : 'Visita solicitada para ' + agenda.texto() + '. O corretor confirmará o agendamento com você antes, pelo WhatsApp informado.';

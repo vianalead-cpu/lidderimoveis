@@ -130,6 +130,12 @@
         <div id="grupos"></div>
       </section>
 
+      <section class="card" id="cards-box" hidden>
+        <h2>Os cards do MAX ajudaram?</h2>
+        <p class="sub">Uma resposta por card. O MAX aprende com isso para os próximos atendimentos.</p>
+        <div id="cards-lista"></div>
+      </section>
+
       <section class="card">
         <h2>Notas para o cliente</h2>
         <p class="sub">De 1 a 5 estrelas, pela sua percepção. Toque de novo na mesma estrela para tirar a nota.</p>
@@ -165,8 +171,9 @@
     const chave = new URLSearchParams(location.search).get('k') || '';
     const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
     const MAX_GRAVACAO_S = 5 * 60;
-    let opcoes = null, porAudio = false;
-    const estado = { temperatura: '', reacao: '', proximoPasso: '', pareceuMais: '', quemFoi: [], agradou: [], naoAgradou: [], objecoes: [], notas: {} };
+    let opcoes = null, porAudio = false, cardsMax = [];
+    const CM_ROT = { fale: 'FALE ASSIM', mostre: 'MOSTRE PRIMEIRO', pergunte: 'PERGUNTE', leve: 'LEVE', evite: 'EVITE' };
+    const estado = { cards: {}, temperatura: '', reacao: '', proximoPasso: '', pareceuMais: '', quemFoi: [], agradou: [], naoAgradou: [], objecoes: [], notas: {} };
 
     // Grupos de botões (as opções vêm do Apps Script, para planilha e MAX usarem os mesmos textos).
     const GRUPOS = [
@@ -217,7 +224,7 @@
         }
         opcoes = r.opcoes;
         montarVisita(r.visita, r.relatorio);
-        montarGrupos(); montarNotas();
+        montarGrupos(); montarNotas(); montarCards(r.cards || []);
         if (r.relatorio) preencher(r.relatorio);
         if (!$('corretor').value) $('corretor').value = r.visita.corretor || localStorage.getItem('lidder_corretor') || '';
         if (!r.transcricao) { $('gravar').disabled = true; $('audio-st').textContent = 'Gravação indisponível: falta a chave da OpenAI no Apps Script.'; }
@@ -266,6 +273,23 @@
       });
     }
 
+    // "Os cards ajudaram?": Ajudou / Em parte / Não ajudou, por card.
+    function montarCards(lista) {
+      cardsMax = lista; $('cards-box').hidden = !lista.length;
+      $('cards-lista').innerHTML = lista.map((k, i) =>
+        '<div class="grupo"><span class="label"><small>' + esc(CM_ROT[k.tipo] || k.tipo) + '</small><br>' + esc(k.titulo) + '</span><div class="chips">' +
+          (opcoes.cardsAjudaram || ['Ajudou', 'Em parte', 'Não ajudou']).map(op => '<button type="button" class="chip" aria-pressed="false" data-card="' + i + '" data-valor="' + esc(op) + '" data-cz-clique="relatorio_card">' + esc(op) + '</button>').join('') +
+        '</div></div>').join('');
+    }
+    $('cards-lista').addEventListener('click', (ev) => {
+      const b = ev.target.closest('.chip'); if (!b) return;
+      const i = b.dataset.card; estado.cards[i] = estado.cards[i] === b.dataset.valor ? '' : b.dataset.valor;
+      sincronizarCards();
+    });
+    function sincronizarCards() {
+      document.querySelectorAll('#cards-lista .chip').forEach(b => b.setAttribute('aria-pressed', String(estado.cards[b.dataset.card] === b.dataset.valor)));
+    }
+
     function montarNotas() {
       $('notas').innerHTML = opcoes.notas.map(n =>
         '<div class="nota"><span>' + esc(n.rotulo) + '</span><div class="estrelas" role="group" aria-label="' + esc(n.rotulo) + '">' +
@@ -292,7 +316,9 @@
       ['temperatura', 'reacao', 'proximoPasso', 'pareceuMais'].forEach(k => { estado[k] = r[k] || ''; });
       ['quemFoi', 'agradou', 'naoAgradou', 'objecoes'].forEach(k => { estado[k] = r[k] || []; });
       estado.notas = Object.assign({}, r.notas || {});
-      sincronizarChips(); sincronizarNotas();
+      estado.cards = {};
+      (r.cardsAjudaram || []).forEach(x => { const i = cardsMax.findIndex(k => k.titulo === x.titulo && k.tipo === x.tipo); if (i >= 0) estado.cards[i] = x.resposta; });
+      sincronizarChips(); sincronizarNotas(); sincronizarCards();
     }
 
     function contar() { $('conta').textContent = $('relato').value.length; }
@@ -373,7 +399,8 @@
       const relatorio = {
         corretor: $('corretor').value.trim(), relato: $('relato').value.trim(), relatoPorAudio: porAudio,
         temperatura: estado.temperatura, reacao: estado.reacao, proximoPasso: estado.proximoPasso, pareceuMais: estado.pareceuMais,
-        quemFoi: estado.quemFoi, agradou: estado.agradou, naoAgradou: estado.naoAgradou, objecoes: estado.objecoes, notas: estado.notas
+        quemFoi: estado.quemFoi, agradou: estado.agradou, naoAgradou: estado.naoAgradou, objecoes: estado.objecoes, notas: estado.notas,
+        cardsAjudaram: Object.keys(estado.cards).filter(i => estado.cards[i]).map(i => ({ indice: Number(i), resposta: estado.cards[i] }))
       };
       if (relatorio.relato.length < 15 && !relatorio.temperatura && !relatorio.reacao && !relatorio.objecoes.length && !relatorio.agradou.length) {
         $('erro').textContent = ERROS_SALVAR.relatorio_vazio; $('erro').hidden = false; return;
@@ -394,8 +421,8 @@
 
     function mostrarFeito(rel, r) {
       $('feito-msg').innerHTML = 'Recebemos o seu relatório. ' +
-        '<b>O Dossiê Analítico Pós-Visita do MAX será enviado por e-mail</b>' + (r.comCorretor ? ' para você e para a equipe' : ' para a equipe') +
-        ' em até ' + (r.prazoMin || 10) + ' minutos, com o PDF anexo. Pode fechar esta página.';
+        '<b>O Dossiê Analítico Pós-Visita do MAX fica pronto no seu Painel do Corretor</b> em até ' + (r.prazoMin || 10) +
+        ' minutos (você recebe um aviso por e-mail; a gestão recebe o PDF). Pode fechar esta página.';
       const linha = (k, v) => v && (!Array.isArray(v) || v.length) ? '<div><dt>' + esc(k) + '</dt><dd style="margin:0">' + esc(Array.isArray(v) ? v.join(', ') : v) + '</dd></div>' : '';
       const notas = opcoes.notas.filter(n => rel.notas[n.campo]).map(n => n.rotulo + ': ' + rel.notas[n.campo] + '/5');
       $('feito-dados').innerHTML =
