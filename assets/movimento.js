@@ -78,8 +78,8 @@
 
   function preparar(el) {
     if (el.__mv) return; el.__mv = true;
-    // "Responda em 20 segundos" troca de pergunta o tempo todo: nunca esconder nada dele.
-    if (el.closest && el.closest('#cz-r20')) return;
+    // "Perguntas rápidas!" trocam de pergunta o tempo todo: nunca esconder nada delas.
+    if (el.closest && el.closest('#cz-r20, .r20-rapidas')) return;
     // O que já está na tela ao abrir a página fica como está (não pisca).
     if (naTela(el)) return;
     el.classList.add('mv'); io.observe(el);
