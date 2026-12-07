@@ -299,6 +299,20 @@
     .fz-caixa ol { margin: 0; padding-left: 18px; font-size: .86rem; } .fz-caixa li { margin-bottom: 3px; }
     .fz-caixa .n { color: var(--muted); }
     .fz-resumo { font-size: .9rem; margin: 0 0 14px; }
+    /* Grupos de Gatilho de Origem */
+    .ggo-tab { width: 100%; border-collapse: collapse; font-size: .86rem; margin: 6px 0 14px; }
+    .ggo-tab th, .ggo-tab td { border-bottom: 1px solid var(--line); padding: 7px 8px; text-align: right; white-space: nowrap; }
+    .ggo-tab th:first-child, .ggo-tab td:first-child, .ggo-tab td.esq, .ggo-tab th.esq { text-align: left; }
+    .ggo-tab th { font-size: .74rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .ggo-tab tr.tot td { font-weight: 800; }
+    .ggo-rolar { overflow-x: auto; }
+    .ggo-form { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 12px; } @media (max-width: 640px) { .ggo-form { grid-template-columns: 1fr; } }
+    .ggo-link { display: grid; grid-template-columns: 150px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: .84rem; }
+    .ggo-link code { font-size: .74rem; word-break: break-all; color: #334155; }
+    @media (max-width: 640px) { .ggo-link { grid-template-columns: 1fr auto; } .ggo-link code { grid-column: 1 / -1; grid-row: 2; } }
+    .ggo-custo { display: grid; grid-template-columns: 130px 130px 110px 150px 110px 110px 1fr 36px; gap: 6px; margin-bottom: 6px; }
+    .ggo-custo .input { padding: 8px 9px; font-size: .86rem; }
+    @media (max-width: 900px) { .ggo-custo { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 640px) { .fz-et { grid-template-columns: 1fr 70px; } .fz-et .fz-barra { grid-column: 1 / -1; grid-row: 2; } }
 
     /* ═══ Revisão de design (2026-12) ═══ */
@@ -408,6 +422,7 @@
       <button type="button" class="aba" role="tab" data-aba="horarios" aria-selected="false"><span class="ai">🕘</span><span class="at">Horários</span></button>
       <button type="button" class="aba" role="tab" data-aba="destinatarios" aria-selected="false"><span class="ai">✉</span><span class="at">Gestores</span></button>
       <button type="button" class="aba" role="tab" data-aba="funil" aria-selected="false"><span class="ai">📈</span><span class="at">Funil do site</span></button>
+      <button type="button" class="aba" role="tab" data-aba="ggo" aria-selected="false"><span class="ai">🎯</span><span class="at">Grupos de Gatilho</span></button>
       <button type="button" class="aba" role="tab" data-aba="imobzi" aria-selected="false"><span class="ai">🗂</span><span class="at">Base CRM</span></button>
     </nav>
 
@@ -522,6 +537,35 @@
           <button type="button" class="sub-aba" data-dias="90" aria-selected="false">90 dias</button>
         </div>
         <div id="funil-corpo"><div class="carregando">Carregando…</div></div>
+      </div>
+    </section>
+
+    <section id="painel-ggo" hidden>
+      <div class="ag-card">
+        <h2>Grupos de Gatilho de Origem</h2>
+        <p class="sub">Por grupo do anúncio (GGO 1 Rapidez · 2 Segurança · 3 Tranquilidade · 4 Experiência), mídia e imóvel. O que vale é o <b>custo por visita realizada</b>.</p>
+        <div class="fz-per" role="group" aria-label="Período">
+          <button type="button" class="sub-aba" data-dias="7" aria-selected="false">7 dias</button>
+          <button type="button" class="sub-aba" data-dias="30" aria-selected="true">30 dias</button>
+          <button type="button" class="sub-aba" data-dias="90" aria-selected="false">90 dias</button>
+          <button type="button" class="sub-aba" data-dias="365" aria-selected="false">12 meses</button>
+        </div>
+        <div id="ggo-corpo"><div class="carregando">Carregando…</div></div>
+      </div>
+      <div class="ag-card">
+        <h2>Links de campanha</h2>
+        <p class="sub">8 links prontos por imóvel isca (Meta e Google × 4 grupos). Use o mesmo grupo no nome da campanha, do conjunto e do criativo.</p>
+        <div class="ggo-form">
+          <label><span class="label">Imóvel isca</span><select class="input" id="ggo-imovel"></select></label>
+          <label><span class="label">Criativo (ex.: video01)</span><input class="input" id="ggo-criativo" maxlength="20" value="video01"></label>
+        </div>
+        <div id="ggo-links"></div>
+      </div>
+      <div class="ag-card">
+        <div class="h2-linha"><h2>Custos das campanhas</h2><button type="button" class="btn btn-primary" id="ggo-add-custo">+ Lançar custo</button></div>
+        <p class="sub">Lance o gasto de cada período por mídia e grupo (aba CUSTOS da planilha). Imóvel em branco = vale para todos os imóveis do grupo.</p>
+        <div id="ggo-custos"><div class="carregando">Carregando…</div></div>
+        <div class="imovel-foot"><span class="estado" id="ggo-custos-estado"></span><span class="sp"></span><button type="button" class="btn btn-primary" id="ggo-salvar-custos">Salvar custos</button></div>
       </div>
     </section>
 
@@ -714,6 +758,7 @@
         if (!r.ok) throw new Error('Não foi possível carregar os imóveis.');
         $('lista').innerHTML = '';
         // Mais recente primeiro (igual a quando se adiciona um novo).
+        imoveisAdm = r.imoveis || [];
         r.imoveis.slice().reverse().forEach(im => $('lista').appendChild(criarCard(im)));
         atualizarResumo();
       } catch (err) {
@@ -1018,6 +1063,8 @@
       $('painel-destinatarios').hidden = b.dataset.aba !== 'destinatarios';
       $('painel-funil').hidden = b.dataset.aba !== 'funil';
       $('painel-imobzi').hidden = b.dataset.aba !== 'imobzi';
+      $('painel-ggo').hidden = b.dataset.aba !== 'ggo';
+      if (b.dataset.aba === 'ggo') { carregarGgo(); desenharLinksGgo(); if (!custosSujo) carregarCustos(); }
       if (b.dataset.aba === 'imobzi') carregarImobzi();
       $('painel-corretores').hidden = b.dataset.aba !== 'corretores';
       if (b.dataset.aba === 'corretores') carregarCorretores();
@@ -1772,8 +1819,127 @@
       }
     });
 
+    // ── Grupos de Gatilho de Origem (GGO) ───────────────
+    const GGO_NOMES = { 1: 'RAPIDEZ', 2: 'SEGURANÇA', 3: 'TRANQUILIDADE', 4: 'EXPERIÊNCIA' };
+    const GGO_COD = { 1: 'G1_RAPIDEZ', 2: 'G2_SEGURANCA', 3: 'G3_TRANQUILIDADE', 4: 'G4_EXPERIENCIA' };
+    let imoveisAdm = [], ggoDias = 30, custosSujo = false;
+    const brl = (v) => v == null ? '—' : 'R$ ' + Math.round(v).toLocaleString('pt-BR');
+    const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+    async function carregarGgo() {
+      $('ggo-corpo').innerHTML = '<div class="carregando">Carregando…</div>';
+      try {
+        const r = await api('adm_ggo', { dias: ggoDias });
+        if (!r.ok) throw new Error(r.erro === 'acao_desconhecida'
+          ? 'O Apps Script ainda está na versão antiga. Publique o código novo (Gerenciar implantações → lápis → Nova versão).'
+          : 'Não foi possível carregar os grupos.');
+        desenharGgo(r);
+      } catch (err) { $('ggo-corpo').innerHTML = '<div class="vazio">' + esc(err.message) + '</div>'; }
+    }
+    function desenharGgo(r) {
+      const t = r.totais;
+      const linhaG = (g) => '<tr' + (g.tot ? ' class="tot"' : '') + '><td>' + esc(g.grupo ? 'GGO ' + g.grupo + ' · ' + g.nome : g.nome) + '</td><td>' + g.cadastros + '</td><td>' + g.agendadas +
+        ' <small class="n">' + pct(g.agendadas, g.cadastros) + '</small></td><td>' + g.realizadas + ' <small class="n">' + pct(g.realizadas, g.agendadas) + '</small></td><td>' + g.propostas +
+        '</td><td>' + (g.custo ? brl(g.custo) : '—') + '</td><td>' + (g.custoPorRealizada ? '<b>' + brl(g.custoPorRealizada) + '</b>' : '—') + '</td></tr>';
+      const soma = r.porGrupo.reduce((s, g) => { ['cadastros', 'agendadas', 'realizadas', 'propostas', 'custo'].forEach(k => s[k] += g[k]); return s; },
+        { tot: true, grupo: 0, nome: 'Total', cadastros: 0, agendadas: 0, realizadas: 0, propostas: 0, custo: 0 });
+      soma.custoPorRealizada = soma.realizadas && soma.custo ? soma.custo / soma.realizadas : null;
+      const matriz = (m, titulo, colunas) => '<div class="fz-caixa"><h3>' + titulo + '</h3><table class="ggo-tab"><tr><th class="esq">Anúncio ↓ / ' + colunas + ' →</th>' +
+        [1, 2, 3, 4].map(k => '<th>' + k + '</th>').join('') + '</tr>' +
+        [1, 2, 3, 4].map(o => '<tr><td>' + o + ' ' + GGO_NOMES[o] + '</td>' + [1, 2, 3, 4].map(f => '<td' + (o === f ? ' style="font-weight:800;color:#1f7a4d"' : '') + '>' + (m[o][f] || '·') + '</td>').join('') + '</tr>').join('') +
+        '</table></div>';
+      $('ggo-corpo').innerHTML =
+        '<p class="fz-resumo"><b>' + t.cadastros + '</b> cadastros nos últimos ' + r.dias + ' dias · <b>' + t.comOrigem + '</b> vieram de link com grupo · ' +
+          'a página confirmou o grupo em <b>' + t.confirmados + '</b> · anúncio e página concordaram em <b>' + pct(t.concordam, t.confirmados) + '</b>' +
+          (t.comCorretor ? ' · corretor concordou em <b>' + pct(t.corretorConcorda, t.comCorretor) + '</b>' : '') + '.</p>' +
+        '<div class="ggo-rolar"><table class="ggo-tab"><tr><th>Grupo do anúncio</th><th>Cadastros</th><th>Agendadas</th><th>Realizadas</th><th>Propostas</th><th>Custo</th><th>Custo por realizada</th></tr>' +
+          r.porGrupo.filter(g => g.grupo || g.cadastros).map(linhaG).join('') + linhaG(soma) + '</table></div>' +
+        (r.linhas.length ? '<details><summary style="cursor:pointer;font-weight:700;margin-bottom:6px">Por grupo × mídia × imóvel (' + r.linhas.length + ')</summary><div class="ggo-rolar"><table class="ggo-tab">' +
+          '<tr><th>Grupo</th><th class="esq">Mídia</th><th class="esq">Imóvel</th><th>Cadastros</th><th>Agendadas</th><th>Realizadas</th><th>Propostas</th><th>Custo</th><th>Por realizada</th></tr>' +
+          r.linhas.map(x => '<tr><td>' + (x.grupo ? 'GGO ' + x.grupo : '—') + '</td><td class="esq">' + esc(x.midia) + '</td><td class="esq">' + esc(x.imovel) + '</td><td>' + x.cadastros + '</td><td>' + x.agendadas +
+            '</td><td>' + x.realizadas + '</td><td>' + x.propostas + '</td><td>' + (x.custo ? brl(x.custo) : '—') + '</td><td>' + (x.custo && x.realizadas ? brl(x.custo / x.realizadas) : '—') + '</td></tr>').join('') +
+          '</table></div></details>' : '') +
+        '<div class="fz-grade" style="margin-top:12px">' + matriz(r.concordancia, 'Anúncio × página (grupo confirmado)', 'página') + matriz(r.corretor, 'Grupo × percepção do corretor', 'corretor') + '</div>' +
+        (r.custosNoPeriodo ? '' : '<p class="sub" style="margin-top:10px">Sem custos lançados: preencha "Custos das campanhas" abaixo para ver o custo por visita realizada.</p>');
+    }
+    document.querySelectorAll('#painel-ggo .fz-per .sub-aba').forEach(b => b.addEventListener('click', () => {
+      ggoDias = Number(b.dataset.dias);
+      document.querySelectorAll('#painel-ggo .fz-per .sub-aba').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+      carregarGgo();
+    }));
+    function desenharLinksGgo() {
+      const sel = $('ggo-imovel'), atual = sel.value;
+      const iscas = imoveisAdm.filter(im => im.papel === 'ISCA');
+      sel.innerHTML = iscas.length ? iscas.map(im => '<option value="' + esc(im.idImovel) + '">' + esc(im.idImovel + ' · ' + (im.titulo || '') + (im.ativo ? '' : ' (inativo)')) + '</option>').join('')
+        : '<option value="">Nenhum imóvel isca cadastrado</option>';
+      if (atual && iscas.some(im => im.idImovel === atual)) sel.value = atual;
+      const cod = sel.value, cri = ($('ggo-criativo').value || 'video01').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || 'video01';
+      if (!cod) { $('ggo-links').innerHTML = ''; return; }
+      const site = 'https://lidderimoveis.com/?id=' + encodeURIComponent(cod);
+      const links = [];
+      [1, 2, 3, 4].forEach(g => {
+        const camp = encodeURIComponent(cod + '_' + GGO_COD[g]);
+        links.push(['Meta · GGO ' + g + ' ' + GGO_NOMES[g], site + '&ggo=' + g + '&utm_source=meta&utm_medium=paid_social&utm_campaign=' + camp + '&utm_content=G' + g + '_' + cri]);
+        links.push(['Google · GGO ' + g + ' ' + GGO_NOMES[g], site + '&ggo=' + g + '&utm_source=google&utm_medium=cpc&utm_campaign=' + camp + '&utm_content=G' + g + '_' + cri]);
+      });
+      $('ggo-links').innerHTML = links.map(([rot, url]) => '<div class="ggo-link"><b>' + esc(rot) + '</b><code>' + esc(url) + '</code><button type="button" class="btn btn-ghost" data-copiar="' + esc(url) + '">Copiar</button></div>').join('');
+    }
+    $('ggo-imovel').addEventListener('change', desenharLinksGgo);
+    $('ggo-criativo').addEventListener('input', desenharLinksGgo);
+    $('ggo-links').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-copiar]'); if (!b) return;
+      try { await navigator.clipboard.writeText(b.dataset.copiar); toast('Link copiado'); } catch (err) { toast('Não deu para copiar: selecione o link e copie.'); }
+    });
+    function linhaCusto(c = {}) {
+      const d = document.createElement('div'); d.className = 'ggo-custo';
+      const opt = (v, t, at) => '<option value="' + v + '"' + (String(at) === String(v) ? ' selected' : '') + '>' + t + '</option>';
+      d.innerHTML = '<input class="input c-ini" type="date" aria-label="Início" value="' + esc(c.inicio || '') + '">' +
+        '<input class="input c-fim" type="date" aria-label="Fim" value="' + esc(c.fim || '') + '">' +
+        '<select class="input c-midia" aria-label="Mídia">' + opt('meta', 'Meta', c.midia || 'meta') + opt('google', 'Google', c.midia) + opt('outra', 'Outra', c.midia) + '</select>' +
+        '<select class="input c-grupo" aria-label="Grupo">' + opt('', 'Sem grupo', c.grupo || '') + [1, 2, 3, 4].map(g => opt(g, 'GGO ' + g + ' ' + GGO_NOMES[g], c.grupo)).join('') + '</select>' +
+        '<input class="input c-imovel" placeholder="Imóvel (todos)" aria-label="Imóvel" value="' + esc(c.imovel || '') + '">' +
+        '<input class="input c-valor" inputmode="decimal" placeholder="Valor R$" aria-label="Valor" value="' + esc(c.valor != null && c.valor !== '' ? c.valor : '') + '">' +
+        '<input class="input c-obs" placeholder="Observação" aria-label="Observação" maxlength="200" value="' + esc(c.obs || '') + '">' +
+        '<button type="button" class="btn btn-ghost" data-remover-custo aria-label="Remover">✕</button>';
+      return d;
+    }
+    function estadoCustos(t, tipo) { const e = $('ggo-custos-estado'); e.textContent = t; e.className = 'estado' + (tipo ? ' ' + tipo : ''); }
+    function desenharCustos(lista) {
+      $('ggo-custos').innerHTML = '';
+      if (!lista.length) { $('ggo-custos').innerHTML = '<div class="vazio" style="padding:20px">Nenhum custo lançado.</div>'; return; }
+      lista.forEach(c => $('ggo-custos').appendChild(linhaCusto(c)));
+    }
+    async function carregarCustos() {
+      $('ggo-custos').innerHTML = '<div class="carregando">Carregando…</div>';
+      try {
+        const r = await api('adm_custos');
+        if (!r.ok) throw new Error('O Apps Script ainda está na versão antiga. Publique o código novo.');
+        custosSujo = false; estadoCustos(''); desenharCustos(r.custos);
+      } catch (err) { $('ggo-custos').innerHTML = '<div class="vazio">' + esc(err.message) + '</div>'; }
+    }
+    $('ggo-add-custo').addEventListener('click', () => {
+      const v = $('ggo-custos').querySelector('.vazio, .carregando'); if (v) v.remove();
+      $('ggo-custos').appendChild(linhaCusto()); custosSujo = true; estadoCustos('Alterações não salvas', 'sujo');
+    });
+    $('ggo-custos').addEventListener('click', (e) => { const b = e.target.closest('[data-remover-custo]'); if (b) { b.parentNode.remove(); custosSujo = true; estadoCustos('Alterações não salvas', 'sujo'); } });
+    $('ggo-custos').addEventListener('input', () => { custosSujo = true; estadoCustos('Alterações não salvas', 'sujo'); });
+    const ERROS_CUSTO = { data_invalida: 'Data inválida na linha', valor_invalido: 'Valor inválido na linha', limite: 'Máximo de 300 linhas.', servidor_ocupado: 'Servidor ocupado, tente de novo.' };
+    $('ggo-salvar-custos').addEventListener('click', async () => {
+      const lista = [...$('ggo-custos').querySelectorAll('.ggo-custo')].map(d => ({
+        inicio: d.querySelector('.c-ini').value, fim: d.querySelector('.c-fim').value || d.querySelector('.c-ini').value,
+        midia: d.querySelector('.c-midia').value, grupo: d.querySelector('.c-grupo').value, imovel: d.querySelector('.c-imovel').value.trim(),
+        valor: d.querySelector('.c-valor').value.replace(/\./g, '').replace(',', '.'), obs: d.querySelector('.c-obs').value.trim()
+      }));
+      const b = $('ggo-salvar-custos'); b.disabled = true; b.textContent = 'Salvando…';
+      try {
+        const r = await api('adm_custos_salvar', { custos: lista });
+        if (!r.ok) throw new Error((ERROS_CUSTO[r.erro] || 'Não foi possível salvar') + (r.linha ? ' ' + r.linha : '') + '.');
+        custosSujo = false; desenharCustos(r.custos); estadoCustos('Salvo'); toast('Custos salvos'); carregarGgo();
+      } catch (err) { estadoCustos(err.message, 'erro'); }
+      finally { b.disabled = false; b.textContent = 'Salvar custos'; }
+    });
+
     window.addEventListener('beforeunload', (e) => {
-      if (document.querySelector('.imovel.sujo') || agendaSuja || destSujo || rodSujo) { e.preventDefault(); e.returnValue = ''; }
+      if (document.querySelector('.imovel.sujo') || agendaSuja || destSujo || rodSujo || custosSujo) { e.preventDefault(); e.returnValue = ''; }
     });
 
     if (token) abrirPainel();

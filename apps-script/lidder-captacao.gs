@@ -190,7 +190,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-06.8';
+var VERSAO_CODIGO = '2026-12-07.1';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -239,7 +239,9 @@ var CAB_CADASTROS = [
   // Rodízio: corretor da vez que recebeu este cadastro (e-mail, dossiê e visita)
   'corretor', 'corretorEmail',
   // Painel do MAX (topo do dossiê)
-  'notaMax', 'temperaturaMax', 'pontoCriticoMax'
+  'notaMax', 'temperaturaMax', 'pontoCriticoMax',
+  // Grupos de Gatilho de Origem (GGO 1–4): anúncio, página, corretor
+  'ggoOrigem', 'ggoConfirmado', 'ggoGrau', 'ggoCorretor', 'ggoPontos'
 ];
 
 var OBJETIVOS = { moradia: 'Moradia', investimento: 'Investimento' };
@@ -448,7 +450,9 @@ function validar_(d) {
       visitaData: visitaData,
       visitaHora: visitaHora,
       visitaSolicitada: visitaData ? rotuloVisita_(visitaData, visitaHora) : (d.visitaCombinar === true ? 'A combinar pelo WhatsApp' : ''),
-      comportamento: limparComportamento_(d.comportamento)
+      comportamento: limparComportamento_(d.comportamento),
+      // Grupo de Gatilho de Origem: parâmetro ggo=1..4 do link do anúncio (ou utm_content "G2_...").
+      ggoOrigem: ggoDoLink_(d.ggo, d.utm_content)
     }
   };
 }
@@ -493,6 +497,15 @@ function registrarCadastro_(v) {
     registro.codImobziInteresse = codImobziInteresse_(v);
     var cz = colunasComportamento_(v.comportamento);
     Object.keys(cz).forEach(function (k) { registro[k] = cz[k]; });
+    // GGO confirmado: calculado no código (regra fixa), nunca pela IA.
+    try {
+      var g = calcularGgo_(v, v.comportamento);
+      registro.ggoOrigem = g.origem || '';
+      registro.ggoConfirmado = g.confirmado || '';
+      registro.ggoGrau = g.grau;
+      registro.ggoPontos = g.texto;
+      v.ggoUsado = g.confirmado || g.origem || '';
+    } catch (err) { console.error('GGO: ' + err); }
     // Rodízio: o corretor da vez recebe este cadastro, o dossiê e a visita.
     var daVez = null;
     try {
@@ -984,6 +997,9 @@ function rotaAdm_(d) {
   if (d.acao === 'adm_destinatarios_salvar') return admSalvarDestinatarios_(d.destinatarios);
   if (d.acao === 'adm_destinatarios_testar') return admTestarDestinatarios_();
   if (d.acao === 'adm_funil') return admFunil_(d.dias);
+  if (d.acao === 'adm_ggo') return admGgo_(d.dias);
+  if (d.acao === 'adm_custos') return { ok: true, custos: listarCustos_(), nomes: GGO.NOMES };
+  if (d.acao === 'adm_custos_salvar') return admSalvarCustos_(d.custos);
   if (d.acao === 'adm_imobzi') return admBaseImobzi_();
   if (d.acao === 'adm_imobzi_sincronizar') return admSincronizarImobzi_();
   if (d.acao === 'adm_rodizio') return admRodizio_();
@@ -1332,7 +1348,9 @@ var CAB_AGENDAMENTOS = ['idAgendamento', 'data', 'hora', 'status', 'idCadastro',
   'confirmacaoPedidaEm', 'confirmacaoLembretes', 'confirmacaoUltimoEm', 'respostaCorretorEm',
   'remarcadaDe', 'remarcadaEm',
   // Painel do Corretor: prazo para responder à visita solicitada
-  'prazoLembreteEm', 'prazoAlertaEm', 'reatribuidaDe'];
+  'prazoLembreteEm', 'prazoAlertaEm', 'reatribuidaDe',
+  // Grupo de Gatilho de Origem usado no atendimento (confirmado, senão o do anúncio)
+  'ggo'];
 var STATUS_AG = { SOLICITADO: 'SOLICITADO', CONFIRMADO: 'CONFIRMADO', REALIZADO: 'REALIZADO', CANCELADO: 'CANCELADO', ERRO_CADASTRO: 'ERRO_CADASTRO' };
 // Status que seguram o horário (os demais devolvem o horário ao site).
 function ocupaHorario_(status) { return status === STATUS_AG.SOLICITADO || status === STATUS_AG.CONFIRMADO || status === STATUS_AG.REALIZADO; }
@@ -1477,10 +1495,13 @@ function reservarHorario_(v, idCadastro, daVez) {
   var id = 'AG-' + String(idCadastro).replace(/^LDR-/, '');
   var c; // rodízio de atendimento (falha aqui nunca impede o agendamento)
   try { c = camposCorretor_(daVez !== undefined ? daVez : sortearCorretor_()); } catch (err) { console.error('Rodízio: ' + err); c = camposCorretor_(null); }
-  aba.appendRow([id, "'" + v.visitaData, "'" + v.visitaHora, STATUS_AG.SOLICITADO, idCadastro,
+  var linha = [id, "'" + v.visitaData, "'" + v.visitaHora, STATUS_AG.SOLICITADO, idCadastro,
     celulaSegura_(v.nome), celulaSegura_(v.telefone), celulaSegura_(v.visitarPrimeiro || v.imovelOrigem), dataHora_(new Date()), '',
     celulaImobzi_(celulaSegura_(mapaImobzi_()[v.visitarPrimeiro || v.imovelOrigem] || '')), '',
-    c.corretor, c.corretorEmail, c.corretorFone, novaChaveRelatorio_(), '', '', '', '', '', '']);
+    c.corretor, c.corretorEmail, c.corretorFone, novaChaveRelatorio_(), '', '', '', '', '', ''];
+  while (linha.length < CAB_AGENDAMENTOS.length) linha.push('');
+  linha[CAB_AGENDAMENTOS.indexOf('ggo')] = v.ggoUsado || '';
+  aba.appendRow(linha);
   return id;
 }
 
@@ -2065,7 +2086,7 @@ var PROMPT_SISTEMA_ = [
   'central, a menos que seja o que ELE escolheu visitar primeiro; nesse caso, ensine o corretor a lidar com essa diferença na visita.',
   '',
   'PRÉ-ATENDIMENTO ("preAtendimento") — objetivo: CONFIRMAR A VISITA, não fazer a venda pelo WhatsApp:',
-  '- "mensagem": a mensagem de WhatsApp, curta (no máximo 3 frases e 1 pergunta): começa EXATAMENTE com "Olá, [nome]!" (você não recebe o nome),',
+  '- "mensagem": a mensagem de WhatsApp, curta (no máximo 3 frases e 1 pergunta): começa EXATAMENTE com "Olá, [nome]!" (o sistema troca pelo primeiro nome),',
   '  mostra em poucas palavras que o corretor leu o que ele escreveu (retome 1 expressão dele), confirma o dia e o horário pedidos',
   '  (ou propõe marcar, se ele não escolheu) e faz a pergunta-chave.',
   '- "perguntaChave": UMA pergunta curta que confirma o insight mais importante e prepara a visita (ex.: quem mais vai junto, o que não pode faltar).',
@@ -2092,7 +2113,8 @@ var PROMPT_SISTEMA_ = [
   '   Não rotule a pessoa ("ansioso", "inseguro"): diga o que ela parece valorizar, proteger ou temer na compra.',
   'c) Insight serve para atender melhor, nunca para manipular: nada de medo, falsa urgência, escassez inventada ou pressão.',
   '   O corretor não deve expor a leitura ao cliente ("percebi que você..."); ele mostra que entendeu pelas atitudes e perguntas.',
-  'd) Os contatos vêm mascarados de propósito: não tente reconstruí-los nem comente. "não informado" em faixa ou prazo não indica falta',
+  'd) O contato vem RESUMIDO de propósito (primeiro nome, 4 últimos dígitos do WhatsApp e 4 últimos caracteres do e-mail): não tente',
+  '   reconstruí-lo, não comente e não escreva o nome no texto (use "[nome]"). "não informado" em faixa ou prazo não indica falta',
   '   de dinheiro nem de pressa. Escreva em português do Brasil, para uso interno do corretor.',
   '',
   'IMÓVEIS (campo "portfolio"): ISCA = imóvel anunciado que atraiu o comprador; AFIM = alternativa do mesmo perfil.',
@@ -2130,7 +2152,8 @@ var PROMPT_SISTEMA_ = [
   '   leitura rápida. Inclua em "navegacao" pelo menos 1 leitura sobre o que ele NÃO fez, quando houver dado.',
   '',
   'n) COMO A PÁGINA FUNCIONA HOJE (para ler o mapa certo): na ordem, fotos do anúncio (trocam sozinhas a cada 3 s, com "Amei!/Gostei/Não curti"),',
-  '   "O que mais importa para você?" (até 3 cartões, em ordem), "Quem vai morar com você?", "Você já conhece a região?"',
+  '   "O que mais importa para você?" (até 3 cartões, em ordem), "O que pesa mais na sua decisão?" (um toque: rapidez, segurança,',
+  '   tranquilidade ou novidade — é escolha DECLARADA), "Quem vai morar com você?", "Você já conhece a região?"',
   '   (condomínio e bairro), depois "Vídeo do imóvel" e "Destaques do imóvel" FECHADOS, cada um com um link "Quero ver ›" (destaques abre também',
   '   lazer e localização; abriu, fica aberto), perguntas frequentes e "Quero ver as opções" (outras opções, com reações nas fotos, "Tenho',
   '   interesse" e comparação). Abrir vídeo/destaques é escolha ATIVA de se aprofundar (vale mais que só rolar); não abrir nenhum dos dois e',
@@ -2161,6 +2184,19 @@ var PROMPT_SISTEMA_ = [
   '   visita não avançar, em até 6 palavras (ex.: "Preço no topo da faixa"). "quemDecide": quem parece participar da decisão, só com pista',
   '   (plural, "quem vai morar", visita no fim de semana), ex.: "Casal (a confirmar)"; sem pista: "A confirmar".',
   '   "estagio": "explorando" (ainda conhecendo opções), "comparando" (entre poucas opções) ou "decidido" (sabe o que quer e quer ver).',
+  '',
+  'TOM DO ATENDIMENTO ("estiloDeAtendimento"; null = sem grupo): é o Grupo de Gatilho de Origem — o tom de comunicação que mais deve',
+  'funcionar com este cliente (RAPIDEZ, SEGURANÇA, TRANQUILIDADE ou EXPERIÊNCIA), vindo do anúncio que ele clicou e/ou confirmado pelo que',
+  'respondeu e fez na página. "guia" traz o jeito de falar, o ritmo da visita, o que levar, a pergunta-chave e a objeção típica desse tom.',
+  's) Use o tom para AJUSTAR (não para trocar) o que você já leu do cliente: a "mensagem" do pré-atendimento, a "postura" e os momentos da',
+  '   visita, as objeções prováveis e o "comoFalar". O que ele declarou vale mais que o grupo; se o grupo contradiz o declarado, siga o declarado.',
+  '   "grau" fraco ou "base" só pelo anúncio = hipótese leve: equilibre o tom. Ninguém é puro de um grupo.',
+  't) O grupo é ferramenta INTERNA do MAX: nunca escreva o nome do grupo, "temperamento", "perfil", "tipo de pessoa" ou "gatilho", nem para',
+  '   o corretor nem para o cliente. Não explique a teoria: entregue só o insight prático (o que fazer e dizer). Nada de manipular, nada de',
+  '   urgência ou escassez que não seja real; o tom muda a forma, nunca a verdade da oferta.',
+  'u) "comoFalar": 4 frases curtas e práticas para o corretor estudar antes do atendimento: "primeiroContato" (como deve ser a 1ª mensagem),',
+  '   "ritmoDaVisita" (como conduzir o tempo e o foco da visita), "oQueLevar" (o que preparar ou levar, só o que for possível e verdadeiro)',
+  '   e "perguntaChave" (a pergunta que mais ajuda este cliente a avançar). Sem "estiloDeAtendimento", baseie-se só no que leu do cliente.',
   '',
   'TAMANHO: o dossiê tem no máximo 4 páginas e o corretor lê em 3 minutos. "resumo" com 2 a 3 frases; cada campo em 1 frase curta (2 no',
   '   máximo); nada de repetir em uma seção o que já disse em outra (cada ideia aparece uma vez, no lugar onde o corretor vai usá-la).',
@@ -2220,9 +2256,17 @@ var SCHEMA_DOSSIE_ = {
   type: 'object',
   additionalProperties: false,
   required: ['painel', 'resumo', 'necessidadeCentral', 'comoPensar', 'palavrasDoCliente', 'insightsChave', 'navegacao', 'preAtendimento', 'visita',
-             'etapas', 'rankingImoveis', 'apresentacao', 'roteiroVisita', 'proximoPasso', 'alertas'],
+             'etapas', 'rankingImoveis', 'apresentacao', 'roteiroVisita', 'proximoPasso', 'alertas', 'comoFalar'],
   properties: {
     painel: SCHEMA_PAINEL_,
+    comoFalar: {
+      type: 'object', additionalProperties: false,
+      required: ['primeiroContato', 'ritmoDaVisita', 'oQueLevar', 'perguntaChave'],
+      description: 'Como falar com ele: 4 frases curtas e práticas, no tom que mais funciona com este cliente (sem citar grupo ou perfil).',
+      properties: {
+        primeiroContato: { type: 'string' }, ritmoDaVisita: { type: 'string' }, oQueLevar: { type: 'string' }, perguntaChave: { type: 'string' }
+      }
+    },
     resumo: { type: 'string', description: 'Quem é o cliente e o que busca, em 2 a 3 frases humanas.' },
     necessidadeCentral: { type: 'string', description: 'Uma frase: o que ele realmente busca além do imóvel.' },
     comoPensar: { type: 'string', description: '2 a 3 frases: o raciocínio central que o corretor deve ter neste atendimento.' },
@@ -2362,12 +2406,24 @@ function mascararEmail_(email) {
   return visivel + '@' + dominio;
 }
 
+// Regra do Leo (2026-12-07): o MAX e os dossiês só veem o resumo do contato:
+// primeiro nome, 4 últimos dígitos do WhatsApp e 4 últimos caracteres do e-mail
+// (antes do @, sem o domínio). Nome completo, telefone e e-mail ficam só no sistema.
+function finalFone_(tel) { var d = String(tel || '').replace(/\D/g, ''); return d ? '••••' + d.slice(-4) : ''; }
+function finalEmail_(email) {
+  var u = String(email || '').trim().split('@')[0];
+  return u ? '••••' + u.slice(-4) : '';
+}
+function contatoResumido_(c) {
+  return { primeiroNome: primeiroNome_(c && c.nome), whatsappFinal: finalFone_(c && c.telefone), emailFinal: finalEmail_(c && c.email) };
+}
+
 // Texto livre (motivo): mascara e-mails, telefones e o nome do comprador.
 function anonimizarTexto_(texto, nome) {
   var t = String(texto || '');
-  t = t.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, function (m) { return mascararEmail_(m); });
+  t = t.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, function (m) { return finalEmail_(m); });
   t = t.replace(/\+?\d[\d\s().-]{6,}\d/g, function (m) {
-    return m.replace(/\D/g, '').length >= 8 ? mascararTelefone_(m) : m;
+    return m.replace(/\D/g, '').length >= 8 ? finalFone_(m) : m;
   });
   String(nome || '').split(/\s+/).forEach(function (parte) {
     if (parte.length < 3) return;
@@ -2431,7 +2487,7 @@ function sinaisDoCadastro_(c) {
   return s;
 }
 
-// O que vai para a IA. Nome NÃO vai (o PDF recebe o nome direto da planilha).
+// O que vai para a IA: nada de nome completo, telefone ou e-mail (só contatoResumido_).
 function montarEntradaIA_(c, portfolio) {
   return {
     portfolio: portfolio || [],
@@ -2459,10 +2515,10 @@ function montarEntradaIA_(c, portfolio) {
     canal: [c.utm_source, c.utm_medium].filter(String).join(' / '),
     // Como navegou no site e o que respondeu nos elementos da página (ou null).
     comportamentoNaPagina: comportamentoParaIA_(c),
-    contato: {
-      telefone: mascararTelefone_(c.telefone),
-      email: c.email ? mascararEmail_(c.email) : ''
-    }
+    // Grupo de Gatilho de Origem e o guia de tom do atendimento (uso interno do MAX).
+    estiloDeAtendimento: ggoParaIA_(c),
+    // Só o resumo do contato (regra do Leo): primeiro nome e finais do WhatsApp e do e-mail.
+    contato: contatoResumido_(c)
   };
 }
 
@@ -2930,9 +2986,11 @@ function gerarPdfDossie_(c, a) {
     'tr.escolhido td{background:#fffaf6;}' +
     '</style></head><body>' +
     '<table class="faixa" bgcolor="#0b1f3a" style="background:#0b1f3a;"><tr><td bgcolor="#0b1f3a">LIDDER IMÓVEIS · DOSSIÊ PARA ATENDIMENTO · MAX</td></tr></table>' +
-    '<div class="cliente"><div class="nome">' + e(c.nome) + '</div>' +
-      '<div class="sub">' + e(c.idCadastro) + ' · captação ' + e(c.emailEnviadoEm || c.recebidoEm) + ' · WhatsApp ' + e(c.telefone || '—') +
-        (c.visitaSolicitada ? ' · visita ' + e(c.visitaSolicitada) : '') + '</div></div>' +
+    '<div class="cliente"><div class="nome">' + e(primeiroNome_(c.nome) || 'Cliente') + '</div>' +
+      '<div class="sub">' + e(c.idCadastro) + ' · captação ' + e(c.emailEnviadoEm || c.recebidoEm) + ' · WhatsApp ' + e(finalFone_(c.telefone) || '—') +
+        (c.email ? ' · e-mail ' + e(finalEmail_(c.email)) : '') +
+        (c.visitaSolicitada ? ' · visita ' + e(c.visitaSolicitada) : '') + '</div>' +
+      htmlGgoLinha_(c) + '</div>' +
     '<div class="corpo">' + htmlEscolhidos_(a, c) + htmlPainel_(a, false) +
     secao(1, 'Como pensar este atendimento',
       '<p style="margin:0 0 5px;">' + e(a.resumo) + '</p>' +
@@ -3002,7 +3060,8 @@ function htmlPreAtendimento_(a, c) {
   return (msg ? '<div class="k">Mensagem para o WhatsApp (é a mesma do botão do e-mail)</div><div class="fala">' + e(msg) + '</div>' : '') +
     (p.perguntaChave ? '<div style="font-size:9pt;"><b>Pergunta-chave:</b> ' + e(p.perguntaChave) +
       (p.porQue ? ' <span style="color:#5b6b82;">— ' + e(p.porQue) + '</span>' : '') + '</div>' : '') +
-    (p.naoFazer.length ? '<div style="font-size:9pt;margin-top:2px;"><b style="color:#a3342a;">Não faça:</b> ' + e(p.naoFazer.join(' · ')) + '</div>' : '');
+    (p.naoFazer.length ? '<div style="font-size:9pt;margin-top:2px;"><b style="color:#a3342a;">Não faça:</b> ' + e(p.naoFazer.join(' · ')) + '</div>' : '') +
+    htmlComoFalar_(c, a);
 }
 
 // Na visita: papel do corretor, momentos que fazem diferença e roteiro curto.
@@ -3289,7 +3348,7 @@ var SECOES_CZ_ = {
   fotos: 'Fotos', preco: 'Preço', caracteristicas: 'Características', pronto_para_visitar: 'Pronto para visitar',
   video: 'Vídeo', destaques: 'Destaques', lazer: 'Lazer', localizacao: 'Localização', perguntas_frequentes: 'Perguntas frequentes',
   convite_outras_opcoes: 'Outras opções', outras_opcoes: 'Lista de outras opções', formulario: 'Formulário',
-  prioridades_cartoes: 'O que mais importa', simulador: 'Simulador de parcela', quem_vai_morar: 'Quem vai morar',
+  prioridades_cartoes: 'O que mais importa', pesa_mais: 'O que pesa mais na decisão', simulador: 'Simulador de parcela', quem_vai_morar: 'Quem vai morar',
   este_ou_aquele: 'Este ou aquele', trajeto: 'Trajeto até o trabalho', comparacao: 'Comparação', conhece: 'Você já conhece a região?',
   agendar_opcoes: 'Agendar: opções', agendar_horario: 'Agendar: horário', agendar_perfil: 'Agendar: perfil', agendar_contato: 'Agendar: contato'
 };
@@ -3339,7 +3398,7 @@ var CLIQUES_CZ_ = {
 };
 var rotClique_ = function (k) {
   if (CLIQUES_CZ_[k]) return CLIQUES_CZ_[k];
-  return String(k).replace(/^interesse_/, 'Tenho interesse ').replace(/^prioridade_/, 'importa: ').replace(/^morar_/, 'mora: ')
+  return String(k).replace(/^interesse_/, 'Tenho interesse ').replace(/^prioridade_/, 'importa: ').replace(/^pesa_mais_/, 'pesa mais: ').replace(/^morar_/, 'mora: ')
     .replace(/^eoa_/, 'este ou aquele ').replace(/^conheceCondominio: /, 'conhece o condomínio: ').replace(/^conheceBairro: /, 'conhece o bairro: ')
     .replace(/_/g, ' ');
 };
@@ -3349,6 +3408,7 @@ function textoRespostas_(r) {
   r = r || {};
   var p = [];
   if (r.prioridadesCartoes && r.prioridadesCartoes.length) p.push('Mais importa: ' + r.prioridadesCartoes.join(' > '));
+  if (r.pesaMais) p.push('Pesa mais na decisão: ' + r.pesaMais);
   if (r.quemVaiMorar && r.quemVaiMorar.length) p.push('Quem vai morar: ' + r.quemVaiMorar.join(', '));
   var s = r.simulacao;
   if (s && (s.forma || s.ajustes)) {
@@ -3453,6 +3513,7 @@ function comportamentoParaIA_(c) {
   return {
     respostasNaPagina: {
       oQueMaisImporta: r.prioridadesCartoes || [],
+      oQuePesaMaisNaDecisao: r.pesaMais || 'não respondeu',
       quemVaiMorar: r.quemVaiMorar || [],
       esteOuAquele: r.esteOuAquele || {},
       simulacaoDeParcela: r.simulacao || null,
@@ -4223,7 +4284,9 @@ var CAB_RELATORIOS = ['idAgendamento', 'idCadastro', 'dataVisita', 'horaVisita',
   'salvoEm', 'vezesSalvo', 'status', 'tentativasIA', 'relato', 'relatoPorAudio', 'temperatura', 'reacao', 'quemFoi',
   'agradou', 'naoAgradou', 'objecoes', 'proximoPasso', 'notaInteresse', 'notaChance', 'notaClareza', 'notaFinanceiro',
   'notaDecisao', 'analiseEm', 'chanceFechamento', 'resumoAnalise', 'analise', 'analisePdfUrl', 'ultimoErro',
-  'notaMaxAntes', 'notaMaxPosVisita', 'temperaturaPosVisita'];
+  'notaMaxAntes', 'notaMaxPosVisita', 'temperaturaPosVisita',
+  // "Na visita, o cliente pareceu mais…" (3º sinal do Grupo de Gatilho de Origem)
+  'pareceuMais'];
 var STATUS_REL = { PENDENTE_IA: 'PENDENTE_IA', ANALISE_OK: 'ANALISE_OK', ERRO_IA: 'ERRO_IA' };
 var RELATORIO = {
   MAX_RELATO: 8000,
@@ -4244,6 +4307,8 @@ var OPCOES_RELATORIO_ = {
     'Não se identificou com o imóvel', 'Família precisa ver ou discorda', 'Documentação / negociação'],
   proximoPasso: ['Vai fazer proposta', 'Quer simular financiamento', 'Quer ver outros imóveis', 'Vai voltar com a família',
     'Vai pensar e dar retorno', 'Sem interesse por agora'],
+  // Ordem = GGO 1 a 4 (o corretor não vê grupo nem teoria: só descreve o que percebeu).
+  pareceuMais: ['Objetivo, quer resolver rápido', 'Detalhista, quer conferir tudo', 'Calmo, no ritmo dele', 'Animado, ligado nos ambientes'],
   notas: [
     { campo: 'notaInteresse', rotulo: 'Interesse no imóvel visitado' },
     { campo: 'notaChance', rotulo: 'Chance de comprar (com a gente)' },
@@ -4314,7 +4379,7 @@ function admRelatorio_(idAgendamento) {
   var relatorio = null;
   if (r) {
     relatorio = { corretor: r.corretor, relato: r.relato, relatoPorAudio: r.relatoPorAudio === true || r.relatoPorAudio === 'SIM',
-      temperatura: r.temperatura, reacao: r.reacao, proximoPasso: r.proximoPasso, salvoEm: r.salvoEm, status: r.status,
+      temperatura: r.temperatura, reacao: r.reacao, proximoPasso: r.proximoPasso, pareceuMais: r.pareceuMais || '', salvoEm: r.salvoEm, status: r.status,
       analiseEm: r.analiseEm, quemFoi: listaCelula_(r.quemFoi), agradou: listaCelula_(r.agradou),
       naoAgradou: listaCelula_(r.naoAgradou), objecoes: listaCelula_(r.objecoes), notas: {} };
     OPCOES_RELATORIO_.notas.forEach(function (n) { relatorio.notas[n.campo] = Number(r[n.campo]) || 0; });
@@ -4359,7 +4424,8 @@ function admSalvarRelatorio_(idAgendamento, d) {
     quemFoi: escolhas_(d.quemFoi, O.quemFoi).join('; '),
     agradou: escolhas_(d.agradou, O.caracteristicas).join('; '),
     naoAgradou: escolhas_(d.naoAgradou, O.caracteristicas).join('; '),
-    objecoes: escolhas_(d.objecoes, O.objecoes).join('; ')
+    objecoes: escolhas_(d.objecoes, O.objecoes).join('; '),
+    pareceuMais: escolha_(d.pareceuMais, O.pareceuMais)
   };
   O.notas.forEach(function (n) {
     var x = Math.round(Number(d.notas && d.notas[n.campo]));
@@ -4382,6 +4448,13 @@ function admSalvarRelatorio_(idAgendamento, d) {
     };
     Object.keys(v).forEach(function (k) { campos[k] = v[k]; });
     gravarRelatorio_(aba, linha, campos);
+    // 3º sinal do GGO no cadastro (1 a 4, pela ordem das opções).
+    if (a.idCadastro) {
+      try {
+        var abaC = abaCadastros_(), lc = acharLinha_(abaC, 'idCadastro', a.idCadastro);
+        if (lc) atualizarCampos_(abaC, lc, { ggoCorretor: v.pareceuMais ? O.pareceuMais.indexOf(v.pareceuMais) + 1 : '' });
+      } catch (err) { console.error('GGO corretor: ' + err); }
+    }
   } finally {
     lock.releaseLock();
   }
@@ -4461,7 +4534,11 @@ var PROMPT_VISITA_ = [
   'i) chanceDeFechamento é a SUA estimativa de 0 a 100 de o cliente comprar com a Lidder nos próximos 90 dias, com o grau de confiança. Relato curto = confiança baixa.',
   'j) Pendências: só o que realmente precisa ser descoberto para a próxima decisão.',
   'k) Português do Brasil, frases curtas, tom de colega experiente. Nada de jargão de marketing.',
-  'l) O cliente aparece como [nome]; telefones e e-mails vêm mascarados. Não tente descobrir quem é.'
+  'l) O cliente aparece como [nome]; do contato só vêm o primeiro nome e os finais do WhatsApp e do e-mail. Não tente descobrir quem é.',
+  'm) TOM DO ATENDIMENTO: "cadastroOriginal.estiloDeAtendimento" traz o Grupo de Gatilho de Origem (tom que deve funcionar melhor) e o guia dele;',
+  '   "feedbackRapido.clientePareceuMais" é o que o corretor percebeu na visita. Escreva a mensagem do próximo passo e a dica ao corretor no tom que',
+  '   a visita confirmou (se o corretor percebeu outro tom, siga o corretor). É uso INTERNO: nunca escreva o nome do grupo, "perfil",',
+  '   "temperamento" ou "gatilho", nem explique a teoria; só o insight prático.'
 ].join('\n');
 
 var SCHEMA_VISITA_ = {
@@ -4576,7 +4653,8 @@ function montarEntradaVisita_(r, c, portfolio, anteriores, catalogo) {
     feedbackRapido: {
       temperaturaPeloCorretor: r.temperatura || 'não marcou', reacaoAoImovel: r.reacao || 'não marcou',
       agradou: listaCelula_(r.agradou), naoAgradou: listaCelula_(r.naoAgradou), objecoesMarcadas: listaCelula_(r.objecoes),
-      proximoPassoCombinado: r.proximoPasso || 'não marcou'
+      proximoPassoCombinado: r.proximoPasso || 'não marcou',
+      clientePareceuMais: r.pareceuMais || 'não marcou'
     },
     notasDoCorretor1a5: notas,
     cadastroOriginal: cadastro,
@@ -4815,7 +4893,7 @@ function gerarPdfVisita_(r, c, a) {
     '.rodape{color:#8a97a9;font-size:8pt;border-top:1px solid #dfe5ee;padding-top:7px;margin-top:6px;}' +
     '</style></head><body>' +
     '<table class="faixa" bgcolor="#0b1f3a" style="background:#0b1f3a;"><tr><td bgcolor="#0b1f3a">LIDDER IMÓVEIS · DOSSIÊ ANALÍTICO PÓS-VISITA · MAX</td></tr></table>' +
-    '<div class="cliente"><div class="rotulo">Cliente</div><div class="nome">' + e(nome) + '</div>' +
+    '<div class="cliente"><div class="rotulo">Cliente</div><div class="nome">' + e(primeiroNome_(nome) || 'Cliente') + '</div>' +
       '<div class="sub">Visita ' + e(r.idAgendamento) + ' em ' + e(dataTexto_(r.dataVisita).split('-').reverse().join('/')) + ' às ' + e(horaTexto_(r.horaVisita)) +
       ' · Imóvel visitado ' + e(r.imovel) + (titulo ? ' — ' + e(titulo) : '') + ' ' + seloCodImobzi_(codLimpo_(r.codImobzi)) +
       (r.corretor ? ' · Corretor: ' + e(r.corretor) : '') + ' · Cadastro ' + e(r.idCadastro || '—') + '</div></div>' +
@@ -6335,7 +6413,11 @@ function painelDados_(c) {
         recebidoEm: cc.recebidoEm, ts: t, visitaSolicitada: limpa(cc.visitaSolicitada), idAgendamento: cc.idAgendamento || '',
         interessePrimeiro: ti.primeiro || '', interesseOutros: ti.outros || [],
         nota: cc.notaMax === '' ? null : cc.notaMax, temperatura: limpa(cc.temperaturaMax), pontoCritico: limpa(cc.pontoCriticoMax),
-        dossie: cc.status === STATUS.DOSSIE_OK && !!cc.dossiePdfUrl, dossieStatus: cc.status
+        dossie: cc.status === STATUS.DOSSIE_OK && !!cc.dossiePdfUrl, dossieStatus: cc.status,
+        // Grupo de Gatilho de Origem: só o selo e os insights práticos (sem teoria).
+        ggo: ggoUsado_(cc) ? GGO.NOMES[ggoUsado_(cc)] : '',
+        comoFalar: (function () { var a = null; try { a = JSON.parse(cc.dossie || 'null'); } catch (e) { a = null; } return comoFalar_(cc, a); })(),
+        followUp: ggoFollowUp_(cc)
       });
     });
   }
@@ -6789,4 +6871,290 @@ function admDashboard_() {
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// GRUPOS DE GATILHO DE ORIGEM (GGO) — aprovado pelo Leo em 2026-12-07
+// ═══════════════════════════════════════════════════════════════
+// Cada cliente carrega um grupo de 1 a 4, do anúncio ao pós-visita:
+//   GGO 1 RAPIDEZ · GGO 2 SEGURANÇA · GGO 3 TRANQUILIDADE · GGO 4 EXPERIÊNCIA
+// - ggoOrigem: vem do link do anúncio (ggo=1..4 ou utm_content "G2_video01").
+// - ggoConfirmado: calculado AQUI, com regra fixa (pergunta "O que pesa mais",
+//   prioridades, prazo, quem vai morar e navegação). Grau fraco = fica o de origem.
+// - ggoCorretor: o que o corretor marcou no relatório da visita.
+// O grupo é INTERNO: o cliente nunca vê; o corretor vê só o selo e os insights
+// práticos do MAX (nada de temperamento ou teoria). Não muda o rodízio.
+
+var GGO = {
+  NOMES: { 1: 'RAPIDEZ', 2: 'SEGURANÇA', 3: 'TRANQUILIDADE', 4: 'EXPERIÊNCIA' },
+  CODIGOS: { 1: 'G1_RAPIDEZ', 2: 'G2_SEGURANCA', 3: 'G3_TRANQUILIDADE', 4: 'G4_EXPERIENCIA' },
+  PESA_MAIS: { 'Rapidez': 1, 'Segurança': 2, 'Tranquilidade': 3, 'Novidade': 4 },
+  ABA_CUSTOS: 'CUSTOS',
+  CAB_CUSTOS: ['inicio', 'fim', 'midia', 'grupo', 'imovel', 'valor', 'obs', 'atualizadoEm'],
+  MIDIAS: ['meta', 'google', 'outra']
+};
+
+// Guia de tom por grupo (estudo, seção 9). Vai só para o MAX e serve de
+// reserva do "Como falar" quando a IA não responde.
+var GGO_GUIA_ = {
+  1: { primeiroContato: 'Mensagem curta e direta: confirme o dia e o horário.', ritmoDaVisita: 'Visita objetiva, começando pelos pontos fortes do imóvel.',
+       oQueLevar: 'Números reais do imóvel: valor, condições e custos mensais.', perguntaChave: 'O que precisa acontecer para você decidir?',
+       objecao: 'Sentir que perde tempo ou o controle da decisão.', comoTratar: 'Dê opções e prazos reais e deixe a decisão com ele.',
+       followUp: 'Olá, {n}! Obrigado pela visita. Qual é o próximo passo para você: conversar sobre uma proposta ou ver mais uma opção?' },
+  2: { primeiroContato: 'Mensagem organizada: confirme a visita e diga que ele poderá conferir tudo com calma.', ritmoDaVisita: 'Sem pressa, com tempo para ele conferir cada detalhe.',
+       oQueLevar: 'Ficha do imóvel, planta e os custos (condomínio, IPTU) por escrito.', perguntaChave: 'Que dúvida ainda ficou?',
+       objecao: 'Medo de errar ou de algum problema que não viu.', comoTratar: 'Mostre fatos e responda por escrito, item por item.',
+       followUp: 'Olá, {n}! Obrigado pela visita. Vou te mandar por aqui um resumo com os dados do imóvel. Ficou alguma dúvida que eu possa conferir para você?' },
+  3: { primeiroContato: 'Mensagem acolhedora e sem pressão: confirme a visita e pergunte sobre a rotina dele.', ritmoDaVisita: 'Devagar, deixando ele sentir o espaço e imaginar a rotina.',
+       oQueLevar: 'Informações do bairro e dos serviços por perto.', perguntaChave: 'Como você imagina a sua rotina aqui?',
+       objecao: 'Adiar a decisão ("vou pensar").', comoTratar: 'Proponha um passo pequeno e sem compromisso.',
+       followUp: 'Olá, {n}! Foi um prazer te mostrar o imóvel. Sem pressa: quando quiser conversar sobre o que achou, estou por aqui.' },
+  4: { primeiroContato: 'Mensagem animada e leve, pode ser um áudio curto: confirme a visita.', ritmoDaVisita: 'Dinâmica, destacando os ambientes de convívio e lazer.',
+       oQueLevar: 'Cenas de uso do imóvel e pontos de lazer por perto.', perguntaChave: 'Que ambiente você mais curtiu?',
+       objecao: 'Se dispersar comparando com outras opções.', comoTratar: 'Mantenha o entusiasmo e combine logo a próxima etapa.',
+       followUp: 'Olá, {n}! Que bom ter te mostrado o imóvel! Qual ambiente você mais curtiu? Se quiser, marcamos de voltar com quem vai morar com você.' }
+};
+
+function ggoNum_(v) { var n = Number(String(v == null ? '' : v).replace(/^'/, '')); return n >= 1 && n <= 4 && Math.round(n) === n ? n : 0; }
+function ggoRotulo_(n) { n = ggoNum_(n); return n ? 'GGO ' + n + ' · ' + GGO.NOMES[n] : ''; }
+
+// ggo=1..4 do link; reserva: utm_content começando com "G1_".."G4_".
+function ggoDoLink_(ggo, utmContent) {
+  var n = ggoNum_(ggo);
+  if (n) return n;
+  var m = String(utmContent || '').match(/^G([1-4])(?:[_\-\s]|$)/i);
+  return m ? Number(m[1]) : '';
+}
+
+// Pontos por grupo a partir do que o cliente escolheu e fez. Regra fixa e
+// visível (fica na coluna ggoPontos), sem IA. O grupo de origem NÃO entra na
+// conta, para medir se o anúncio atraiu quem esperávamos.
+function calcularGgo_(v, cz) {
+  var p = { 1: 0, 2: 0, 3: 0, 4: 0 }, sinais = [];
+  var soma = function (g, n, porque) { p[g] += n; sinais.push('G' + g + '+' + n + ' ' + porque); };
+  var r = (cz && cz.respostas) || {};
+  // 1) "O que pesa mais na sua decisão?" — sinal mais forte.
+  var pm = GGO.PESA_MAIS[r.pesaMais];
+  if (pm) soma(pm, 5, 'pesa mais: ' + r.pesaMais);
+  // 2) Cartões "O que mais importa" (1º vale mais).
+  var CARTAO = { 'Segurança': [2, 3], 'Acabamento': [2], 'Preço': [1], 'Localização': [3], 'Lazer': [4], 'Espaço': [4] };
+  (r.prioridadesCartoes || []).slice(0, 3).forEach(function (c, i) {
+    (CARTAO[c] || []).forEach(function (g) { soma(g, i === 0 ? 2 : 1, 'importa: ' + c); });
+  });
+  // 3) Prioridades do formulário.
+  var PRIO = {
+    'Segurança e tranquilidade': [2, 3], 'Conforto para minha família': [3], 'Localização e proximidade de serviços': [3],
+    'Varanda e área de lazer': [4], 'Acabamento e qualidade construtiva': [2], 'Planta e distribuição dos ambientes': [2],
+    'Preço e condições de pagamento': [1], 'Potencial de valorização do imóvel': [1], 'Facilidade para alugar': [1]
+  };
+  String(v.prioridades || '').split(';').map(function (s) { return s.trim(); }).filter(String).slice(0, 3).forEach(function (x) {
+    (PRIO[x] || []).forEach(function (g) { soma(g, 1, 'prioridade: ' + x); });
+  });
+  // 4) Prazo e quem vai morar.
+  if (v.prazoCompra === 'O quanto antes') soma(1, 2, 'prazo: o quanto antes');
+  if (v.prazoCompra === 'Mais de 6 meses') soma(3, 1, 'prazo: mais de 6 meses');
+  var morar = r.quemVaiMorar || [];
+  if (morar.indexOf('Filhos pequenos') >= 0 || morar.indexOf('Pais ou idosos') >= 0) soma(3, 1, 'mora com filhos pequenos ou idosos');
+  if (morar.indexOf('É para investir') >= 0) soma(1, 1, 'é para investir');
+  // 5) Navegação.
+  if (cz) {
+    var seg = cz.secoesSeg || {}, cl = cz.cliques || {}, reac = r.reacoesFotos || {};
+    if ((Number(seg.perguntas_frequentes) || 0) + (Number(seg.caracteristicas) || 0) >= 30) soma(2, 2, '30 s ou mais nas perguntas/ficha');
+    var faq = Object.keys(cl).filter(function (k) { return /^faq: /.test(k); }).length;
+    if (faq >= 2) soma(2, 1, 'abriu ' + faq + ' perguntas frequentes');
+    var amei = Object.keys(reac).filter(function (k) { return reac[k] === 'amei'; }).length;
+    if ((cl.ver_video || cl.video_play) && amei) soma(4, 2, 'abriu o vídeo e deu "Amei!"');
+    else if (amei >= 2) soma(4, 1, amei + ' "Amei!" nas fotos');
+    var ativo = Number(cz.tempoAtivoNestaVisitaSeg) || Number(cz.tempoAtivoSeg) || 0;
+    if (v.visitaData && ativo > 0 && ativo < 120) soma(1, 2, 'agendou em menos de 2 min');
+  }
+  var ordem = [1, 2, 3, 4].sort(function (a, b) { return p[b] - p[a] || a - b; });
+  var topo = p[ordem[0]], vant = topo - p[ordem[1]];
+  var grau = topo >= 6 && vant >= 3 ? 'forte' : topo >= 3 && vant >= 2 ? 'médio' : 'fraco';
+  var confirmado = grau === 'fraco' ? '' : ordem[0];
+  var origem = ggoNum_(v.ggoOrigem) || '';
+  return {
+    origem: origem, confirmado: confirmado, grau: grau, pontos: p,
+    texto: ('G1 ' + p[1] + ' · G2 ' + p[2] + ' · G3 ' + p[3] + ' · G4 ' + p[4] + ' | ' + (sinais.join('; ') || 'sem sinais')).slice(0, 1500)
+  };
+}
+
+// Grupo usado no atendimento: confirmado (se houver), senão o do anúncio.
+function ggoUsado_(c) { return ggoNum_(c && c.ggoConfirmado) || ggoNum_(c && c.ggoOrigem) || 0; }
+
+function ggoParaIA_(c) {
+  var g = ggoUsado_(c);
+  if (!g) return null;
+  var guia = GGO_GUIA_[g];
+  return {
+    grupo: GGO.NOMES[g],
+    base: ggoNum_(c.ggoConfirmado) ? (ggoNum_(c.ggoOrigem) === g ? 'anúncio e página concordam' : 'confirmado pela página') : 'só pelo anúncio',
+    grau: ggoNum_(c.ggoConfirmado) ? String(c.ggoGrau || '') : 'fraco',
+    guia: { primeiroContato: guia.primeiroContato, ritmoDaVisita: guia.ritmoDaVisita, oQueLevar: guia.oQueLevar,
+      perguntaChave: guia.perguntaChave, objecaoTipica: guia.objecao, comoTratar: guia.comoTratar }
+  };
+}
+
+// "Como falar com ele": o do MAX; sem ele, o guia do grupo; sem grupo, nada.
+function comoFalar_(c, a) {
+  var x = a && a.comoFalar;
+  if (x && (x.primeiroContato || x.perguntaChave)) {
+    return { primeiroContato: String(x.primeiroContato || ''), ritmoDaVisita: String(x.ritmoDaVisita || ''),
+      oQueLevar: String(x.oQueLevar || ''), perguntaChave: String(x.perguntaChave || '') };
+  }
+  var g = ggoUsado_(c);
+  return g ? { primeiroContato: GGO_GUIA_[g].primeiroContato, ritmoDaVisita: GGO_GUIA_[g].ritmoDaVisita,
+    oQueLevar: GGO_GUIA_[g].oQueLevar, perguntaChave: GGO_GUIA_[g].perguntaChave } : null;
+}
+
+// Linha do topo do dossiê, só para constar: "Gatilho: GGO 2 · SEGURANÇA (origem 2 · confirmado 2 ✓)".
+function htmlGgoLinha_(c) {
+  var g = ggoUsado_(c);
+  if (!g) return '';
+  var o = ggoNum_(c.ggoOrigem), f = ggoNum_(c.ggoConfirmado);
+  var det = [o ? 'origem ' + o : 'sem origem no link', f ? 'confirmado ' + f + (o && o === f ? ' ✓' : '') : 'não confirmado na página'].join(' · ');
+  return '<div class="sub" style="margin-top:2px;"><b>Gatilho:</b> ' + escaparHtml_(ggoRotulo_(g)) + ' (' + escaparHtml_(det) + ')</div>';
+}
+
+// Caixa curta do dossiê (seção "Antes da visita").
+function htmlComoFalar_(c, a) {
+  var x = comoFalar_(c, a);
+  if (!x) return '';
+  var e = escaparHtml_;
+  var lin = function (k, v) { return v ? '<tr><td style="padding:2px 8px 2px 0;font-weight:bold;white-space:nowrap;vertical-align:top;border:0;">' + k + '</td><td style="padding:2px 0;border:0;">' + e(v) + '</td></tr>' : ''; };
+  return '<div class="k" style="margin-top:6px;">Como falar com ele</div>' +
+    '<table style="width:100%;border-collapse:collapse;font-size:9pt;margin:2px 0 0;">' +
+    lin('1º contato', x.primeiroContato) + lin('Na visita', x.ritmoDaVisita) + lin('O que levar', x.oQueLevar) + lin('Para avançar', x.perguntaChave) +
+    '</table>';
+}
+
+// Mensagem de follow-up sugerida no painel depois da visita (tom do grupo).
+function ggoFollowUp_(c) {
+  var g = ggoUsado_(c);
+  return g ? GGO_GUIA_[g].followUp : '';
+}
+
+// ── Aba CUSTOS (gasto por grupo/mídia, lançado à mão no ADM) ──
+function abaCustos_() {
+  var ss = planilha_();
+  var aba = ss.getSheetByName(GGO.ABA_CUSTOS);
+  if (!aba) {
+    aba = ss.insertSheet(GGO.ABA_CUSTOS);
+    aba.getRange(1, 1, 1, GGO.CAB_CUSTOS.length).setValues([GGO.CAB_CUSTOS])
+      .setFontWeight('bold').setBackground('#7c3aed').setFontColor('#ffffff');
+    aba.setFrozenRows(1);
+  }
+  return aba;
+}
+function listarCustos_() {
+  var aba = abaCustos_(), ult = aba.getLastRow();
+  if (ult < 2) return [];
+  return aba.getRange(2, 1, ult - 1, GGO.CAB_CUSTOS.length).getValues().filter(function (r) { return r[0] || r[5]; }).map(function (r) {
+    return { inicio: dataTexto_(r[0]), fim: dataTexto_(r[1]), midia: String(r[2] || ''), grupo: ggoNum_(r[3]), imovel: String(r[4] || '').replace(/^'/, ''),
+      valor: Number(r[5]) || 0, obs: String(r[6] || '') };
+  });
+}
+function admSalvarCustos_(lista) {
+  if (!Array.isArray(lista)) return { ok: false, erro: 'dados_invalidos' };
+  if (lista.length > 300) return { ok: false, erro: 'limite' };
+  var limpos = [];
+  for (var i = 0; i < lista.length; i++) {
+    var d = lista[i] || {};
+    var ini = String(d.inicio || ''), fim = String(d.fim || '') || ini;
+    if (!RE_DATA_.test(ini) || !RE_DATA_.test(fim) || fim < ini) return { ok: false, erro: 'data_invalida', linha: i + 1 };
+    var valor = Math.round(Number(String(d.valor || '').replace(',', '.')) * 100) / 100;
+    if (!(valor >= 0) || valor > 10000000) return { ok: false, erro: 'valor_invalido', linha: i + 1 };
+    var midia = GGO.MIDIAS.indexOf(String(d.midia)) >= 0 ? String(d.midia) : 'outra';
+    limpos.push([ini, fim, midia, ggoNum_(d.grupo) || '', String(d.imovel || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20),
+      valor, texto_(d.obs, 200), dataHora_(new Date())]);
+  }
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, erro: 'servidor_ocupado' };
+  try {
+    var aba = abaCustos_(), ult = aba.getLastRow();
+    if (ult >= 2) aba.getRange(2, 1, ult - 1, GGO.CAB_CUSTOS.length).clearContent();
+    if (limpos.length) aba.getRange(2, 1, limpos.length, GGO.CAB_CUSTOS.length).setValues(limpos.map(function (r) {
+      return r.map(function (x, j) { return j < 2 ? "'" + x : celulaSegura_(x); });
+    }));
+  } finally { lock.releaseLock(); }
+  registrarAcao_('ADM', 'adm', 'custos_salvos', '', '', limpos.length + ' linha(s)');
+  return { ok: true, custos: listarCustos_() };
+}
+
+// ── Aba "Grupos de Gatilho" do ADM: grupo x mídia x imóvel ─────
+function midiaDe_(src) {
+  var s = String(src || '').toLowerCase();
+  if (/meta|facebook|instagram|^fb|^ig/.test(s)) return 'meta';
+  if (/google|gads|adwords/.test(s)) return 'google';
+  return s ? 'outra' : 'orgânico/direto';
+}
+function admGgo_(dias) {
+  dias = [7, 30, 90, 365].indexOf(Number(dias)) >= 0 ? Number(dias) : 30;
+  var agora = Date.now(), desde = agora - dias * 86400000;
+  var desdeTxt = Utilities.formatDate(new Date(desde), CONFIG.TZ, 'yyyy-MM-dd');
+  var hojeTxt = Utilities.formatDate(new Date(agora), CONFIG.TZ, 'yyyy-MM-dd');
+  var ags = {};
+  listarAgendamentos_().forEach(function (a) { ags[a.idAgendamento] = a; });
+  var rels = {};
+  try { lerRelatorios_().forEach(function (r) { rels[r.idAgendamento] = r; }); } catch (e) { /* sem aba */ }
+  var linhas = {}, conc = { 1: {}, 2: {}, 3: {}, 4: {} }, corr = { 1: {}, 2: {}, 3: {}, 4: {} };
+  var tot = { cadastros: 0, comOrigem: 0, confirmados: 0, concordam: 0, comCorretor: 0, corretorConcorda: 0 };
+  var chave = function (g, m, im) { return g + '|' + m + '|' + im; };
+  var nova = function (g, m, im) { return { grupo: g, midia: m, imovel: im, cadastros: 0, agendadas: 0, realizadas: 0, propostas: 0, custo: 0 }; };
+  var abaC = abaCadastros_(), ult = abaC.getLastRow();
+  if (ult >= 2) {
+    var col = function (n) { return CAB_CADASTROS.indexOf(n); };
+    abaC.getRange(2, 1, ult - 1, CAB_CADASTROS.length).getValues().forEach(function (r) {
+      if (!r[col('idCadastro')]) return;
+      var t = Number(r[col('recebidoTimestamp')]) || 0;
+      if (!t || t < desde) return;
+      var o = ggoNum_(r[col('ggoOrigem')]), f = ggoNum_(r[col('ggoConfirmado')]), k = ggoNum_(r[col('ggoCorretor')]);
+      var g = o || 0, m = midiaDe_(r[col('utm_source')]), im = String(r[col('imovelOrigem')] || '—');
+      var x = linhas[chave(g, m, im)] = linhas[chave(g, m, im)] || nova(g, m, im);
+      x.cadastros++; tot.cadastros++;
+      var ag = ags[r[col('idAgendamento')]];
+      if (ag) {
+        x.agendadas++;
+        if (ag.status === STATUS_AG.REALIZADO) {
+          x.realizadas++;
+          var rel = rels[ag.idAgendamento];
+          if (rel && /proposta/i.test(String(rel.proximoPasso || ''))) x.propostas++;
+        }
+      }
+      if (o) { tot.comOrigem++; if (f) { tot.confirmados++; conc[o][f] = (conc[o][f] || 0) + 1; if (o === f) tot.concordam++; } }
+      if (k) { tot.comCorretor++; var base = f || o; if (base) { corr[base][k] = (corr[base][k] || 0) + 1; if (base === k) tot.corretorConcorda++; } }
+    });
+  }
+  // Custos do período (proporcional aos dias que caem dentro do período).
+  var custos = listarCustos_(), semLinha = 0;
+  custos.forEach(function (c) {
+    var ini = c.inicio > desdeTxt ? c.inicio : desdeTxt, fim = c.fim < hojeTxt ? c.fim : hojeTxt;
+    if (fim < ini) return;
+    var diasTot = (new Date(c.fim) - new Date(c.inicio)) / 86400000 + 1, diasDentro = (new Date(fim) - new Date(ini)) / 86400000 + 1;
+    var v = c.valor * Math.min(1, diasDentro / Math.max(1, diasTot));
+    var alvo = Object.keys(linhas).map(function (k) { return linhas[k]; }).filter(function (x) {
+      return x.grupo === c.grupo && x.midia === c.midia && (!c.imovel || x.imovel === c.imovel);
+    });
+    if (!alvo.length) {
+      var im = c.imovel || '—';
+      var x = linhas[chave(c.grupo, c.midia, im)] = nova(c.grupo, c.midia, im);
+      alvo = [x];
+    }
+    var soma = alvo.reduce(function (s, x) { return s + x.cadastros; }, 0);
+    alvo.forEach(function (x) { x.custo += soma ? v * x.cadastros / soma : v / alvo.length; });
+    if (!c.grupo) semLinha++;
+  });
+  var lista = Object.keys(linhas).map(function (k) { var x = linhas[k]; x.custo = Math.round(x.custo * 100) / 100; return x; });
+  lista.sort(function (a, b) { return (a.grupo || 9) - (b.grupo || 9) || a.midia.localeCompare(b.midia) || b.cadastros - a.cadastros; });
+  var porGrupo = [1, 2, 3, 4, 0].map(function (g) {
+    var xs = lista.filter(function (x) { return x.grupo === g; });
+    var s = { grupo: g, nome: g ? GGO.NOMES[g] : 'Sem grupo no link', cadastros: 0, agendadas: 0, realizadas: 0, propostas: 0, custo: 0 };
+    xs.forEach(function (x) { ['cadastros', 'agendadas', 'realizadas', 'propostas', 'custo'].forEach(function (k) { s[k] += x[k]; }); });
+    s.custo = Math.round(s.custo * 100) / 100;
+    s.custoPorRealizada = s.realizadas && s.custo ? Math.round(s.custo / s.realizadas) : null;
+    return s;
+  });
+  return { ok: true, dias: dias, nomes: GGO.NOMES, porGrupo: porGrupo, linhas: lista, concordancia: conc, corretor: corr, totais: tot,
+    custosNoPeriodo: custos.length, custosSemGrupo: semLinha };
 }

@@ -62,11 +62,18 @@
     'Pets': 'E o espaço do <b>pet</b>? 🐾',
     'É para investir': '<b>Investimento</b>? Bora falar 📈'
   };
+  var PESA = {
+    'Rapidez': 'Direto ao <b>ponto</b> ⏱️',
+    'Segurança': 'Confira <b>tudo ao vivo</b> ✅',
+    'Tranquilidade': 'No <b>seu ritmo</b> 🌿',
+    'Novidade': 'Vem ver <b>cada canto</b> ✨'
+  };
   function porClique(nome) {
     if (!nome) return;
     var m;
     if ((m = nome.match(/^prioridade_(.+)$/)) && PRIORIDADE[m[1]]) return mostrar('prio_' + m[1], PRIORIDADE[m[1]]);
     if ((m = nome.match(/^morar_(.+)$/)) && MORAR[m[1]]) return mostrar('morar_' + m[1], MORAR[m[1]]);
+    if ((m = nome.match(/^pesa_mais_(.+)$/)) && PESA[m[1]]) return mostrar('pesa_' + m[1], PESA[m[1]]);
     if (nome === 'foto_amei') return mostrar('amei', 'Ao vivo é <b>ainda melhor</b> 😍');
     if (nome === 'foto_gostei') return mostrar('gostei', 'Bora ver <b>de pertinho</b>? 👀');
     if (nome === 'foto_nao_curti' && document.getElementById('opcoes')) return mostrar('naoCurti', 'Tem <b>mais opções</b> abaixo 👇');
@@ -97,10 +104,14 @@
   function voltou() {
     try { var d = JSON.parse(localStorage.getItem('lidder_cz_v1') || '{}'); return (d.visitas || []).length > 1; } catch (e) { return false; }
   }
+  // Veio de anúncio com Grupo de Gatilho de Origem (/assets/ggo.js): a 1ª frase fala no tom do anúncio.
+  var fraseGgo = function () { try { return window.LIDDER_GGO && LIDDER_GGO.fraseInicial(); } catch (e) { return ''; } };
   setTimeout(function () {
+    var fg = fraseGgo();
     if (voltou()) mostrar('voltou', 'Que bom te ver <b>de novo</b>! 😄');
+    else if (fg) mostrar('inicio', fg);
     else mostrar('inicio', Math.random() < .5 ? 'Oi! 👋 Fique <b>à vontade</b>' : 'Visita <b>sem compromisso</b> 😊');
-  }, 6000);
+  }, fraseGgo() ? 3000 : 6000);
   setTimeout(function () { mostrar('confirma', 'Confirmação <b>no WhatsApp</b> 📲'); }, 45000);
   setTimeout(function () { mostrar('rapido', 'Agendar leva <b>1 minutinho</b> ⏱️'); }, 100000);
 
