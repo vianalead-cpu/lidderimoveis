@@ -157,6 +157,9 @@
     .dest .ico { width: 38px; height: 38px; border-radius: 11px; background: var(--orange-soft); color: var(--orange-ink); display: grid; place-items: center; flex-shrink: 0; }
     .dest b { display: block; font-size: .93rem; }
     .dest small { color: var(--muted); font-size: .82rem; line-height: 1.35; }
+    .lista-ficha { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .lista-ficha li { display: flex; gap: 8px; font-size: .9rem; line-height: 1.4; border-bottom: 1px solid var(--line); padding: 0 0 6px; }
+    .lista-ficha li span { color: var(--muted); min-width: 92px; }
     .tags { display: flex; flex-wrap: wrap; gap: 8px; }
     .tag { border: 1px solid var(--line); border-radius: 99px; padding: 7px 12px; font-size: .86rem; background: #fff; }
     .lista-local { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
@@ -472,7 +475,11 @@
           <span id="im-custos"></span>
         </div>
 
-        <div class="specs" id="im-specs" data-cz="caracteristicas" aria-label="Características principais"></div>
+        <section class="bloco" id="im-carac-box" data-cz="caracteristicas" aria-labelledby="t-carac">
+          <h2 id="t-carac">Características</h2>
+          <div class="specs" id="im-specs" aria-label="Características principais"></div>
+          <ul class="lista-ficha" id="im-ficha"></ul>
+        </section>
 
         <section class="pronto" id="im-pronto-box" data-cz="pronto_para_visitar" aria-labelledby="t-pronto">
           <h2 id="t-pronto"><span class="pulso" aria-hidden="true"></span> Pronto para visitar</h2>
@@ -1130,6 +1137,11 @@
       $('im-specs').style.setProperty('--n', Math.max(specs.length, 1));
       $('im-specs').innerHTML = specs.map(([ic, b, sm]) => '<div class="spec">' + svg(ic, 22) + '<b>' + esc(b) + '</b><small>' + esc(sm) + '</small></div>').join('');
       mostrar('im-specs', specs.length > 0);
+      // Ficha do imóvel (dentro de "Características", que abre com "Quero ver").
+      const ficha = [['Situação', im.situacao], ['Ocupação', im.ocupacao], ['Quartos', im.quartos], ['Área', im.area ? im.area + ' m² privativos' : ''],
+        ['Vagas', im.vagas ? im.vagas + (im.vagas > 1 ? ' vagas' : ' vaga') : ''], ['Andar', pg.andar], ['Custos', pg.custos], ['Cód. Imobzi', im.codImobzi]].filter(x => x[1]);
+      $('im-ficha').innerHTML = ficha.map(([k, v]) => '<li><span>' + esc(k) + '</span><b>' + esc(v) + '</b></li>').join('');
+      mostrar('im-carac-box', specs.length > 0 || ficha.length > 0);
 
       if (mostrar('im-pronto-box', (pg.pronto || []).length > 0)) $('im-pronto').innerHTML = pg.pronto.map(t => '<li>' + ICO_CHECK + ' ' + esc(t) + '</li>').join('');
       montarVideo(im.video, titulo);
