@@ -545,10 +545,10 @@
       { k: 'comodoPrimeiro', clique: 'comodo_', titulo: 'O que você quer ver primeiro na visita?', tipo: 'card',
         opcoes: [['🛋️', 'Sala e varanda'], ['🍳', 'Cozinha'], ['🛏️', 'Quartos'], ['🏊', 'Lazer'], ['🌇', 'Vista']],
         ok: function (v) { return 'O corretor começa por: ' + v.toLowerCase() + '.'; } },
-      { k: 'conferir', clique: 'conferir_', titulo: 'O que você quer conferir com calma?', tipo: 'varios', max: 2, dica: 'Toque em até 2.',
+      { k: 'conferir', clique: 'conferir_', titulo: 'O que você mais quer conferir com calma?', tipo: 'chip', lista: true,
         opcoes: ['Documentação', 'Custos do condomínio', 'Estado de conservação', 'Sol e ventilação', 'Barulho'],
         ok: function (v) { return 'O corretor prepara: ' + v.join(' e ').toLowerCase() + '.'; } },
-      { k: 'quemVaiMorar', clique: 'morar_', titulo: 'Quem vai morar com você?', tipo: 'varios', dica: 'Toque em todos que se aplicam.', opcoes: MORAR,
+      { k: 'quemVaiMorar', clique: 'morar_', titulo: 'Quem vai morar com você?', tipo: 'chip', lista: true, dica: 'Toque no que mais pesa.', opcoes: MORAR,
         ok: function (v) { return 'O corretor vai pensar nos espaços para ' + (v.length === 1 && v[0] === 'Só eu' ? 'você' : 'todos') + '.'; } },
       { k: 'quemDecide', clique: 'decide_', titulo: 'Quem decide a compra com você?', tipo: 'chip',
         opcoes: ['Decido sozinho(a)', 'Com cônjuge', 'Com a família', 'Com alguém de confiança'],
@@ -569,7 +569,7 @@
   function valorR20(q) {
     var v = resp(q.k);
     if (q.regiao) return v && v.resposta ? v.resposta : '';
-    if (q.tipo === 'varios') return Array.isArray(v) ? v.slice() : [];
+    if (q.lista) return Array.isArray(v) ? v.slice() : (v ? [v] : []);
     return v || '';
   }
   function respondidaR20(q) { var v = valorR20(q); return Array.isArray(v) ? v.length > 0 : !!v; }
@@ -624,7 +624,6 @@
           return '<button type="button" class="cz-chip" data-v="' + esc(o) + '" data-cz-clique="' + esc(q.clique + o) + '" aria-pressed="' + on + '">' + esc(o) + '</button>';
         }).join('') + '</div>';
       }
-      var ult = i === qs.length - 1;
       cx.innerHTML = '<div class="' + (anim ? 'r20-anim' : '') + '">' +
         '<div class="r20-top"><span>Pergunta ' + (i + 1) + ' de ' + qs.length + '</span></div>' +
         '<div class="r20-barra"><i style="width:' + Math.round(i / qs.length * 100) + '%"></i></div>' +
@@ -632,9 +631,6 @@
         '<p class="cz-ok" role="status"></p>' +
         '<div class="r20-nav">' +
           (i > 0 ? '<button type="button" class="r20-voltar" data-cz-clique="rapidas_voltar">‹ Voltar</button>' : '<span></span>') +
-          (q.tipo === 'varios' || respondidaR20(q)
-            ? '<button type="button" class="r20-prox" data-cz-clique="rapidas_proxima"' + (respondidaR20(q) ? '' : ' disabled') + '>' + (ult ? 'Ver ' + esc(rotulo) + ' ›' : 'Próxima ›') + '</button>'
-            : '') +
         '</div></div>';
       var ok = cx.querySelector('.cz-ok');
       var mostrarOk = function (val) { ok.textContent = (Array.isArray(val) ? val.length : val) ? '✓ Anotado. ' + q.ok(val) : ''; };
@@ -642,31 +638,16 @@
       cx.querySelectorAll('[data-v]').forEach(function (b) {
         b.addEventListener('click', function () {
           var x = b.getAttribute('data-v');
-          if (q.tipo === 'varios') {
-            var sel = valorR20(q), k = sel.indexOf(x);
-            if (k >= 0) sel.splice(k, 1);
-            else {
-              if (q.k === 'quemVaiMorar') {
-                if (x === 'Só eu') sel = sel.filter(function (y) { return y !== 'Casal'; });
-                if (x === 'Casal') sel = sel.filter(function (y) { return y !== 'Só eu'; });
-              }
-              if (q.max && sel.length >= q.max) sel.shift();
-              sel.push(x);
-            }
-            gravar(q, sel);
-            cx.querySelectorAll('[data-v]').forEach(function (y) { y.setAttribute('aria-pressed', String(sel.indexOf(y.getAttribute('data-v')) >= 0)); });
-            cx.querySelector('.r20-prox').disabled = !sel.length;
-            mostrarOk(sel);
-            return;
-          }
-          gravar(q, x); // obrigatória: tocar de novo não desmarca
+          // Um toque = resposta e já passa para a próxima (sem botão "Próxima",
+          // Leo 2026-12-07). Perguntas que antes aceitavam várias respostas
+          // (quem vai morar, o que conferir) viraram de um toque: grava [x].
+          gravar(q, q.lista ? [x] : x); // obrigatória: tocar de novo não desmarca
           cx.querySelectorAll('[data-v]').forEach(function (y) { y.setAttribute('aria-pressed', String(y.getAttribute('data-v') === x)); });
-          mostrarOk(x);
+          mostrarOk(q.lista ? [x] : x);
           clearTimeout(timer);
           timer = setTimeout(function () { ir(i + 1); }, 1100); // tempo para ler o retorno
         });
       });
-      var pr = cx.querySelector('.r20-prox'); if (pr) pr.addEventListener('click', function () { ir(i + 1); });
       var vt = cx.querySelector('.r20-voltar'); if (vt) vt.addEventListener('click', function () { ir(i - 1); });
     }
     desenhar(false);
