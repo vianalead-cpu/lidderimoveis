@@ -190,7 +190,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-07.2';
+var VERSAO_CODIGO = '2026-12-07.3';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -264,13 +264,10 @@ function emailGestao_() {
 
 // Quem recebe o e-mail do cadastro e o do dossiê: os destinatários ATIVOS do
 // ADM; sem nenhum ativo, cai no emailGestao_().
-// Cadastro e dossiê: Gestores de Venda (ativos) + o corretor da vez do cliente.
+// Regra do Leo (2026-12-07): dossiê (captação e pós-visita) vai SÓ para a
+// equipe de gestão. O corretor recebe apenas o aviso curto e lê tudo no painel.
 function paraCadastro_(c) {
-  var para = emailsEquipe_();
-  if (painelLigado_()) return para; // corretor recebe só o aviso e vê o dossiê no painel
-  var ce = String(c && c.corretorEmail || '').trim().toLowerCase();
-  if (ce && RE_EMAIL_.test(ce) && para.toLowerCase().split(',').indexOf(ce) < 0) para += ',' + ce;
-  return para;
+  return emailsEquipe_();
 }
 function faixaCorretor_(c) {
   if (!c || !c.corretorEmail) return '';
@@ -371,7 +368,7 @@ function doPost(e) {
     // simples do cadastro na hora (reserva).
     prepararDossie_(reg.idCadastro);
     enviarEmailCliente_(reg.idCadastro);
-    if (painelLigado_()) { try { avisarNovoCliente_(reg.idCadastro); } catch (err) { console.error('Aviso ao corretor: ' + err); } }
+    { try { avisarNovoCliente_(reg.idCadastro); } catch (err) { console.error('Aviso ao corretor: ' + err); } }
   }
   if (!reg.duplicado && dados.valores.comportamento && dados.valores.comportamento.visitante) {
     try { ligarVisitasAoCadastro_(dados.valores.comportamento.visitante, reg.idCadastro); } catch (err) { console.error('VISITAS: ' + err); }
@@ -500,7 +497,7 @@ function registrarCadastro_(v) {
     // GGO confirmado: calculado no código (regra fixa), nunca pela IA.
     try {
       var g = calcularGgo_(v, v.comportamento);
-      registro.ggoOrigem = g.origem || '';
+      registro.ggoOrigem = g.origem || GGO.DIRETO; // sem origem no link = DIRETO
       registro.ggoConfirmado = g.confirmado || '';
       registro.ggoGrau = g.grau;
       registro.ggoPontos = g.texto;
@@ -1350,7 +1347,9 @@ var CAB_AGENDAMENTOS = ['idAgendamento', 'data', 'hora', 'status', 'idCadastro',
   // Painel do Corretor: prazo para responder à visita solicitada
   'prazoLembreteEm', 'prazoAlertaEm', 'reatribuidaDe',
   // Grupo de Gatilho de Origem usado no atendimento (confirmado, senão o do anúncio)
-  'ggo'];
+  'ggo',
+  // Cards de insights: quando o corretor marcou "Li os cards" no painel
+  'cardsLidosEm'];
 var STATUS_AG = { SOLICITADO: 'SOLICITADO', CONFIRMADO: 'CONFIRMADO', REALIZADO: 'REALIZADO', CANCELADO: 'CANCELADO', ERRO_CADASTRO: 'ERRO_CADASTRO' };
 // Status que seguram o horário (os demais devolvem o horário ao site).
 function ocupaHorario_(status) { return status === STATUS_AG.SOLICITADO || status === STATUS_AG.CONFIRMADO || status === STATUS_AG.REALIZADO; }
@@ -2142,7 +2141,7 @@ var PROMPT_SISTEMA_ = [
   '   cidade fora de Goiânia → pode estar se mudando; acesso à noite e no fim de semana → decide com a família). Confiança baixa ou média, salvo',
   '   quando várias pistas apontam o mesmo. NUNCA conclua renda, classe social, idade, gênero ou qualquer dado sensível a partir do aparelho,',
   '   navegador, cidade ou horário. O corretor nunca deve dizer ao cliente que viu como ele navegou.',
-  'l) "navegacao": de 0 a 3 leituras do comportamento e das respostas na página, da mais à menos útil: "sinal" (o dado concreto, ex.: "3 visitas',
+  'l) "navegacao": de 0 a 3 leituras do comportamento e das respostas na página, da mais à menos útil: "sinal" (o dado concreto, ex.: "3 acessos',
   '   em 2 dias, 40 s nas fotos da varanda"), "leitura" (hipótese curta), "comoUsar" (ação no pré-atendimento ou na visita) e "confianca".',
   '   Sem "comportamentoNaPagina": lista vazia.',
   'm) "mapaDeInteracoes" é IMPORTANTE: mostra cada botão e cada parte oculta da página (vídeo, destaques/lazer/localização, outras opções,',
@@ -2152,9 +2151,11 @@ var PROMPT_SISTEMA_ = [
   '   leitura rápida. Inclua em "navegacao" pelo menos 1 leitura sobre o que ele NÃO fez, quando houver dado.',
   '',
   'n) COMO A PÁGINA FUNCIONA HOJE (para ler o mapa certo): na ordem, fotos do anúncio (trocam sozinhas a cada 3 s, com "Amei!/Gostei/Não curti"),',
-  '   "O que pesa mais na sua decisão?" (um toque: rapidez, segurança,',
-  '   tranquilidade ou novidade — é escolha DECLARADA), "Quem vai morar com você?", "Você já conhece a região?"',
-  '   (condomínio e bairro), depois "Vídeo do imóvel" e "Destaques do imóvel" FECHADOS, cada um com um link "Quero ver ›" (destaques abre também',
+  '   o bloco "Responda em 20 segundos" (uma pergunta por vez, todas DECLARADAS e com "Pular": "O que pesa mais na sua decisão?"',
+  '   (rapidez, segurança, tranquilidade ou novidade), "Em que momento você está?" (momento), "O que quer ver primeiro na visita?"',
+  '   (comodoPrimeiro), "O que quer conferir com calma?" (conferir, até 2), "Quem vai morar com você?", "Quem decide a compra com você?"',
+  '   (quemDecide) e "Você já conhece a região?" (condomínio e bairro); a ordem das perguntas muda conforme o anúncio). Pergunta pulada',
+  '   não é sinal forte. Depois "Vídeo do imóvel" e "Destaques do imóvel" FECHADOS, cada um com um link "Quero ver ›" (destaques abre também',
   '   lazer e localização; abriu, fica aberto), perguntas frequentes e "Quero ver as opções" (outras opções, com reações nas fotos, "Tenho',
   '   interesse" e comparação). Abrir vídeo/destaques é escolha ATIVA de se aprofundar (vale mais que só rolar); não abrir nenhum dos dois e',
   '   agendar = decidido ou quer ver ao vivo; abrir os dois e ficar muito tempo = está avaliando com cuidado (prepare detalhes).',
@@ -2169,7 +2170,7 @@ var PROMPT_SISTEMA_ = [
   'p) "indicadores" (notas de 0 a 10, com "confianca"; use "semDados" quando não houver base nenhuma — aí a nota é ignorada):',
   '   - "urgencia" (momento de compra): 0–3 sem prazo ou mais de 6 meses e sem visita; 4–6 de 3 a 6 meses ou visita sem data;',
   '     7–8 até 3 meses ou visita em poucos dias; 9–10 "o quanto antes" ou marco de vida com data, e visita em até 2 dias.',
-  '   - "engajamento" (quanto ele se envolveu): texto, imóveis marcados, respostas e reações na página, visitas ao site, tempo, visita marcada.',
+  '   - "engajamento" (quanto ele se envolveu): texto, imóveis marcados, respostas e reações na página, acessos ao site, tempo, visita marcada.',
   '     0–3 formulário mínimo; 4–6 respostas básicas; 7–8 texto pessoal ou várias interações; 9–10 as duas coisas e visita marcada.',
   '   - "clareza" (quanto ele já sabe o que quer): 0–3 respostas genéricas ou contraditórias; 4–6 sabe o essencial mas ainda explora;',
   '     7–10 critérios claros e coerentes com o imóvel que escolheu.',
@@ -2182,8 +2183,10 @@ var PROMPT_SISTEMA_ = [
   'r) "necessidade": a necessidade central em até 5 palavras (ex.: "Quarto para o bebê"). "oportunidade": o maior trunfo real para avançar,',
   '   ligando cliente e imóvel, em até 6 palavras (ex.: "Desocupado, mudança antes de março"). "pontoCritico": o principal risco de a',
   '   visita não avançar, em até 6 palavras (ex.: "Preço no topo da faixa"). "quemDecide": quem parece participar da decisão, só com pista',
-  '   (plural, "quem vai morar", visita no fim de semana), ex.: "Casal (a confirmar)"; sem pista: "A confirmar".',
+  '   (plural, "quem vai morar", visita no fim de semana), ex.: "Casal (a confirmar)"; sem pista: "A confirmar". Se ele respondeu',
+  '   "quemDecideACompra", use a resposta dele (é declarado, sem "a confirmar").',
   '   "estagio": "explorando" (ainda conhecendo opções), "comparando" (entre poucas opções) ou "decidido" (sabe o que quer e quer ver).',
+  '   Se respondeu "momentoDaCompra": "Só olhando" = explorando, "Comparando opções" = comparando, "Se eu gostar, quero fechar" = decidido.',
   '',
   'TOM DO ATENDIMENTO ("estiloDeAtendimento"; null = sem grupo): é o Grupo de Gatilho de Origem — o tom de comunicação que mais deve',
   'funcionar com este cliente (RAPIDEZ, SEGURANÇA, TRANQUILIDADE ou EXPERIÊNCIA), vindo do anúncio que ele clicou e/ou confirmado pelo que',
@@ -2197,6 +2200,11 @@ var PROMPT_SISTEMA_ = [
   'u) "comoFalar": 4 frases curtas e práticas para o corretor estudar antes do atendimento: "primeiroContato" (como deve ser a 1ª mensagem),',
   '   "ritmoDaVisita" (como conduzir o tempo e o foco da visita), "oQueLevar" (o que preparar ou levar, só o que for possível e verdadeiro)',
   '   e "perguntaChave" (a pergunta que mais ajuda este cliente a avançar). Sem "estiloDeAtendimento", baseie-se só no que leu do cliente.',
+  'v) "cardsCorretor": 3 cards (no máximo), os insights MAIS importantes deste dossiê, para o corretor ler em 30 segundos antes da visita.',
+  '   "tipo": fale (como abordar), mostre (o que mostrar primeiro), pergunte (a pergunta que destrava), leve (o que preparar ou levar)',
+  '   ou evite (o que não fazer). Use tipos diferentes. "titulo" com até 6 palavras, no imperativo (ex.: "Comece pela varanda").',
+  '   "acao": 1 frase prática, possível e verdadeira. "pista": a pista concreta que o cliente deu (resposta, clique, palavra dele).',
+  '   Sem pista concreta, não crie o card. Nunca cite grupo, perfil, temperamento ou teoria; nada de pressa nem pressão.',
   '',
   'TAMANHO: o dossiê tem no máximo 4 páginas e o corretor lê em 3 minutos. "resumo" com 2 a 3 frases; cada campo em 1 frase curta (2 no',
   '   máximo); nada de repetir em uma seção o que já disse em outra (cada ideia aparece uma vez, no lugar onde o corretor vai usá-la).',
@@ -2252,13 +2260,29 @@ var SCHEMA_PAINEL_ = {
   }
 };
 
+// Cards de insights (topo do dossiê, e-mail da gestão e painel do corretor).
+var TIPOS_CARD_ = ['fale', 'mostre', 'pergunte', 'leve', 'evite'];
+var SCHEMA_CARDS_ = {
+  type: 'array', description: 'Até 3 cards com os insights mais importantes, tipos diferentes.',
+  items: {
+    type: 'object', additionalProperties: false, required: ['tipo', 'titulo', 'acao', 'pista'],
+    properties: {
+      tipo: { type: 'string', enum: TIPOS_CARD_ },
+      titulo: { type: 'string', description: 'Até 6 palavras, imperativo.' },
+      acao: { type: 'string', description: '1 frase prática.' },
+      pista: { type: 'string', description: 'A pista concreta que o cliente deu.' }
+    }
+  }
+};
+
 var SCHEMA_DOSSIE_ = {
   type: 'object',
   additionalProperties: false,
   required: ['painel', 'resumo', 'necessidadeCentral', 'comoPensar', 'palavrasDoCliente', 'insightsChave', 'navegacao', 'preAtendimento', 'visita',
-             'etapas', 'rankingImoveis', 'apresentacao', 'roteiroVisita', 'proximoPasso', 'alertas', 'comoFalar'],
+             'etapas', 'rankingImoveis', 'apresentacao', 'roteiroVisita', 'proximoPasso', 'alertas', 'comoFalar', 'cardsCorretor'],
   properties: {
     painel: SCHEMA_PAINEL_,
+    cardsCorretor: SCHEMA_CARDS_,
     comoFalar: {
       type: 'object', additionalProperties: false,
       required: ['primeiroContato', 'ritmoDaVisita', 'oQueLevar', 'perguntaChave'],
@@ -2730,6 +2754,7 @@ function normalizarPortfolioIA_(a, portfolio) {
     return { titulo: txt(x.titulo), oQueEleMostra: txt(x.oQueEleMostra), oQueIssoRevela: txt(x.oQueIssoRevela),
              comoUsar: txt(x.comoUsar), confianca: x.confianca || 'baixa' };
   });
+  a.cardsCorretor = normalizarCards_(a.cardsCorretor);
   a.navegacao = (a.navegacao || []).filter(function (x) { return x && txt(x.sinal) && txt(x.leitura); }).slice(0, 3).map(function (x) {
     return { sinal: txt(x.sinal), leitura: txt(x.leitura), comoUsar: txt(x.comoUsar), confianca: x.confianca || 'baixa' };
   });
@@ -2992,6 +3017,7 @@ function gerarPdfDossie_(c, a) {
         (c.visitaSolicitada ? ' · visita ' + e(c.visitaSolicitada) : '') + '</div>' +
       htmlGgoLinha_(c) + '</div>' +
     '<div class="corpo">' + htmlEscolhidos_(a, c) + htmlPainel_(a, false) +
+    htmlCards_(a.cardsCorretor, 'CARDS DO MAX · LEIA ANTES DA VISITA', false) +
     secao(1, 'Como pensar este atendimento',
       '<p style="margin:0 0 5px;">' + e(a.resumo) + '</p>' +
       (a.necessidadeCentral ? '<div class="central"><span class="k">O que ele realmente busca</span><br>' + e(a.necessidadeCentral) + '</div>' : '') +
@@ -3192,11 +3218,12 @@ function enviarEmailDossie_(c, a, pdf, urlPdf) {
           '<div style="font-size:12px;color:#64748b;margin-top:6px;">Recebido em ' + e(c.recebidoEm) + (c.imovelOrigem ? ' · ' + e(c.imovelOrigem) : '') +
             (p.notaGeral !== null && p.notaGeral !== undefined ? ' · Nota do MAX ' + p.notaGeral + '/100 (' + e(p.temperatura) + ')' : '') + '</div>' +
         '</div>' +
+        htmlCards_(a.cardsCorretor, 'CARDS DO MAX PARA ESTE ATENDIMENTO', true) +
         botao(urlPdf, '#EF6236', '⬇ BAIXAR DOSSIÊ PARA ATENDIMENTO') +
         '<p style="font-size:12px;color:#64748b;margin:-2px 0 16px;text-align:center;">Leia antes de falar com o cliente: o MAX mostra como pensar e agir neste atendimento. O PDF também vai em anexo.</p>' +
         (c.telefone ? botao(linkWhatsApp_(c, zap), '#25D366', (zap ? 'Confirmar a visita com ' : 'Falar com ') + e(String(c.nome || '').split(/\s+/)[0]) + ' no WhatsApp') +
           (zap ? '<p style="font-size:12px;color:#64748b;margin:-2px 0 0;text-align:center;">Abre o WhatsApp com a mensagem de confirmação sugerida pelo MAX, pronta para revisar e enviar.</p>' : '') : '') +
-        '<p style="font-size:12px;color:#94a3b8;margin:16px 0 0;">Depois de confirmar, o corretor marca a visita no Painel do Corretor (lidderimoveis.com/painel).</p>' +
+        '<p style="font-size:12px;color:#94a3b8;margin:16px 0 0;">E-mail só para a gestão. O corretor da vez recebe um aviso e vê o dossiê e os cards no Painel do Corretor (lidderimoveis.com/painel).</p>' +
       '</div>' +
     '</div>';
   GmailApp.sendEmail(paraCadastro_(c), assunto,
@@ -3348,7 +3375,7 @@ var SECOES_CZ_ = {
   fotos: 'Fotos', preco: 'Preço', caracteristicas: 'Características', pronto_para_visitar: 'Pronto para visitar',
   video: 'Vídeo', destaques: 'Destaques', lazer: 'Lazer', localizacao: 'Localização', perguntas_frequentes: 'Perguntas frequentes',
   convite_outras_opcoes: 'Outras opções', outras_opcoes: 'Lista de outras opções', formulario: 'Formulário',
-  prioridades_cartoes: 'O que mais importa', pesa_mais: 'O que pesa mais na decisão', simulador: 'Simulador de parcela', quem_vai_morar: 'Quem vai morar',
+  prioridades_cartoes: 'O que mais importa', pesa_mais: 'O que pesa mais na decisão', responda20: 'Responda em 20 segundos', simulador: 'Simulador de parcela', quem_vai_morar: 'Quem vai morar',
   este_ou_aquele: 'Este ou aquele', trajeto: 'Trajeto até o trabalho', comparacao: 'Comparação', conhece: 'Você já conhece a região?',
   agendar_opcoes: 'Agendar: opções', agendar_horario: 'Agendar: horário', agendar_perfil: 'Agendar: perfil', agendar_contato: 'Agendar: contato'
 };
@@ -3409,6 +3436,10 @@ function textoRespostas_(r) {
   var p = [];
   if (r.prioridadesCartoes && r.prioridadesCartoes.length) p.push('Mais importa: ' + r.prioridadesCartoes.join(' > '));
   if (r.pesaMais) p.push('Pesa mais na decisão: ' + r.pesaMais);
+  if (r.momento) p.push('Momento: ' + r.momento);
+  if (r.comodoPrimeiro) p.push('Quer ver primeiro: ' + r.comodoPrimeiro);
+  if (Array.isArray(r.conferir) && r.conferir.length) p.push('Quer conferir: ' + r.conferir.join(', '));
+  if (r.quemDecide) p.push('Quem decide: ' + r.quemDecide);
   if (r.quemVaiMorar && r.quemVaiMorar.length) p.push('Quem vai morar: ' + r.quemVaiMorar.join(', '));
   var s = r.simulacao;
   if (s && (s.forma || s.ajustes)) {
@@ -3466,7 +3497,7 @@ function colunasComportamento_(cz) {
     (d.tipo || 'Aparelho') + ([d.sistema, d.navegador].filter(Boolean).length ? ' (' + [d.sistema, d.navegador].filter(Boolean).join(' · ') + ')' : ''),
     textoLocal_(cz.local),
     (cz.origens || []).length ? 'veio de ' + cz.origens.join(' | ') : '',
-    visitas > 1 ? visitas + ' visitas em ' + ((Number(cz.diasDesdeAPrimeira) || 0) + 1) + ' dia(s)' : '1ª visita',
+    visitas > 1 ? visitas + ' acessos em ' + ((Number(cz.diasDesdeAPrimeira) || 0) + 1) + ' dia(s)' : '1º acesso',
     cz.tempoAtivoSeg ? seg_(cz.tempoAtivoSeg) + ' ativo no site' : '',
     cz.rolagemMaxPct ? 'rolou ' + cz.rolagemMaxPct + '%' : '',
     secoes.length ? 'mais tempo em ' + secoes.slice(0, 3).join(', ') : '',
@@ -3514,6 +3545,10 @@ function comportamentoParaIA_(c) {
     respostasNaPagina: {
       oQueMaisImporta: r.prioridadesCartoes || [],
       oQuePesaMaisNaDecisao: r.pesaMais || 'não respondeu',
+      momentoDaCompra: r.momento || 'não respondeu',
+      querVerPrimeiroNaVisita: r.comodoPrimeiro || 'não respondeu',
+      querConferirComCalma: Array.isArray(r.conferir) && r.conferir.length ? r.conferir : 'não respondeu',
+      quemDecideACompra: r.quemDecide || 'não respondeu',
       quemVaiMorar: r.quemVaiMorar || [],
       esteOuAquele: r.esteOuAquele || {},
       simulacaoDeParcela: r.simulacao || null,
@@ -3525,8 +3560,8 @@ function comportamentoParaIA_(c) {
       conheceOCondominio: r.conheceCondominio ? r.conheceCondominio.resposta : 'não respondeu',
       conheceOBairro: r.conheceBairro ? (r.conheceBairro.bairro ? r.conheceBairro.bairro + ': ' : '') + r.conheceBairro.resposta : 'não respondeu'
     },
-    visitasAoSite: Number(cz.visitas) || 1,
-    diasEntrePrimeiraVisitaECadastro: Number(cz.diasDesdeAPrimeira) || 0,
+    acessosAoSite: Number(cz.visitas) || 1,
+    diasEntrePrimeiroAcessoECadastro: Number(cz.diasDesdeAPrimeira) || 0,
     horariosDosAcessos: cz.horarios || [],
     origens: cz.origens || [],
     aparelho: [d.tipo, d.sistema, d.navegador].filter(Boolean).join(' · '),
@@ -3691,6 +3726,7 @@ function admFunil_(dias) {
     return Object.keys(obj).sort(function (a, b) { return obj[b] - obj[a]; }).slice(0, n || 8).map(function (k) { return { rotulo: k, n: obj[k] }; });
   };
   var f = { visitas: 0, visitantes: 0, ativas10s: 0, rolaram50: 0, viramFotos: 0, interagiram: 0, simularam: 0, abriramVideo: 0, abriramDestaques: 0, responderamRegiao: 0, reagiramFotos: 0, tocaramFraseTopo: 0, abriramFormulario: 0, enviaram: 0 };
+  var pesa = {}, momento = {}, comodo = {}, conferir = {}, decide = {};
   var origem = {}, disp = {}, cidade = {}, faltou = {}, importa = {}, morar = {}, eoa = {}, naoClicou = {}, secoes = {}, condo = {}, bairro = {}, reacoes = {}, frases = {};
   var visitantes = {};
   var aba = planilha_().getSheetByName(ABA_VISITAS);
@@ -3721,6 +3757,12 @@ function admFunil_(dias) {
       if (mk.respondeu_oQueFaltou) conta(faltou, rs.oQueFaltou);
       if (mk.respondeu_prioridadesCartoes) (rs.prioridadesCartoes || []).forEach(function (x) { conta(importa, x); });
       if (mk.respondeu_quemVaiMorar) (rs.quemVaiMorar || []).forEach(function (x) { conta(morar, x); });
+      // "Responda em 20 segundos" (respostas declaradas)
+      if (rs.pesaMais) conta(pesa, rs.pesaMais);
+      if (rs.momento) conta(momento, rs.momento);
+      if (rs.comodoPrimeiro) conta(comodo, rs.comodoPrimeiro);
+      (Array.isArray(rs.conferir) ? rs.conferir : []).forEach(function (x) { conta(conferir, x); });
+      if (rs.quemDecide) conta(decide, rs.quemDecide);
       if (mk.respondeu_esteOuAquele) Object.keys(rs.esteOuAquele || {}).forEach(function (k) { conta(eoa, rs.esteOuAquele[k]); });
       (v.viuSemClicar || []).forEach(function (x) { conta(naoClicou, rotClique_(x)); });
       Object.keys(v.secoesSeg || {}).forEach(function (k) { secoes[rotSecao_(k)] = (secoes[rotSecao_(k)] || 0) + Number(v.secoesSeg[k] || 0); });
@@ -3740,6 +3782,7 @@ function admFunil_(dias) {
   return {
     ok: true, dias: dias, funil: f, cadastros: cad, cadastrosComNavegacao: cadComNav,
     origem: ordenar(origem), dispositivo: ordenar(disp), cidade: ordenar(cidade, 6), oQueFaltou: ordenar(faltou),
+    pesaMais: ordenar(pesa), momento: ordenar(momento), comodoPrimeiro: ordenar(comodo), conferir: ordenar(conferir), quemDecide: ordenar(decide),
     oQueImporta: ordenar(importa), quemVaiMorar: ordenar(morar), esteOuAquele: ordenar(eoa, 10),
     viuSemClicar: ordenar(naoClicou, 8), tempoMedioPorParte: ordenar(mediaSeg, 10),
     conheceCondominio: ordenar(condo), conheceBairro: ordenar(bairro), reacoesFotos: ordenar(reacoes), frasesDoTopo: ordenar(frases, 10)
@@ -4286,7 +4329,9 @@ var CAB_RELATORIOS = ['idAgendamento', 'idCadastro', 'dataVisita', 'horaVisita',
   'notaDecisao', 'analiseEm', 'chanceFechamento', 'resumoAnalise', 'analise', 'analisePdfUrl', 'ultimoErro',
   'notaMaxAntes', 'notaMaxPosVisita', 'temperaturaPosVisita',
   // "Na visita, o cliente pareceu mais…" (3º sinal do Grupo de Gatilho de Origem)
-  'pareceuMais'];
+  'pareceuMais',
+  // "Os cards ajudaram?" (JSON [{tipo, titulo, resposta}]) — volta para o MAX e para o ADM
+  'cardsAjudaram'];
 var STATUS_REL = { PENDENTE_IA: 'PENDENTE_IA', ANALISE_OK: 'ANALISE_OK', ERRO_IA: 'ERRO_IA' };
 var RELATORIO = {
   MAX_RELATO: 8000,
@@ -4309,6 +4354,7 @@ var OPCOES_RELATORIO_ = {
     'Vai pensar e dar retorno', 'Sem interesse por agora'],
   // Ordem = GGO 1 a 4 (o corretor não vê grupo nem teoria: só descreve o que percebeu).
   pareceuMais: ['Objetivo, quer resolver rápido', 'Detalhista, quer conferir tudo', 'Calmo, no ritmo dele', 'Animado, ligado nos ambientes'],
+  cardsAjudaram: ['Ajudou', 'Em parte', 'Não ajudou'],
   notas: [
     { campo: 'notaInteresse', rotulo: 'Interesse no imóvel visitado' },
     { campo: 'notaChance', rotulo: 'Chance de comprar (com a gente)' },
@@ -4381,7 +4427,8 @@ function admRelatorio_(idAgendamento) {
     relatorio = { corretor: r.corretor, relato: r.relato, relatoPorAudio: r.relatoPorAudio === true || r.relatoPorAudio === 'SIM',
       temperatura: r.temperatura, reacao: r.reacao, proximoPasso: r.proximoPasso, pareceuMais: r.pareceuMais || '', salvoEm: r.salvoEm, status: r.status,
       analiseEm: r.analiseEm, quemFoi: listaCelula_(r.quemFoi), agradou: listaCelula_(r.agradou),
-      naoAgradou: listaCelula_(r.naoAgradou), objecoes: listaCelula_(r.objecoes), notas: {} };
+      naoAgradou: listaCelula_(r.naoAgradou), objecoes: listaCelula_(r.objecoes), notas: {},
+      cardsAjudaram: lerJson_(r.cardsAjudaram, []) };
     OPCOES_RELATORIO_.notas.forEach(function (n) { relatorio.notas[n.campo] = Number(r[n.campo]) || 0; });
   }
   return {
@@ -4390,6 +4437,7 @@ function admRelatorio_(idAgendamento) {
       nome: primeiroNome_(a.nome), imovel: a.imovel, codImobzi: a.codImobzi, tituloImovel: tituloImovel_(a.imovel),
       corretor: String(a.corretor || '').replace(/^'/, '') },
     relatorio: relatorio,
+    cards: cardsDoCadastro_(cadastroPorId_(a.idCadastro)),
     opcoes: OPCOES_RELATORIO_,
     transcricao: !!PropertiesService.getScriptProperties().getProperty('OPENAI_API_KEY')
   };
@@ -4425,7 +4473,8 @@ function admSalvarRelatorio_(idAgendamento, d) {
     agradou: escolhas_(d.agradou, O.caracteristicas).join('; '),
     naoAgradou: escolhas_(d.naoAgradou, O.caracteristicas).join('; '),
     objecoes: escolhas_(d.objecoes, O.objecoes).join('; '),
-    pareceuMais: escolha_(d.pareceuMais, O.pareceuMais)
+    pareceuMais: escolha_(d.pareceuMais, O.pareceuMais),
+    cardsAjudaram: respostasCards_(d.cardsAjudaram, cardsDoCadastro_(cadastroPorId_(a.idCadastro)))
   };
   O.notas.forEach(function (n) {
     var x = Math.round(Number(d.notas && d.notas[n.campo]));
@@ -4538,14 +4587,20 @@ var PROMPT_VISITA_ = [
   'm) TOM DO ATENDIMENTO: "cadastroOriginal.estiloDeAtendimento" traz o Grupo de Gatilho de Origem (tom que deve funcionar melhor) e o guia dele;',
   '   "feedbackRapido.clientePareceuMais" é o que o corretor percebeu na visita. Escreva a mensagem do próximo passo e a dica ao corretor no tom que',
   '   a visita confirmou (se o corretor percebeu outro tom, siga o corretor). É uso INTERNO: nunca escreva o nome do grupo, "perfil",',
-  '   "temperamento" ou "gatilho", nem explique a teoria; só o insight prático.'
+  '   "temperamento" ou "gatilho", nem explique a teoria; só o insight prático.',
+  'n) "cardsCorretor": até 3 cards para o PRÓXIMO CONTATO com o cliente (não para a visita que já passou): tipo fale, mostre, pergunte,',
+  '   leve ou evite (tipos diferentes), "titulo" até 6 palavras no imperativo, "acao" 1 frase prática e verdadeira, "pista" o que o cliente',
+  '   disse ou fez na visita que justifica o card. Sem pista concreta, não crie o card. Nada de grupo, perfil, teoria, pressa ou pressão.',
+  'o) "cardsAvaliados" traz como o corretor avaliou os cards do dossiê anterior (ajudou, em parte, não ajudou). Use para calibrar: repita o',
+  '   que ajudou e não insista no que não ajudou.'
 ].join('\n');
 
 var SCHEMA_VISITA_ = {
   type: 'object', additionalProperties: false,
   required: ['resumo', 'temperatura', 'chanceDeFechamento', 'fatos', 'percepcoes', 'agradou', 'desagradou', 'sinaisDeIntencao',
-             'objecoes', 'insightsChave', 'perfilAtualizado', 'atendimento', 'proximoPasso', 'busca', 'pendencias', 'alertas'],
+             'objecoes', 'insightsChave', 'perfilAtualizado', 'atendimento', 'proximoPasso', 'busca', 'pendencias', 'alertas', 'cardsCorretor'],
   properties: {
+    cardsCorretor: SCHEMA_CARDS_,
     resumo: { type: 'string', description: 'Como foi a visita e onde o cliente está agora, em 2 a 3 frases.' },
     temperatura: {
       type: 'object', additionalProperties: false, required: ['nivel', 'porque'],
@@ -4656,6 +4711,7 @@ function montarEntradaVisita_(r, c, portfolio, anteriores, catalogo) {
       proximoPassoCombinado: r.proximoPasso || 'não marcou',
       clientePareceuMais: r.pareceuMais || 'não marcou'
     },
+    cardsAvaliados: lerJson_(r.cardsAjudaram, []).map(function (x) { return x.titulo + ' (' + x.tipo + '): ' + x.resposta; }),
     notasDoCorretor1a5: notas,
     cadastroOriginal: cadastro,
     dossieAnteriorDoMAX: dossieAnteriorResumo_(c),
@@ -4708,6 +4764,7 @@ function normalizarVisita_(a, portfolio) {
   ['fatos', 'percepcoes', 'agradou', 'desagradou', 'sinaisDeIntencao', 'pendencias', 'alertas'].forEach(function (k) { a[k] = curta(a[k], 8); });
   a.objecoes = curta(a.objecoes, 8);
   a.insightsChave = curta(a.insightsChave, 4);
+  a.cardsCorretor = normalizarCards_(a.cardsCorretor);
   a.perfilAtualizado = curta(a.perfilAtualizado, 8);
   a.atendimento.funcionou = curta(a.atendimento.funcionou, 5);
   a.atendimento.oportunidades = curta(a.atendimento.oportunidades, 5);
@@ -4758,7 +4815,7 @@ function analisarVisita_(idAgendamento, portfolio) {
     var para = paraVisita_(r);
     compartilharDossie_(arquivo, para); // botão "BAIXAR DOSSIÊ PÓS-VISITA" abre para quem recebeu
     enviarEmailVisita_(r, c, a, pdf, arquivo.getUrl(), para);
-    if (painelLigado_()) { try { avisarPosVisita_(r, c); } catch (e3) { console.error('Aviso pós-visita: ' + e3); } }
+    { try { avisarPosVisita_(r, c); } catch (e3) { console.error('Aviso pós-visita: ' + e3); } }
     gravarRelatorio_(aba, r._linha, {
       status: STATUS_REL.ANALISE_OK, tentativasIA: tentativas, analiseEm: dataHora_(new Date()),
       chanceFechamento: a.chanceDeFechamento.nota, resumoAnalise: a.resumo, analise: JSON.stringify(a).slice(0, 45000),
@@ -4819,12 +4876,7 @@ function notaAntesVisita_(c) {
 }
 
 function paraVisita_(r) {
-  var para = emailsEquipe_();
-  if (painelLigado_()) return para; // corretor recebe só o aviso e vê o dossiê no painel
-  var ag = agendamentoPorId_(r.idAgendamento);
-  var ce = String(ag && ag.corretorEmail || '').trim().toLowerCase();
-  if (ce && RE_EMAIL_.test(ce) && para.toLowerCase().split(',').indexOf(ce) < 0) para += ',' + ce;
-  return para;
+  return emailsEquipe_(); // dossiê só para a gestão (Leo, 2026-12-07)
 }
 
 function textoNotas_(antes, depois) {
@@ -4898,6 +4950,7 @@ function gerarPdfVisita_(r, c, a) {
       ' · Imóvel visitado ' + e(r.imovel) + (titulo ? ' — ' + e(titulo) : '') + ' ' + seloCodImobzi_(codLimpo_(r.codImobzi)) +
       (r.corretor ? ' · Corretor: ' + e(r.corretor) : '') + ' · Cadastro ' + e(r.idCadastro || '—') + '</div></div>' +
     '<div class="corpo">' + painel +
+    htmlCards_(a.cardsCorretor, 'CARDS DO MAX · PARA O PRÓXIMO CONTATO', false) +
     secao(1, 'Em poucas palavras', 'ia',
       '<p class="resumo">' + e(a.resumo) + '</p>' +
       '<p style="margin:0;font-size:9.5pt;color:#5b6b82;"><b>Temperatura:</b> ' + e(a.temperatura.porque) + '<br><b>Chance:</b> ' + e(a.chanceDeFechamento.porque) + '</p>') +
@@ -4960,6 +5013,7 @@ function enviarEmailVisita_(r, c, a, pdf, urlPdf, para) {
         '<p style="margin:0 0 12px;"><span style="display:inline-block;background:' + (COR_TEMP_[t] || '#0b1f3a') + ';color:#fff;font-weight:bold;padding:4px 10px;border-radius:99px;">' +
           e(ROTULO_TEMP_[t] || t) + '</span> &nbsp;' + (notaTxt ? '<b>Nota do MAX: ' + e(notaTxt) + '</b> &nbsp;' : '') + '<span style="color:#64748b;">chance ' + a.chanceDeFechamento.nota + '%</span></p>' +
         '<p style="margin:0 0 14px;color:#334155;">' + e(a.resumo) + '</p>' +
+        htmlCards_(a.cardsCorretor, 'CARDS DO MAX PARA O PRÓXIMO CONTATO', true) +
         htmlSugestoesEmail_(a) +
         '<p style="margin:6px 0 4px;"><b>Próximo contato:</b> ' + e(a.proximoPasso.acao) + ' · ' + e(a.proximoPasso.quando) + '</p>' +
         (zap ? '<p style="margin:0 0 14px;background:#e7f6ee;border-left:3px solid #1f7a4d;padding:8px 10px;">' + e(zap) + '</p>' : '') +
@@ -6347,6 +6401,7 @@ function rotaPainel_(d) {
   if (d.acao === 'painel_disponibilidade') return painelSalvarDisponibilidade_(c, d.dias, d.padrao);
   if (d.acao === 'painel_pausa') return painelPausa_(c, d.pausado);
   if (d.acao === 'painel_pdf') return painelPdf_(c, d);
+  if (d.acao === 'painel_cards_lidos') return painelCardsLidos_(c, d.idAgendamento);
   if (d.acao === 'painel_estatisticas') return painelEstatisticas_(c, d.dias);
   if (d.acao === 'painel_whatsapp') { registrarAcao_(c.email, 'corretor', 'whatsapp_aberto', d.idAgendamento || '', d.idCadastro || '', ''); return { ok: true }; }
   return { ok: false, erro: 'acao_desconhecida' };
@@ -6393,6 +6448,8 @@ function painelDados_(c) {
       nome: limpa(a.nome), telefone: limpa(a.telefone), imovel: limpa(a.imovel), tituloImovel: titulos[limpa(a.imovel)] || '', codImobzi: limpa(a.codImobzi),
       criadoEm: a.criadoEm, remarcadaDe: a.remarcadaDe || '', chave: a.chaveRelatorio || '',
       relatorio: r ? { status: r.status, salvoEm: r.salvoEm, temPdf: !!r.analisePdfUrl } : null,
+      cardsLidosEm: a.cardsLidosEm || '',
+      cardsPos: r && r.analise ? (lerJson_(r.analise, {}).cardsCorretor || []) : [],
       sugestoes: s ? { total: s.total, oferecer: s.oferecer, naoServe: s.naoServe, chaveOferta: s.chaveOferta, chaveSelecao: s.chaveSelecao } : null
     };
   }).sort(function (a, b) { return (a.data + a.hora) < (b.data + b.hora) ? -1 : 1; });
@@ -6415,13 +6472,18 @@ function painelDados_(c) {
         nota: cc.notaMax === '' ? null : cc.notaMax, temperatura: limpa(cc.temperaturaMax), pontoCritico: limpa(cc.pontoCriticoMax),
         dossie: cc.status === STATUS.DOSSIE_OK && !!cc.dossiePdfUrl, dossieStatus: cc.status,
         // Grupo de Gatilho de Origem: só o selo e os insights práticos (sem teoria).
-        ggo: ggoUsado_(cc) ? GGO.NOMES[ggoUsado_(cc)] : '',
+        ggo: ggoUsado_(cc) ? GGO.NOMES[ggoUsado_(cc)] : (ggoDireto_(cc.ggoOrigem) ? GGO.DIRETO : ''),
         comoFalar: (function () { var a = null; try { a = JSON.parse(cc.dossie || 'null'); } catch (e) { a = null; } return comoFalar_(cc, a); })(),
-        followUp: ggoFollowUp_(cc)
+        followUp: ggoFollowUp_(cc),
+        cards: cardsDoCadastro_(cc)
       });
     });
   }
   clientes.sort(function (a, b) { return b.ts - a.ts; });
+  // Cards do dossiê também no cartão da visita (abre no dia da visita).
+  var cardsPorCad = {};
+  clientes.forEach(function (x) { cardsPorCad[x.idCadastro] = x.cards; });
+  visitas.forEach(function (v) { v.cards = cardsPorCad[v.idCadastro] || []; });
   var avisos = avisosPainel_(c, visitas, clientes, evSug, ctx.agora.getTime());
 
   // Horários: moldura + o que ele marcou + onde já tem visita.
@@ -6890,6 +6952,7 @@ var GGO = {
   NOMES: { 1: 'RAPIDEZ', 2: 'SEGURANÇA', 3: 'TRANQUILIDADE', 4: 'EXPERIÊNCIA' },
   CODIGOS: { 1: 'G1_RAPIDEZ', 2: 'G2_SEGURANCA', 3: 'G3_TRANQUILIDADE', 4: 'G4_EXPERIENCIA' },
   PESA_MAIS: { 'Rapidez': 1, 'Segurança': 2, 'Tranquilidade': 3, 'Novidade': 4 },
+  DIRETO: 'DIRETO', // cliente sem origem identificada no link (Leo, 2026-12-07)
   ABA_CUSTOS: 'CUSTOS',
   CAB_CUSTOS: ['inicio', 'fim', 'midia', 'grupo', 'imovel', 'valor', 'obs', 'atualizadoEm'],
   MIDIAS: ['meta', 'google', 'outra']
@@ -6916,6 +6979,7 @@ var GGO_GUIA_ = {
        followUp: 'Olá, {n}! Que bom ter te mostrado o imóvel! Qual ambiente você mais curtiu? Se quiser, marcamos de voltar com quem vai morar com você.' }
 };
 
+function ggoDireto_(v) { return String(v == null ? '' : v).replace(/^'/, '').toUpperCase() === 'DIRETO'; }
 function ggoNum_(v) { var n = Number(String(v == null ? '' : v).replace(/^'/, '')); return n >= 1 && n <= 4 && Math.round(n) === n ? n : 0; }
 function ggoRotulo_(n) { n = ggoNum_(n); return n ? 'GGO ' + n + ' · ' + GGO.NOMES[n] : ''; }
 
@@ -6951,6 +7015,19 @@ function calcularGgo_(v, cz) {
   String(v.prioridades || '').split(';').map(function (s) { return s.trim(); }).filter(String).slice(0, 3).forEach(function (x) {
     (PRIO[x] || []).forEach(function (g) { soma(g, 1, 'prioridade: ' + x); });
   });
+  // 3b) "Responda em 20 segundos" (perguntas novas da página).
+  if (r.momento === 'Se eu gostar, quero fechar') soma(1, 2, 'momento: quer fechar se gostar');
+  if (r.momento === 'Comparando opções') soma(2, 1, 'momento: comparando');
+  if (r.momento === 'Só olhando') soma(3, 1, 'momento: só olhando');
+  var COMODO = { 'Sala e varanda': [4, 2], 'Lazer': [4, 2], 'Vista': [4, 1], 'Cozinha': [4, 1], 'Quartos': [3, 1] };
+  if (COMODO[r.comodoPrimeiro]) soma(COMODO[r.comodoPrimeiro][0], COMODO[r.comodoPrimeiro][1], 'quer ver primeiro: ' + r.comodoPrimeiro);
+  var CONF = { 'Documentação': 2, 'Custos do condomínio': 2, 'Estado de conservação': 1 };
+  (Array.isArray(r.conferir) ? r.conferir : []).slice(0, 2).forEach(function (x) {
+    if (CONF[x]) soma(2, CONF[x], 'quer conferir: ' + x);
+    else if (x === 'Sol e ventilação' || x === 'Barulho') soma(3, 1, 'quer conferir: ' + x);
+  });
+  if (r.quemDecide === 'Decido sozinho(a)') soma(1, 1, 'decide sozinho(a)');
+  if (r.quemDecide === 'Com a família') soma(3, 1, 'decide com a família');
   // 4) Prazo e quem vai morar.
   if (v.prazoCompra === 'O quanto antes') soma(1, 2, 'prazo: o quanto antes');
   if (v.prazoCompra === 'Mais de 6 meses') soma(3, 1, 'prazo: mais de 6 meses');
@@ -6989,7 +7066,7 @@ function ggoParaIA_(c) {
   var guia = GGO_GUIA_[g];
   return {
     grupo: GGO.NOMES[g],
-    base: ggoNum_(c.ggoConfirmado) ? (ggoNum_(c.ggoOrigem) === g ? 'anúncio e página concordam' : 'confirmado pela página') : 'só pelo anúncio',
+    base: ggoNum_(c.ggoConfirmado) ? (ggoNum_(c.ggoOrigem) === g ? 'anúncio e página concordam' : (ggoNum_(c.ggoOrigem) ? 'confirmado pela página' : 'acesso DIRETO, confirmado pela página')) : 'só pelo anúncio',
     grau: ggoNum_(c.ggoConfirmado) ? String(c.ggoGrau || '') : 'fraco',
     guia: { primeiroContato: guia.primeiroContato, ritmoDaVisita: guia.ritmoDaVisita, oQueLevar: guia.oQueLevar,
       perguntaChave: guia.perguntaChave, objecaoTipica: guia.objecao, comoTratar: guia.comoTratar }
@@ -7011,9 +7088,9 @@ function comoFalar_(c, a) {
 // Linha do topo do dossiê, só para constar: "Gatilho: GGO 2 · SEGURANÇA (origem 2 · confirmado 2 ✓)".
 function htmlGgoLinha_(c) {
   var g = ggoUsado_(c);
-  if (!g) return '';
+  if (!g) return ggoDireto_(c && c.ggoOrigem) ? '<div class="sub" style="margin-top:2px;"><b>Gatilho:</b> DIRETO (sem origem no link, não confirmado na página)</div>' : '';
   var o = ggoNum_(c.ggoOrigem), f = ggoNum_(c.ggoConfirmado);
-  var det = [o ? 'origem ' + o : 'sem origem no link', f ? 'confirmado ' + f + (o && o === f ? ' ✓' : '') : 'não confirmado na página'].join(' · ');
+  var det = [o ? 'origem ' + o : 'origem DIRETO', f ? 'confirmado ' + f + (o && o === f ? ' ✓' : '') : 'não confirmado na página'].join(' · ');
   return '<div class="sub" style="margin-top:2px;"><b>Gatilho:</b> ' + escaparHtml_(ggoRotulo_(g)) + ' (' + escaparHtml_(det) + ')</div>';
 }
 
@@ -7100,6 +7177,9 @@ function admGgo_(dias) {
   try { lerRelatorios_().forEach(function (r) { rels[r.idAgendamento] = r; }); } catch (e) { /* sem aba */ }
   var linhas = {}, conc = { 1: {}, 2: {}, 3: {}, 4: {} }, corr = { 1: {}, 2: {}, 3: {}, 4: {} };
   var tot = { cadastros: 0, comOrigem: 0, confirmados: 0, concordam: 0, comCorretor: 0, corretorConcorda: 0 };
+  // Cards de insights: visitas realizadas com cards, quantas o corretor marcou "Li os cards" e o acerto por tipo.
+  var cards = { visitasComCards: 0, lidos: 0, avaliados: 0, porTipo: {} };
+  TIPOS_CARD_.forEach(function (t) { cards.porTipo[t] = { rotulo: CARD_[t].rotulo, ajudou: 0, emParte: 0, naoAjudou: 0 }; });
   var chave = function (g, m, im) { return g + '|' + m + '|' + im; };
   var nova = function (g, m, im) { return { grupo: g, midia: m, imovel: im, cadastros: 0, agendadas: 0, realizadas: 0, propostas: 0, custo: 0 }; };
   var abaC = abaCadastros_(), ult = abaC.getLastRow();
@@ -7120,6 +7200,16 @@ function admGgo_(dias) {
           x.realizadas++;
           var rel = rels[ag.idAgendamento];
           if (rel && /proposta/i.test(String(rel.proximoPasso || ''))) x.propostas++;
+          if (cardsDoCadastro_({ dossie: r[col('dossie')] }).length) {
+            cards.visitasComCards++;
+            if (ag.cardsLidosEm) cards.lidos++;
+            var av = rel ? lerJson_(rel.cardsAjudaram, []) : [];
+            if (av.length) cards.avaliados++;
+            av.forEach(function (y) {
+              var pt = cards.porTipo[y.tipo]; if (!pt) return;
+              if (y.resposta === 'Ajudou') pt.ajudou++; else if (y.resposta === 'Em parte') pt.emParte++; else pt.naoAjudou++;
+            });
+          }
         }
       }
       if (o) { tot.comOrigem++; if (f) { tot.confirmados++; conc[o][f] = (conc[o][f] || 0) + 1; if (o === f) tot.concordam++; } }
@@ -7149,12 +7239,83 @@ function admGgo_(dias) {
   lista.sort(function (a, b) { return (a.grupo || 9) - (b.grupo || 9) || a.midia.localeCompare(b.midia) || b.cadastros - a.cadastros; });
   var porGrupo = [1, 2, 3, 4, 0].map(function (g) {
     var xs = lista.filter(function (x) { return x.grupo === g; });
-    var s = { grupo: g, nome: g ? GGO.NOMES[g] : 'Sem grupo no link', cadastros: 0, agendadas: 0, realizadas: 0, propostas: 0, custo: 0 };
+    var s = { grupo: g, nome: g ? GGO.NOMES[g] : 'DIRETO (sem origem no link)', cadastros: 0, agendadas: 0, realizadas: 0, propostas: 0, custo: 0 };
     xs.forEach(function (x) { ['cadastros', 'agendadas', 'realizadas', 'propostas', 'custo'].forEach(function (k) { s[k] += x[k]; }); });
     s.custo = Math.round(s.custo * 100) / 100;
     s.custoPorRealizada = s.realizadas && s.custo ? Math.round(s.custo / s.realizadas) : null;
     return s;
   });
   return { ok: true, dias: dias, nomes: GGO.NOMES, porGrupo: porGrupo, linhas: lista, concordancia: conc, corretor: corr, totais: tot,
-    custosNoPeriodo: custos.length, custosSemGrupo: semLinha };
+    custosNoPeriodo: custos.length, custosSemGrupo: semLinha, cards: cards };
+}
+
+// ── Cards de insights para o corretor ──────────────────────────
+// Até 3 cards (fale/mostre/pergunte/leve/evite) com o mais importante do
+// dossiê. Aparecem no PDF, no e-mail da gestão e no painel do corretor.
+var CARD_ = {
+  fale: { rotulo: 'FALE ASSIM', cor: '#1f5fd6', fundo: '#eef4ff' },
+  mostre: { rotulo: 'MOSTRE PRIMEIRO', cor: '#1f7a4d', fundo: '#eefaf3' },
+  pergunte: { rotulo: 'PERGUNTE', cor: '#6b3fb5', fundo: '#f4effc' },
+  leve: { rotulo: 'LEVE', cor: '#C2431B', fundo: '#fff1ec' },
+  evite: { rotulo: 'EVITE', cor: '#a3342a', fundo: '#fdf0ef' }
+};
+function normalizarCards_(lista) {
+  var vistos = {};
+  return (Array.isArray(lista) ? lista : []).filter(function (x) {
+    if (!x || !CARD_[x.tipo] || !String(x.titulo || '').trim() || !String(x.acao || '').trim()) return false;
+    if (!String(x.pista || '').trim() || vistos[x.tipo]) return false; // sem pista concreta, sem card
+    vistos[x.tipo] = true; return true;
+  }).slice(0, 3).map(function (x) {
+    return { tipo: x.tipo, titulo: String(x.titulo).trim().slice(0, 60), acao: String(x.acao).trim().slice(0, 220), pista: String(x.pista).trim().slice(0, 200) };
+  });
+}
+function lerJson_(v, padrao) {
+  if (v && typeof v === 'object') return v;
+  try { var x = JSON.parse(String(v || '')); return x == null ? padrao : x; } catch (e) { return padrao; }
+}
+function cardsDoCadastro_(c) {
+  if (!c || !c.dossie) return [];
+  return normalizarCards_((lerJson_(c.dossie, {}) || {}).cardsCorretor);
+}
+// Respostas do relatório: só para cards que existem e opções válidas.
+function respostasCards_(lista, cards) {
+  if (!Array.isArray(lista) || !cards.length) return '';
+  var ok = OPCOES_RELATORIO_.cardsAjudaram, out = [];
+  lista.slice(0, 3).forEach(function (x) {
+    var i = Number(x && x.indice), card = cards[i];
+    if (!card || ok.indexOf(String(x.resposta)) < 0) return;
+    out.push({ tipo: card.tipo, titulo: card.titulo, resposta: String(x.resposta) });
+  });
+  return out.length ? JSON.stringify(out) : '';
+}
+// HTML dos cards (PDF: compacto=false; e-mail: compacto=true). Tabelas com
+// bgcolor porque o conversor de PDF e o Gmail respeitam melhor.
+function htmlCards_(cards, titulo, compacto) {
+  if (!cards || !cards.length) return '';
+  var e = escaparHtml_, u = compacto ? 'px' : 'pt';
+  var larg = compacto ? 100 : Math.floor(100 / cards.length); // e-mail: um embaixo do outro (celular)
+  var cels = cards.map(function (k) {
+    var t = CARD_[k.tipo];
+    return '<td valign="top" width="' + larg + '%" bgcolor="' + t.fundo + '" style="background:' + t.fundo + ';border:1px solid #dfe5ee;border-top:4px solid ' + t.cor + ';padding:' + (compacto ? '10px 12px' : '6px 9px') + ';">' +
+      '<div style="font-size:' + (compacto ? 11 : 7.5) + u + ';font-weight:bold;letter-spacing:.8px;color:' + t.cor + ';">' + t.rotulo + '</div>' +
+      '<div style="font-size:' + (compacto ? 15 : 10.5) + u + ';font-weight:bold;color:#0b1f3a;margin:2px 0 3px;">' + e(k.titulo) + '</div>' +
+      '<div style="font-size:' + (compacto ? 13 : 9) + u + ';color:#1e293b;">' + e(k.acao) + '</div>' +
+      '<div style="font-size:' + (compacto ? 11 : 8) + u + ';color:#5b6b82;margin-top:4px;"><i>Pista: ' + e(k.pista) + '</i></div></td>';
+  });
+  var esp = '<td style="width:6px;border:0;padding:0;"></td>';
+  return '<div style="font-size:' + (compacto ? 12 : 8.5) + u + ';font-weight:bold;letter-spacing:1px;color:#0b1f3a;margin:0 0 4px;">' + e(titulo) + '</div>' +
+    '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:0;margin:0 0 ' + (compacto ? 16 : 10) + u + ';page-break-inside:avoid;"><tr>' +
+    cels.join(compacto ? '</tr><tr><td style="height:6px;border:0;padding:0;"></td></tr><tr>' : esp) + '</tr></table>';
+}
+// Painel: corretor marcou "Li os cards" antes da visita.
+function painelCardsLidos_(c, id) {
+  var a = minhaVisita_(c, id);
+  if (!a) return { ok: false, erro: 'agendamento_nao_encontrado' };
+  var quando = dataHora_(new Date());
+  try {
+    var aba = abaAgendamentos_(), linha = linhaAgendamento_(aba, 'idAgendamento', id);
+    if (linha && !a.cardsLidosEm) gravarAgendamento_(aba, linha, { cardsLidosEm: quando });
+  } catch (err) { console.error('cards lidos: ' + err); }
+  if (!a.cardsLidosEm) registrarAcao_(c.email, 'corretor', 'cards_lidos', id, a.idCadastro, '');
+  return { ok: true, cardsLidosEm: a.cardsLidosEm || quando };
 }
