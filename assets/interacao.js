@@ -515,6 +515,8 @@
     '.r20 h3{font-size:1.02rem;margin:0 0 4px;line-height:1.3}.r20 .r20-dica{font-size:.82rem;color:var(--muted,#666);margin:0 0 10px}',
     '.r20-nav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;min-height:38px}',
     // Botões de navegação: com cara de botão (contorno ou fundo), nunca só texto solto.
+    '.r20-top .r20-pular{padding:5px 12px;font-size:.84rem}',
+    '.r20-fora{font:inherit;font-size:.84rem;font-weight:700;border:1.5px solid #cfcfcf;background:#fff;color:#555;border-radius:99px;padding:7px 14px;cursor:pointer}',
     '.r20-pular,.r20-voltar{font:inherit;font-size:.86rem;font-weight:700;border:1.5px solid var(--orange-light,#F47A52);background:#fff;color:var(--orange-ink,#C2431B);border-radius:99px;padding:7px 14px;cursor:pointer}',
     '.r20-prox{font:inherit;font-size:.9rem;font-weight:800;border:0;background:var(--orange,#EF6236);color:#fff;border-radius:99px;padding:9px 18px;cursor:pointer;box-shadow:0 3px 10px rgba(239,98,54,.3)}',
     '.r20-prox[disabled]{opacity:.45;cursor:default;box-shadow:none}',
@@ -612,7 +614,8 @@
         }).join('') + '</div>';
       }
       cx.innerHTML = '<div class="' + (anim ? 'r20-anim' : '') + '">' +
-        '<div class="r20-top"><span>Pergunta ' + (i + 1) + ' de ' + qs.length + '</span><span>' + feitas + ' respondida' + (feitas === 1 ? '' : 's') + '</span></div>' +
+        '<div class="r20-top"><span>Pergunta ' + (i + 1) + ' de ' + qs.length + ' · ' + feitas + ' respondida' + (feitas === 1 ? '' : 's') + '</span>' +
+          '<button type="button" class="r20-pular" data-cz-clique="responda20_pular">' + (respondidaR20(q) ? 'Seguir ›' : 'Pular ›') + '</button></div>' +
         '<div class="r20-barra"><i style="width:' + Math.round(i / qs.length * 100) + '%"></i></div>' +
         '<h3>' + esc(q.titulo) + '</h3>' + (q.dica ? '<p class="r20-dica">' + esc(q.dica) + '</p>' : '') + opc +
         '<p class="cz-ok" role="status"></p>' +
@@ -621,7 +624,7 @@
           (q.tipo === 'varios'
             ? '<button type="button" class="r20-prox" data-cz-clique="responda20_proxima"' + (v.length ? '' : ' disabled') + '>Próxima ›</button>'
             : '') +
-          '<button type="button" class="r20-pular" data-cz-clique="responda20_pular">' + (respondidaR20(q) ? 'Seguir ›' : 'Pular') + '</button>' +
+          '<button type="button" class="r20-fora" data-cz-clique="responda20_depois">Responder depois</button>' +
         '</div></div>';
       var ok = cx.querySelector('.cz-ok');
       var mostrarOk = function (val) { ok.textContent = (Array.isArray(val) ? val.length : val) ? '✓ Anotado. ' + q.ok(val) : ''; };
@@ -657,6 +660,10 @@
       var pr = cx.querySelector('.r20-prox'); if (pr) pr.addEventListener('click', function () { ir(i + 1); });
       cx.querySelector('.r20-pular').addEventListener('click', function () { if (!respondidaR20(q)) CZ().marco('pulou_' + q.k); ir(i + 1); });
       var vt = cx.querySelector('.r20-voltar'); if (vt) vt.addEventListener('click', function () { ir(i - 1); });
+      // Sai do bloco sem responder: vai direto para o resto da página.
+      cx.querySelector('.r20-fora').addEventListener('click', function () { CZ().marco('responda20_depois'); ir(qs.length);
+        var prox = s.nextElementSibling; while (prox && (prox.hidden || prox.offsetHeight === 0)) prox = prox.nextElementSibling;
+        if (prox && prox.scrollIntoView) prox.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     }
     desenhar(false);
     if (!ant) depois($('im-pronto-box'), s);

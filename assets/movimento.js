@@ -78,6 +78,8 @@
 
   function preparar(el) {
     if (el.__mv) return; el.__mv = true;
+    // "Responda em 20 segundos" troca de pergunta o tempo todo: nunca esconder nada dele.
+    if (el.closest && el.closest('#cz-r20')) return;
     // O que já está na tela ao abrir a página fica como está (não pisca).
     if (naTela(el)) return;
     el.classList.add('mv'); io.observe(el);
@@ -100,8 +102,18 @@
     varrer();
     new MutationObserver(depois).observe(document.body, { childList: true, subtree: true });
     window.addEventListener('lidder:imovel', depois);
-    // Segurança: nada fica invisível se algo der errado.
-    setTimeout(function () { document.querySelectorAll('.mv:not(.mv-in)').forEach(function (el) { if (naTela(el)) el.classList.add('mv-in'); }); }, 2500);
+    // Segurança: nada fica invisível se algo der errado (alguns navegadores de
+    // aplicativo não avisam a entrada na tela). Ao rolar, mostra o que já passou
+    // ou está na tela; e depois de 4 s mostra tudo de qualquer jeito.
+    var revelar = function (tudo) {
+      document.querySelectorAll('.mv:not(.mv-in)').forEach(function (el) {
+        if (tudo || el.getBoundingClientRect().top < (window.innerHeight || 800)) { io.unobserve(el); el.classList.add('mv-in'); }
+      });
+    };
+    var rr = 0;
+    window.addEventListener('scroll', function () { if (rr) return; rr = setTimeout(function () { rr = 0; revelar(false); }, 150); }, { passive: true });
+    setTimeout(function () { revelar(false); }, 2500);
+    setTimeout(function () { revelar(true); }, 4000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();
