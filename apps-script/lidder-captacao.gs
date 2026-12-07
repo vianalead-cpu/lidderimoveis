@@ -190,7 +190,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-07.11';
+var VERSAO_CODIGO = '2026-12-07.12';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -2152,7 +2152,8 @@ var PROMPT_SISTEMA_ = [
   '',
   'n) COMO A PÁGINA FUNCIONA HOJE (para ler o mapa certo): na ordem, fotos do anúncio (trocam sozinhas a cada 3 s, com "Amei!/Gostei/Não curti"),',
   '   preço e custos, a pergunta SOZINHA e sempre visível "O que pesa mais na sua decisão?" (rapidez, segurança, tranquilidade ou',
-  '   novidade; opcional, um toque; é o sinal mais forte do grupo), "Pronto para visitar", "Características" (área, quartos, vagas, andar e ficha), "Vídeo do imóvel" e "Destaques do imóvel", os três FECHADOS,',
+  '   novidade; um toque; é o sinal mais forte do grupo; ATÉ RESPONDER, o resto da página e os botões de agendar ficam escondidos com o aviso',
+  '   "Enquete rápida para continuar...", então quem agendou respondeu, mas a resposta é OBRIGATÓRIA e pode ser um toque rápido), "Pronto para visitar", "Características" (área, quartos, vagas, andar e ficha), "Vídeo do imóvel" e "Destaques do imóvel", os três FECHADOS,',
   '   cada um com "Quero ver ›". Ao tocar, aparecem "Perguntas rápidas!": até 3',
   '   perguntas OBRIGATÓRIAS (uma por vez, todas DECLARADAS) e só depois o conteúdo abre. Vídeo pergunta, nesta ordem, as primeiras sem',
   '   resposta entre: "O que quer ver primeiro na visita?"',

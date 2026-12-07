@@ -29,6 +29,13 @@
   // ── Estilos ───────────────────────────────────────────
   var css = document.createElement('style');
   css.textContent = [
+    // Trava até responder "O que pesa mais" (Leo, 2026-12-07)
+    'body.cz-trava-pesa #cz-pesa ~ *, body.cz-trava-pesa .barra, body.cz-trava-pesa .folha, body.cz-trava-pesa .fundo, body.cz-trava-pesa #topo-msg{display:none!important}',
+    'body.cz-trava-pesa #cz-pesa{box-shadow:0 0 0 2px var(--orange,#EF6236);margin-bottom:40px}',
+    '.cz-enquete{display:inline-block;margin:0 0 10px;padding:6px 12px;border-radius:99px;background:var(--orange,#EF6236);color:#fff;font-weight:800;font-size:.9rem;animation:cz-enq 1.6s ease-in-out infinite}',
+    '.cz-enquete[hidden]{display:none}',
+    '@keyframes cz-enq{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}',
+    '@media (prefers-reduced-motion: reduce){.cz-enquete{animation:none}}',
     '.cz-bloco{margin:0 0 24px;background:var(--bg,#f3f3f3);border:0;border-radius:16px;padding:16px}',
     '.cz-bloco h2{font-size:1.02rem;margin:0 0 4px}.cz-bloco .cz-sub{color:var(--muted,#666);font-size:.86rem;margin:0 0 12px}',
     '.cz-grade{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}@media(max-width:420px){.cz-grade{grid-template-columns:repeat(2,1fr)}}',
@@ -133,12 +140,24 @@
   function montarPesaMais() {
     if ($('cz-pesa')) return;
     var s = secao('cz-pesa', 'pesa_mais', 'O que pesa mais na sua decisão?', 'Um toque só.');
+    // Leo (2026-12-07): até responder, o resto da página (inclusive a barra e
+    // o formulário de agendamento) fica escondido e aparece só este aviso.
+    var aviso = document.createElement('p'); aviso.className = 'cz-enquete'; aviso.setAttribute('role', 'status');
+    aviso.innerHTML = '<span aria-hidden="true">👇</span> Enquete rápida para continuar...';
+    s.insertBefore(aviso, s.firstChild);
     var grade = document.createElement('div'); grade.className = 'cz-grade cz-grade4';
     var ok = document.createElement('p'); ok.className = 'cz-ok'; ok.hidden = true;
     var atual = resp('pesaMais') || '';
     var desenhar = function () {
       grade.querySelectorAll('.cz-card').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === atual)); });
       ok.hidden = !atual; ok.textContent = atual ? '✓ Anotado. ' + PESA_OK[atual] : '';
+      aviso.hidden = !!atual;
+      var tinha = document.body.classList.contains('cz-trava-pesa');
+      document.body.classList.toggle('cz-trava-pesa', !atual);
+      if (tinha && atual) {
+        CZ().marco('liberou_pagina');
+        if (window.LIDDER_MV && LIDDER_MV.revelar) LIDDER_MV.revelar();
+      }
     };
     PESA.forEach(function (c) {
       var b = document.createElement('button');
