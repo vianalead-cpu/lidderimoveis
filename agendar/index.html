@@ -272,17 +272,17 @@
           </div>
 
           <div class="q" id="q-prios">
-            <span class="label" id="l-p">O que é mais importante encontrar? <small>Toque quantas quiser, na ordem de importância.</small></span>
+            <span class="label" id="l-p">O que é mais importante encontrar? <small>Toque em até 3, na ordem de importância.</small></span>
             <div class="prios" id="prios" role="group" aria-labelledby="l-p"></div>
             <div class="error">Escolha pelo menos uma prioridade.</div>
           </div>
 
           <div class="q" id="q-motivo">
-            <label class="label" for="motivo">O que te motivou a procurar um imóvel agora? <small>Conte um pouco sobre o que está buscando.</small></label>
+            <label class="label" for="motivo">O que te motivou a procurar um imóvel agora? <small>Um toque já basta. Se quiser, conte com suas palavras.</small></label>
             <div class="chips" id="chips"></div>
             <textarea class="input" id="motivo" maxlength="2000" placeholder="Ex.: Meu filho vai nascer e o apartamento atual ficou pequeno. Queremos mais espaço e lazer perto de casa."></textarea>
             <div class="medidor" id="medidor" aria-live="polite"><div class="trilho"><i></i></div><span>Conte com suas palavras</span></div>
-            <div class="error">Conte, mesmo que brevemente, o que você procura.</div>
+            <div class="error">Toque em uma opção ou escreva algumas palavras.</div>
           </div>
         </section>
 
@@ -356,8 +356,8 @@
       'Acabamento e qualidade construtiva', 'Vagas de garagem', 'Preço e condições de pagamento',
       'Potencial de valorização do imóvel', 'Facilidade para alugar'];
     const SUGESTOES = {
-      moradia: ['Sair do aluguel', 'Mais espaço para a família', 'Morar perto do parque', 'Imóvel novo, sem reforma', 'Primeiro imóvel'],
-      investimento: ['Renda com aluguel', 'Valorização da região', 'Imóvel fácil de alugar', 'Diversificar investimentos', 'Proteger o patrimônio']
+      moradia: ['Sair do aluguel', 'Família crescendo', 'Mais espaço', 'Mudar de bairro', 'Ficar perto do trabalho/escola', 'Outro'],
+      investimento: ['Investir', 'Renda com aluguel', 'Valorização da região', 'Outro']
     };
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -472,7 +472,7 @@
     $('prios').innerHTML = PRIORIDADES.map(p => '<button type="button" class="prio" aria-pressed="false" data-valor="' + esc(p) + '"><span class="ord" aria-hidden="true"></span>' + esc(p) + '</button>').join('');
     document.querySelectorAll('.prio').forEach(b => b.addEventListener('click', () => {
       const v = b.dataset.valor, i = prioridades.indexOf(v);
-      if (i >= 0) prioridades.splice(i, 1); else prioridades.push(v);
+      if (i >= 0) prioridades.splice(i, 1); else { if (prioridades.length >= 3) prioridades.shift(); prioridades.push(v); } // até 3, na ordem
       document.querySelectorAll('.prio').forEach(x => {
         const pos = prioridades.indexOf(x.dataset.valor);
         x.setAttribute('aria-pressed', String(pos >= 0));
@@ -491,6 +491,7 @@
         b.type = 'button'; b.className = 'chip'; b.textContent = txt;
         b.setAttribute('aria-pressed', String(motivo.value.includes(txt)));
         b.addEventListener('click', () => {
+          if (txt === 'Outro') { motivo.placeholder = 'Conte em poucas palavras o que você procura.'; motivo.focus(); return; }
           if (motivo.value.includes(txt)) {
             motivo.value = motivo.value.replace(new RegExp('(^|[,.] ?)' + txt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[,.]? ?'), '$1').replace(/^[,.] ?/, '').replace(/[,\s]+$/, '').trim();
           } else {
@@ -507,7 +508,7 @@
       const n = motivo.value.trim().length, m = $('medidor');
       m.querySelector('i').style.width = Math.min(100, n / 160 * 100) + '%';
       m.classList.toggle('boa', n >= 30 && n < 120); m.classList.toggle('otima', n >= 120);
-      m.querySelector('span').textContent = n === 0 ? 'Conte com suas palavras' : n < 30 ? 'Pode contar um pouco mais?'
+      m.querySelector('span').textContent = n === 0 ? 'Um toque já basta (texto é opcional)' : n < 30 ? 'Pode contar um pouco mais?'
         : n < 120 ? 'Boa! Mais um detalhe ajuda ainda mais' : 'Ótimo, isso ajuda muito na seleção';
     }
     motivo.addEventListener('input', () => { medir(); if (motivo.value.trim()) marcar($('q-motivo'), true); });
@@ -685,6 +686,7 @@
             window.LIDDER_EVENTO('lead', ev); window.LIDDER_EVENTO('agendamento', ev);
           } catch (e) {}
           if (window.LIDDER_CZ) LIDDER_CZ.cadastrou(r.idCadastro);
+          { const sg = window.LIDDER_GGO && LIDDER_GGO.texto ? LIDDER_GGO.texto('sucesso') : ''; if (sg) $('s-titulo').textContent = sg; }
           form.hidden = true; $('tela-sucesso').hidden = false;
           sessionStorage.removeItem(CHAVE_INTERESSE);
           window.scrollTo(0, 0);

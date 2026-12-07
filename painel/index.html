@@ -283,6 +283,17 @@
     /* Grupo de Gatilho de Origem: selo + "Como falar" (insights do MAX, sem teoria) */
     .ggo-selo { display: inline-block; margin-left: 6px; background: #eef2ff; color: #3730a3; border-radius: 99px; padding: 1px 8px; font-size: .68rem; font-weight: 800; letter-spacing: .04em; vertical-align: middle; }
     .falar { margin: 10px 16px 0; background: #f5f7ff; border: 1px solid #dfe4ff; border-radius: 12px; padding: 8px 12px; font-size: .84rem; line-height: 1.4; }
+    .cards-max { margin: 10px 16px 0; border: 1px solid #e5e7eb; border-radius: 12px; padding: 8px 10px; background: #fff; }
+    .cards-max > summary { cursor: pointer; font-weight: 800; font-size: .82rem; color: #0b1f3a; }
+    .cards-max .cm-lista { display: grid; gap: 8px; margin-top: 8px; }
+    .cm { border-radius: 10px; padding: 8px 10px; border-top: 4px solid var(--cm); background: var(--cmf); }
+    .cm .cm-t { font-size: .66rem; font-weight: 800; letter-spacing: .08em; color: var(--cm); }
+    .cm b { display: block; font-size: .92rem; margin: 2px 0; color: #0b1f3a; } .cm p { margin: 0; font-size: .84rem; line-height: 1.4; }
+    .cm small { display: block; margin-top: 4px; color: var(--muted); font-style: italic; font-size: .74rem; }
+    .cm-fale { --cm: #1f5fd6; --cmf: #eef4ff; } .cm-mostre { --cm: #1f7a4d; --cmf: #eefaf3; } .cm-pergunte { --cm: #6b3fb5; --cmf: #f4effc; }
+    .cm-leve { --cm: #C2431B; --cmf: #fff1ec; } .cm-evite { --cm: #a3342a; --cmf: #fdf0ef; }
+    .cm-lido { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: .8rem; color: var(--muted); }
+    .cm-lido .ok { color: var(--ok, #1f9d63); font-weight: 700; }
     .falar summary { cursor: pointer; font-weight: 800; color: #3730a3; font-size: .8rem; }
     .falar dl { margin: 6px 0 0; display: grid; gap: 5px; } .falar dt { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; } .falar dd { margin: 0; }
     @media (max-width: 480px) { .tag { display: none !important; } }
@@ -557,6 +568,18 @@
       return '<details class="falar"' + (aberto ? ' open' : '') + '><summary>Como falar com ' + esc(primeiro(c.nome)) + '</summary><dl>' +
         l('1º contato', x.primeiroContato) + l('Na visita', x.ritmoDaVisita) + l('O que levar', x.oQueLevar) + l('Pergunta para avançar', x.perguntaChave) + '</dl></details>';
     }
+    // Cards do MAX (até 3): abertos no dia da visita, com "✓ Li os cards".
+    const CM_ROT = { fale: 'FALE ASSIM', mostre: 'MOSTRE PRIMEIRO', pergunte: 'PERGUNTE', leve: 'LEVE', evite: 'EVITE' };
+    function cardsMax(lista, titulo, aberto, a) {
+      if (!lista || !lista.length) return '';
+      const lido = a && a.cardsLidosEm;
+      return '<details class="cards-max"' + (aberto ? ' open' : '') + '><summary>' + esc(titulo) + ' (' + lista.length + ')' + (lido ? ' ✓' : '') + '</summary><div class="cm-lista">' +
+        lista.map(k => '<div class="cm cm-' + esc(k.tipo) + '"><span class="cm-t">' + esc(CM_ROT[k.tipo] || k.tipo) + '</span><b>' + esc(k.titulo) + '</b><p>' + esc(k.acao) + '</p>' +
+          (k.pista ? '<small>Pista: ' + esc(k.pista) + '</small>' : '') + '</div>').join('') + '</div>' +
+        (a ? '<div class="cm-lido">' + (lido ? '<span class="ok">✓ Lidos em ' + esc(String(lido).slice(0, 16)) + '</span>'
+          : '<span>Leia antes da visita.</span>' + bt('b-ok', '✓', 'Li os cards', 'data-cards-lidos="' + esc(a.idAgendamento) + '"')) + '</div>' : '') +
+        '</details>';
+    }
     function zapFollowUp(a, cli) {
       if (!cli || !cli.followUp || !a.telefone) return '';
       const txt = cli.followUp.replace('{n}', primeiro(a.nome));
@@ -630,7 +653,8 @@
           '<div class="vc-im-cods">' + (a.imovel ? '<span class="mixcod">MIX ' + esc(a.imovel) + '</span>' : '') + (a.codImobzi ? '<span class="cod">COD IMOBZI ' + esc(a.codImobzi) + '</span>' : '') + '</div>' +
         '</div></div>') +
         '<div class="vc-meta">' + meta.join('') + '</div>' +
-        (a.status === 'SOLICITADO' || a.status === 'CONFIRMADO' ? comoFalar(cli, false) : '') +
+        (a.status === 'SOLICITADO' || a.status === 'CONFIRMADO' ? cardsMax(a.cards, 'Cards do MAX para esta visita', hoje && !a.cardsLidosEm, a) + comoFalar(cli, false) : '') +
+        (a.status === 'REALIZADO' ? cardsMax(a.cardsPos, 'Cards do MAX para o próximo contato', false, null) : '') +
         (prim.filter(Boolean).length ? '<div class="vc-prim">' + prim.filter(Boolean).join('') + '</div>' : '') +
         (sec.filter(Boolean).length ? '<div class="vc-sec">' + sec.filter(Boolean).join('') + '</div>' : '') +
         (mais.length ? '<details class="vc-mais"><summary>Outras opções</summary><div class="vc-sec">' + mais.join('') + '</div></details>' : '') +
@@ -708,7 +732,7 @@
             (temNota ? '<div class="vc-max ' + (TEMP[c.temperatura] || '') + '"><b>' + esc(c.nota) + '</b><span>' + esc(c.temperatura || 'MAX') + '</span></div>' : '') + '</div>' +
             '<div class="docs">' + docDossie(c) + '</div>' +
             (tags.length ? '<div class="tags">' + tags.map(t => '<span>' + esc(t) + '</span>').join('') + '</div>' : '') +
-            (det ? '<div class="det">' + det + '</div>' : '') + comoFalar(c, false) +
+            (det ? '<div class="det">' + det + '</div>' : '') + cardsMax(c.cards, 'Cards do MAX', false, null) + comoFalar(c, false) +
             '<div class="vc-meta">' + (c.telefone ? '<a href="tel:+' + esc(telZap(c.telefone)) + '">📞 ' + esc(foneBr(c.telefone)) + '</a>' : '') + (c.email ? '<span class="cinza">' + esc(c.email) + '</span>' : '') + '</div>' +
             '<div class="vc-prim">' + (c.telefone ? lk('b-zap', '💬', 'WhatsApp', zap, ' target="_blank" rel="noopener" data-zap-cad="' + esc(c.idCadastro) + '"') : '') +
               (c.idAgendamento ? bt('b-ghost', '📅', 'Ver visita', 'data-ver-visita="' + esc(c.idAgendamento) + '"') : '') + '</div>' +
@@ -727,6 +751,17 @@
       const ir = e.target.closest('[data-ir]'); if (ir) { irPara(ir.dataset.ir); return; }
       const ver = e.target.closest('[data-ver-visita]');
       if (ver) { const a = D.visitas.find(x => x.idAgendamento === ver.dataset.verVisita); if (a) { agAba = abaDaVisita(a); irPara('agenda'); desenharAgenda(); destacar('vis-' + a.idAgendamento); } else toast('Visita fora do período do painel.'); return; }
+      const cl = e.target.closest('[data-cards-lidos]');
+      if (cl) {
+        cl.disabled = true;
+        try {
+          const r = await api('painel_cards_lidos', { idAgendamento: cl.dataset.cardsLidos });
+          if (!r.ok) throw new Error('Não foi possível salvar.');
+          const a = D.visitas.find(x => x.idAgendamento === cl.dataset.cardsLidos); if (a) a.cardsLidosEm = r.cardsLidosEm;
+          toast('Anotado: cards lidos ✓'); desenharTudo();
+        } catch (err) { toast(err.message); cl.disabled = false; }
+        return;
+      }
       const z = e.target.closest('[data-zap],[data-zap-cad]');
       if (z) { api('painel_whatsapp', { idAgendamento: z.dataset.zap || '', idCadastro: z.dataset.zapCad || '' }).catch(() => {}); return; }
       const st = e.target.closest('[data-st]');

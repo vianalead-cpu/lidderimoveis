@@ -3,7 +3,8 @@
 // e vão junto com o cadastro (e, com consentimento, para a aba VISITAS).
 //
 //   1. "O que mais importa para você?"  → cartões de prioridade (até 3)
-//  1b. "O que pesa mais na sua decisão?" → um toque (sinal do Grupo de Gatilho de Origem)
+//  1b. "Responda em 20 segundos" → um cartão, uma pergunta por vez: o que pesa mais, momento,
+//      o que ver primeiro, o que conferir, quem vai morar, quem decide, conhece a região
 //   2. Amei! / Gostei / Não curti nas fotos (isca e outras opções) → ambientes que encantam ou incomodam
 //   3. (Simulador de parcela: retirado do site a pedido do Leo em 2026-12-05)
 //   4. "Quem vai morar?"                → composição da família
@@ -129,8 +130,6 @@
   // Um toque, uma escolha. É o sinal mais forte do Grupo de Gatilho de Origem
   // confirmado (calculado no Apps Script). Nada aqui cita grupo ou perfil.
   var PESA = [['⏱️', 'Rapidez'], ['🛡️', 'Segurança'], ['🌿', 'Tranquilidade'], ['✨', 'Novidade']];
-  var PESA_OK = { 'Rapidez': 'Vamos direto ao que importa.', 'Segurança': 'Na visita você confere cada detalhe com calma.',
-    'Tranquilidade': 'Tudo no seu ritmo, sem pressa.', 'Novidade': 'Prepare-se para ver cada ambiente de pertinho.' };
   function montarPesaMais() {
     if ($('cz-pesa')) return;
     var s = secao('cz-pesa', 'pesa_mais', 'O que pesa mais na sua decisão?', 'Um toque só.');
@@ -272,7 +271,6 @@
   }
 
   // ── 4. Quem vai morar? ────────────────────────────────
-  var MORAR = ['Só eu', 'Casal', 'Filhos pequenos', 'Filhos adolescentes', 'Pais ou idosos', 'Pets', 'É para investir'];
   function montarMorar() {
     if ($('cz-morar')) return;
     var s = secao('cz-morar', 'quem_vai_morar', 'Quem vai morar com você?', 'Toque em todos que se aplicam.');
@@ -502,6 +500,168 @@
     depois($('cz-eoa') || $('cz-morar') || $('cz-prio') || $('im-pronto-box'), s);
   }
 
+  // ── "Responda em 20 segundos" (Leo aprovou em 2026-12-07) ──
+  // Um cartão só, uma pergunta de um toque por vez, com "Pular". Junta
+  // "O que pesa mais", "Quem vai morar" e "Você já conhece a região?" e traz
+  // 4 perguntas novas (momento, o que ver primeiro, o que conferir, quem decide).
+  // A 1ª pergunta muda conforme o anúncio (ggo.js). Tudo é DECLARADO para o MAX.
+  // Os nomes de clique (data-cz-clique) seguem os antigos: pesa_mais_*, morar_*,
+  // conheceBairro: *, conheceCondominio: *.
+  var R20_CSS = document.createElement('style');
+  R20_CSS.textContent = [
+    '.r20{background:#fff;border:1px solid var(--line,#e6e6e6);border-radius:16px;padding:14px 14px 12px;box-shadow:0 2px 10px rgba(0,0,0,.05)}',
+    '.r20-top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.78rem;color:var(--muted,#666);margin:0 0 6px}',
+    '.r20-barra{height:5px;border-radius:99px;background:#eee;overflow:hidden;margin:0 0 12px}.r20-barra i{display:block;height:100%;background:var(--orange,#EF6236);transition:width .3s}',
+    '.r20 h3{font-size:1.02rem;margin:0 0 4px;line-height:1.3}.r20 .r20-dica{font-size:.82rem;color:var(--muted,#666);margin:0 0 10px}',
+    '.r20-nav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;min-height:38px}',
+    // Botões de navegação: com cara de botão (contorno ou fundo), nunca só texto solto.
+    '.r20-pular,.r20-voltar{font:inherit;font-size:.86rem;font-weight:700;border:1.5px solid var(--orange-light,#F47A52);background:#fff;color:var(--orange-ink,#C2431B);border-radius:99px;padding:7px 14px;cursor:pointer}',
+    '.r20-prox{font:inherit;font-size:.9rem;font-weight:800;border:0;background:var(--orange,#EF6236);color:#fff;border-radius:99px;padding:9px 18px;cursor:pointer;box-shadow:0 3px 10px rgba(239,98,54,.3)}',
+    '.r20-prox[disabled]{opacity:.45;cursor:default;box-shadow:none}',
+    '.r20 .cz-ok{min-height:1.2em}',
+    '.r20-fim{text-align:center;padding:6px 0 2px}.r20-fim b{display:block;font-size:1rem;margin:0 0 4px}.r20-fim p{margin:0 0 10px;font-size:.86rem;color:var(--muted,#666)}',
+    '.r20-selo{display:inline-block;margin-top:8px;font-size:.8rem;font-weight:700;color:var(--ok,#1f9d63)}',
+    // Texto de leitura: sem contorno, sem fundo, sem cara de botão.
+    '.r20-transp{font-size:.74rem;color:var(--muted,#777);margin:10px 0 0;text-align:center}',
+    '.r20 .cz-card{min-height:64px}.r20-anim{animation:r20-in .25s ease-out}@keyframes r20-in{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}',
+    '@media (prefers-reduced-motion: reduce){.r20-anim{animation:none}}'
+  ].join('\n');
+  document.head.appendChild(R20_CSS);
+
+  var PESA_OK = { 'Rapidez': 'Vamos direto ao que importa.', 'Segurança': 'Na visita você confere cada detalhe com calma.',
+    'Tranquilidade': 'Tudo no seu ritmo, sem pressa.', 'Novidade': 'Prepare-se para ver cada ambiente de pertinho.' };
+  var MORAR = ['Só eu', 'Casal', 'Filhos pequenos', 'Filhos adolescentes', 'Pais ou idosos', 'Pets', 'É para investir'];
+  function perguntasR20() {
+    var bairro = (MIX() && MIX().bairro && MIX().bairro()) || '';
+    var lista = [
+      { k: 'pesaMais', clique: 'pesa_mais_', titulo: 'O que pesa mais na sua decisão?', tipo: 'card',
+        opcoes: [['⏱️', 'Rapidez'], ['🛡️', 'Segurança'], ['🌿', 'Tranquilidade'], ['✨', 'Novidade']],
+        ok: function (v) { return PESA_OK[v]; } },
+      { k: 'momento', clique: 'momento_', titulo: 'Em que momento você está?', tipo: 'chip',
+        opcoes: ['Só olhando', 'Comparando opções', 'Se eu gostar, quero fechar'],
+        ok: function (v) { return v === 'Só olhando' ? 'Sem pressão: a visita é para conhecer.' : v === 'Comparando opções' ? 'O corretor ajuda você a comparar.' : 'O corretor leva as condições para conversar.'; } },
+      { k: 'comodoPrimeiro', clique: 'comodo_', titulo: 'O que você quer ver primeiro na visita?', tipo: 'card',
+        opcoes: [['🛋️', 'Sala e varanda'], ['🍳', 'Cozinha'], ['🛏️', 'Quartos'], ['🏊', 'Lazer'], ['🌇', 'Vista']],
+        ok: function (v) { return 'O corretor começa por: ' + v.toLowerCase() + '.'; } },
+      { k: 'conferir', clique: 'conferir_', titulo: 'O que você quer conferir com calma?', tipo: 'varios', max: 2, dica: 'Toque em até 2.',
+        opcoes: ['Documentação', 'Custos do condomínio', 'Estado de conservação', 'Sol e ventilação', 'Barulho'],
+        ok: function (v) { return 'O corretor prepara: ' + v.join(' e ').toLowerCase() + '.'; } },
+      { k: 'quemVaiMorar', clique: 'morar_', titulo: 'Quem vai morar com você?', tipo: 'varios', dica: 'Toque em todos que se aplicam.', opcoes: MORAR,
+        ok: function (v) { return 'O corretor vai pensar nos espaços para ' + (v.length === 1 && v[0] === 'Só eu' ? 'você' : 'todos') + '.'; } },
+      { k: 'quemDecide', clique: 'decide_', titulo: 'Quem decide a compra com você?', tipo: 'chip',
+        opcoes: ['Decido sozinho(a)', 'Com cônjuge', 'Com a família', 'Com alguém de confiança'],
+        ok: function (v) { return v === 'Decido sozinho(a)' ? 'Anotado.' : 'Quem decide junto pode vir na visita também.'; } }
+    ];
+    if (imovel && ehCondominio(imovel)) lista.push({ k: 'conheceCondominio', clique: 'conheceCondominio: ', titulo: 'Você já conhece este condomínio?', tipo: 'chip', regiao: true,
+      opcoes: ['Já visitei', 'Conheço de nome', 'Não conheço'], ok: function () { return 'O corretor sabe o que mostrar com mais calma.'; } });
+    lista.push({ k: 'conheceBairro', clique: 'conheceBairro: ', titulo: bairro ? 'Você já conhece o bairro ' + bairro + '?' : 'Você já conhece o bairro?', tipo: 'chip', regiao: true, bairro: bairro,
+      opcoes: ['Moro ou já morei', 'Conheço bem', 'Conheço pouco', 'Não conheço'], ok: function () { return 'O corretor sabe o que mostrar com mais calma.'; } });
+    // A 1ª pergunta conversa com o anúncio (G1 momento, G2 conferir, G3 quem decide, G4 o que ver primeiro).
+    var g = window.LIDDER_GGO ? Number(LIDDER_GGO.grupo) || 0 : 0;
+    var primeira = { 1: 'momento', 2: 'conferir', 3: 'quemDecide', 4: 'comodoPrimeiro' }[g];
+    if (primeira) lista.sort(function (a, b) { return (a.k === primeira ? -1 : 0) - (b.k === primeira ? -1 : 0); });
+    return lista;
+  }
+  function valorR20(q) {
+    var v = resp(q.k);
+    if (q.regiao) return v && v.resposta ? v.resposta : '';
+    if (q.tipo === 'varios') return Array.isArray(v) ? v.slice() : [];
+    return v || '';
+  }
+  function respondidaR20(q) { var v = valorR20(q); return Array.isArray(v) ? v.length > 0 : !!v; }
+  function montarResponda() {
+    if (!imovel) return;
+    var bairro = (MIX() && MIX().bairro && MIX().bairro()) || '';
+    var chave = imovel.codigo + '|' + bairro + '|' + (window.LIDDER_GGO ? LIDDER_GGO.grupo : 0);
+    var ant = $('cz-r20'); if (ant && ant.dataset.chave === chave) return;
+    var qs = perguntasR20();
+    var s = ant || secao('cz-r20', 'responda20', 'Responda em 20 segundos', 'Um toque por pergunta. Seu corretor já chega sabendo o que mostrar.');
+    s.dataset.chave = chave;
+    var cx = s.querySelector('.r20');
+    if (!cx) { cx = document.createElement('div'); cx.className = 'r20'; s.appendChild(cx);
+      var tr = document.createElement('p'); tr.className = 'r20-transp'; tr.textContent = 'Usamos suas respostas só para preparar a sua visita.'; s.appendChild(tr); }
+    // Começa na 1ª pergunta ainda sem resposta.
+    var i = 0; while (i < qs.length && respondidaR20(qs[i])) i++;
+    var timer = null;
+    function gravar(q, v) {
+      if (q.regiao) CZ().resposta(q.k, v ? { resposta: v, imovel: imovel.codigo, bairro: q.bairro || bairro } : null);
+      else CZ().resposta(q.k, Array.isArray(v) ? v.slice() : v);
+      if (q.k === 'pesaMais' && window.LIDDER_GGO && LIDDER_GGO.pelaResposta) LIDDER_GGO.pelaResposta(v); // DIRETO: adapta os textos
+    }
+    function ir(n) { clearTimeout(timer); i = Math.max(0, Math.min(qs.length, n)); desenhar(true); }
+    function desenhar(anim) {
+      var feitas = qs.filter(respondidaR20).length;
+      if (i >= qs.length) {
+        cx.innerHTML = '<div class="r20-fim' + (anim ? ' r20-anim' : '') + '"><b>' + (feitas ? '✓ Pronto, obrigado!' : 'Tudo bem, fica para depois.') + '</b>' +
+          '<p>' + (feitas ? 'Você respondeu ' + feitas + ' de ' + qs.length + '. ' : '') + 'Quando quiser, é só escolher o dia da visita.</p>' +
+          '<button type="button" class="r20-voltar" data-cz-clique="responda20_revisar">Revisar respostas</button>' +
+          (feitas ? '<div><span class="r20-selo">✓ Seu corretor já vai saber disso</span></div>' : '') + '</div>';
+        cx.querySelector('.r20-voltar').addEventListener('click', function () { ir(0); });
+        return;
+      }
+      var q = qs[i], v = valorR20(q);
+      var opc;
+      if (q.tipo === 'card') {
+        opc = '<div class="cz-grade' + (q.opcoes.length === 4 ? ' cz-grade4' : '') + '">' + q.opcoes.map(function (o) {
+          return '<button type="button" class="cz-card" data-v="' + esc(o[1]) + '" data-cz-clique="' + esc(q.clique + o[1]) + '" aria-pressed="' + (v === o[1]) + '"><span class="ic" aria-hidden="true">' + o[0] + '</span><span>' + esc(o[1]) + '</span></button>';
+        }).join('') + '</div>';
+      } else {
+        opc = '<div class="cz-chips">' + q.opcoes.map(function (o) {
+          var on = Array.isArray(v) ? v.indexOf(o) >= 0 : v === o;
+          return '<button type="button" class="cz-chip" data-v="' + esc(o) + '" data-cz-clique="' + esc(q.clique + o) + '" aria-pressed="' + on + '">' + esc(o) + '</button>';
+        }).join('') + '</div>';
+      }
+      cx.innerHTML = '<div class="' + (anim ? 'r20-anim' : '') + '">' +
+        '<div class="r20-top"><span>Pergunta ' + (i + 1) + ' de ' + qs.length + '</span><span>' + feitas + ' respondida' + (feitas === 1 ? '' : 's') + '</span></div>' +
+        '<div class="r20-barra"><i style="width:' + Math.round(i / qs.length * 100) + '%"></i></div>' +
+        '<h3>' + esc(q.titulo) + '</h3>' + (q.dica ? '<p class="r20-dica">' + esc(q.dica) + '</p>' : '') + opc +
+        '<p class="cz-ok" role="status"></p>' +
+        '<div class="r20-nav">' +
+          (i > 0 ? '<button type="button" class="r20-voltar" data-cz-clique="responda20_voltar">‹ Voltar</button>' : '<span></span>') +
+          (q.tipo === 'varios'
+            ? '<button type="button" class="r20-prox" data-cz-clique="responda20_proxima"' + (v.length ? '' : ' disabled') + '>Próxima ›</button>'
+            : '') +
+          '<button type="button" class="r20-pular" data-cz-clique="responda20_pular">' + (respondidaR20(q) ? 'Seguir ›' : 'Pular') + '</button>' +
+        '</div></div>';
+      var ok = cx.querySelector('.cz-ok');
+      var mostrarOk = function (val) { ok.textContent = (Array.isArray(val) ? val.length : val) ? '✓ Anotado. ' + q.ok(val) : ''; };
+      mostrarOk(v);
+      cx.querySelectorAll('[data-v]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var x = b.getAttribute('data-v');
+          if (q.tipo === 'varios') {
+            var sel = valorR20(q), k = sel.indexOf(x);
+            if (k >= 0) sel.splice(k, 1);
+            else {
+              if (q.k === 'quemVaiMorar') {
+                if (x === 'Só eu') sel = sel.filter(function (y) { return y !== 'Casal'; });
+                if (x === 'Casal') sel = sel.filter(function (y) { return y !== 'Só eu'; });
+              }
+              if (q.max && sel.length >= q.max) sel.shift();
+              sel.push(x);
+            }
+            gravar(q, sel);
+            cx.querySelectorAll('[data-v]').forEach(function (y) { y.setAttribute('aria-pressed', String(sel.indexOf(y.getAttribute('data-v')) >= 0)); });
+            cx.querySelector('.r20-prox').disabled = !sel.length;
+            mostrarOk(sel);
+            return;
+          }
+          var novo = valorR20(q) === x ? '' : x;
+          gravar(q, novo);
+          cx.querySelectorAll('[data-v]').forEach(function (y) { y.setAttribute('aria-pressed', String(y.getAttribute('data-v') === novo)); });
+          mostrarOk(novo);
+          clearTimeout(timer);
+          if (novo) timer = setTimeout(function () { ir(i + 1); }, 1300); // tempo para ler o retorno
+        });
+      });
+      var pr = cx.querySelector('.r20-prox'); if (pr) pr.addEventListener('click', function () { ir(i + 1); });
+      cx.querySelector('.r20-pular').addEventListener('click', function () { if (!respondidaR20(q)) CZ().marco('pulou_' + q.k); ir(i + 1); });
+      var vt = cx.querySelector('.r20-voltar'); if (vt) vt.addEventListener('click', function () { ir(i - 1); });
+    }
+    desenhar(false);
+    if (!ant) depois($('im-pronto-box'), s);
+  }
+
   // ── Vídeo e Destaques ficam fechados até o cliente pedir para ver ──
   // "Destaques do imóvel" abre junto Lazer do condomínio e Localização.
   var GRUPOS = [
@@ -542,7 +702,8 @@
           CZ().marco('abriu_' + g.clique.replace(/^ver_/, ''));
         });
       }
-      b.querySelector('.d').textContent = g.chamada();
+      var tg = window.LIDDER_GGO && LIDDER_GGO.texto ? LIDDER_GGO.texto(g.clique === 'ver_video' ? 'video' : 'destaques') : '';
+      b.querySelector('.d').textContent = tg || g.chamada();
       // Some o botão quando o imóvel não tem nada para mostrar no grupo.
       b.hidden = b.getAttribute('aria-expanded') === 'true' || g.caixas.every(function (id) { var c = $(id); return !c || c.hidden; });
     });
@@ -554,16 +715,16 @@
     if (!imovel) return;
     try { CZ().imovel(imovel.codigo); } catch (e) {}
     // montarPrioridades(); — retirado a pedido do Leo (2026-12-07): "O que mais importa para você?"
-    montarPesaMais();
+    // montarPesaMais(); montarMorar(); montarConhece(); — agora dentro do bloco único "Responda em 20 segundos" (Leo, 2026-12-07)
+    montarResponda();
     montarReacoes();
     // montarSimulador(); — retirado a pedido do Leo (2026-12-05)
-    montarMorar();
     // montarEstOuAquele(); — retirado a pedido do Leo (2026-12-05): página mais curta para quem tem pressa
-    montarConhece();
     montarFechados();
     // montarTrabalho(); — retirado a pedido do Leo (2026-12-05)
     montarComparar();
   }
   document.addEventListener('lidder:imovel', function (e) { montarTudo(e.detail); });
+  document.addEventListener('lidder:ggo', function () { if (imovel) montarFechados(); }); // textos do grupo (ggo.js)
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligarSaida); else ligarSaida();
 })();
