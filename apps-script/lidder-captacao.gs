@@ -190,7 +190,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // Aumente a cada alteração do código (o teste diário compara com a implantação).
-var VERSAO_CODIGO = '2026-12-07.2';
+var VERSAO_CODIGO = '2026-12-07.3';
 
 var CONFIG = {
   SITE: 'https://lidderimoveis.com',
@@ -5899,6 +5899,7 @@ function apagarAcesso_(email) {
   if (!email) return;
   var p = props_();
   p.deleteProperty(chaveUsuario_(email));
+  apagarInscricoes_(email); // celulares param de receber avisos
   // Sessões e convites desse e-mail
   var todos = p.getProperties();
   Object.keys(todos).forEach(function (k) {
@@ -5978,6 +5979,11 @@ function enviarAvisoCorretor_(para, o) {
   GmailApp.sendEmail(para, o.assunto,
     (o.texto || '') + '\n' + linhas.map(function (l) { return l[0] + ': ' + l[1]; }).join('\n') + (o.semBotao ? '' : '\n\n' + (o.botao || 'Abrir no painel') + ': ' + botao),
     { htmlBody: html, name: CONFIG.REMETENTE_NOME });
+  // Mesmo aviso no app MAX-Imob (notificação no celular), se o corretor ativou.
+  if (!o.semPush) {
+    try { enviarPushCorretor_(para, { titulo: o.faixa || 'MAX-Imob', texto: o.titulo, url: botao }); }
+    catch (err) { console.error('Push: ' + (err && err.message || err)); }
+  }
 }
 
 // Cadastro novo: o corretor da vez recebe só um aviso (o dossiê fica no painel).
@@ -6168,6 +6174,7 @@ function enviarConvite_(c, tipo) {
       : 'Recebemos um pedido para criar uma nova senha do Painel do Corretor. Se não foi você, ignore este e-mail: a senha atual continua valendo.',
     linhas: [['Seu login', c.email], ['Link válido por', PAINEL.CONVITE_HORAS + ' horas (uso único)']],
     link: link,
+    semPush: true,
     botao: novo ? 'CRIAR MINHA SENHA' : 'CRIAR NOVA SENHA',
     rodape: 'Este link é pessoal: não encaminhe. A Lidder nunca pede sua senha por e-mail ou WhatsApp.'
   });
@@ -6239,6 +6246,7 @@ function painelCriarSenha_(d) {
     Object.keys(todos).forEach(function (k) {
       if (k.indexOf('PC_S_') === 0) { try { if (JSON.parse(todos[k]).email === cv.corretor.email) { props_().deleteProperty(k); CacheService.getScriptCache().remove('pcs_' + k); } } catch (e) { /* ignora */ } }
     });
+    apagarInscricoes_(cv.corretor.email); // aparelhos antigos param de receber; o app reativa sozinho ao entrar de novo
     novo = cv.corretor.acesso !== ACESSO.LIBERADO;
     atualizarCorretor_(cv.corretor.email, { acesso: ACESSO.LIBERADO, senhaCriadaEm: dataHora_(new Date()) });
   } finally {
@@ -6246,15 +6254,26 @@ function painelCriarSenha_(d) {
   }
   registrarAcao_(cv.corretor.email, 'corretor', novo ? 'senha_criada' : 'senha_trocada', '', '', '');
   try {
-    enviarAvisoCorretor_(cv.corretor.email, {
-      assunto: novo ? 'Acesso liberado — Painel do Corretor Lidder' : 'Sua senha do Painel do Corretor foi alterada',
-      faixa: novo ? 'Acesso liberado' : 'Senha alterada',
-      titulo: novo ? 'Pronto! Seu Painel do Corretor está liberado' : 'Senha alterada com sucesso',
+    enviarAvisoCorretor_(cv.corretor.email, novo ? {
+      // 2º e-mail do cadastro (logo depois de criar a senha): link para instalar o app.
+      assunto: 'Instale o app MAX-Imob no seu celular — Painel do Corretor',
+      faixa: 'Passo 2 de 2 · Instalar o app',
+      titulo: 'Senha criada! Agora instale o app MAX-Imob',
       nome: cv.corretor.nome,
-      texto: novo
-        ? 'Sua senha foi criada. Entre no painel com seu e-mail e senha, marque seus horários disponíveis dos próximos 14 dias e acompanhe seus clientes.'
-        : 'A senha do seu Painel do Corretor acabou de ser alterada e as sessões antigas foram encerradas. Se não foi você, avise a gestão.',
+      texto: 'Abra este e-mail NO SEU CELULAR e toque no botão: o painel vira um app na tela inicial, e você ativa as notificações para saber na hora quando chegar cliente novo, visita ou dossiê do MAX. No iPhone, use o Safari (iOS 16.4 ou mais novo).',
+      linhas: [['Login', cv.corretor.email], ['Endereço', 'lidderimoveis.com/painel']],
+      link: CONFIG.SITE + '/painel/?instalar=1',
+      botao: 'INSTALAR O APP NO CELULAR',
+      semPush: true,
+      rodape: 'O app mostra só avisos curtos; os dados dos clientes continuam protegidos no painel, com a sua senha. Não encaminhe este e-mail.'
+    } : {
+      assunto: 'Sua senha do Painel do Corretor foi alterada',
+      faixa: 'Senha alterada',
+      titulo: 'Senha alterada com sucesso',
+      nome: cv.corretor.nome,
+      texto: 'A senha do seu Painel do Corretor acabou de ser alterada e as sessões antigas foram encerradas. Se não foi você, avise a gestão.',
       linhas: [['Endereço', 'lidderimoveis.com/painel'], ['Login', cv.corretor.email]],
+      semPush: true,
       botao: 'ACESSAR O PAINEL DO CORRETOR'
     });
   } catch (err) { console.error('E-mail de confirmação: ' + err); }
@@ -6329,12 +6348,188 @@ function exigeLoginCorretor_(d, emailDono) {
   return null;
 }
 
+// ── App MAX-Imob: notificações no celular (Web Push, padrão VAPID) ──
+// Sem serviço de terceiros e sem configuração: na 1ª vez o script cria o par
+// de chaves VAPID (P-256) e guarda nas Propriedades (VAPID_PRIVADA/VAPID_PUBLICA).
+// O aviso enviado ao celular vai SEM conteúdo: o app acorda, pergunta ao
+// script "o que chegou?" (painel_push_ultimo) e mostra só o título curto
+// (o mesmo do assunto do e-mail). Nenhum dado do cliente fica no Google/Apple/Mozilla.
+// Inscrições: Propriedades PC_P_<hash do endpoint> = { email, ep, em }.
+var PUSH = {
+  TTL_SEG: 86400,          // o serviço de push guarda o aviso por até 24 h (celular desligado)
+  FILA_SEG: 6 * 3600,      // o texto do aviso espera o app buscar por até 6 h
+  MAX_APARELHOS: 5,        // por corretor (o mais antigo sai)
+  SUB: 'https://lidderimoveis.com',
+  // Só estes serviços de push recebem chamadas do script (evita URL arbitrária).
+  HOSTS: /^(fcm\.googleapis\.com|android\.googleapis\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/
+};
+
+// Curva P-256 em BigInt (V8 do Apps Script).
+var P256_ = null;
+function p256_() {
+  if (P256_) return P256_;
+  var B = BigInt;
+  P256_ = {
+    p: B('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff'),
+    n: B('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'),
+    G: [B('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), B('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')]
+  };
+  return P256_;
+}
+function ecMod_(a, m) { var r = a % m; return r < BigInt(0) ? r + m : r; }
+function ecInv_(a, m) {
+  var t = BigInt(0), nt = BigInt(1), r = m, nr = ecMod_(a, m), q, x;
+  while (nr !== BigInt(0)) { q = r / nr; x = t - q * nt; t = nt; nt = x; x = r - q * nr; r = nr; nr = x; }
+  return ecMod_(t, m);
+}
+function ecSoma_(P, Q) {
+  var c = p256_(), p = c.p;
+  if (!P) return Q; if (!Q) return P;
+  var l;
+  if (P[0] === Q[0]) {
+    if (ecMod_(P[1] + Q[1], p) === BigInt(0)) return null;
+    l = ecMod_((BigInt(3) * P[0] * P[0] - BigInt(3)) * ecInv_(BigInt(2) * P[1], p), p);
+  } else {
+    l = ecMod_((Q[1] - P[1]) * ecInv_(Q[0] - P[0], p), p);
+  }
+  var x = ecMod_(l * l - P[0] - Q[0], p);
+  return [x, ecMod_(l * (P[0] - x) - P[1], p)];
+}
+function ecMult_(k, P) {
+  var R = null, A = P;
+  while (k > BigInt(0)) { if (k & BigInt(1)) R = ecSoma_(R, A); A = ecSoma_(A, A); k >>= BigInt(1); }
+  return R;
+}
+function bytesParaBig_(b) { var h = '0x'; for (var i = 0; i < b.length; i++) h += ('0' + (b[i] & 0xff).toString(16)).slice(-2); return BigInt(h); }
+function bigParaBytes_(v) {
+  var h = v.toString(16); while (h.length < 64) h = '0' + h;
+  var out = []; for (var i = 0; i < 64; i += 2) { var x = parseInt(h.substr(i, 2), 16); out.push(x > 127 ? x - 256 : x); }
+  return out;
+}
+function b64url_(bytes) { return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/, ''); }
+function aleatorioBig_(n) {
+  // 4 UUIDs v4 (SecureRandom do Google) → SHA-256 → número em [1, n-1]
+  var sem = Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid() + Date.now();
+  var b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, sem, Utilities.Charset.UTF_8);
+  return ecMod_(bytesParaBig_(b), n - BigInt(1)) + BigInt(1);
+}
+function chavesVapid_() {
+  var p = props_(), d = p.getProperty('VAPID_PRIVADA'), pub = p.getProperty('VAPID_PUBLICA');
+  if (d && pub) return { d: BigInt('0x' + d), pub: pub };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    d = p.getProperty('VAPID_PRIVADA'); pub = p.getProperty('VAPID_PUBLICA');
+    if (d && pub) return { d: BigInt('0x' + d), pub: pub };
+    var c = p256_(), k = aleatorioBig_(c.n), Q = ecMult_(k, c.G);
+    pub = b64url_([4].concat(bigParaBytes_(Q[0]), bigParaBytes_(Q[1])));
+    p.setProperty('VAPID_PRIVADA', k.toString(16)); p.setProperty('VAPID_PUBLICA', pub);
+    return { d: k, pub: pub };
+  } finally { lock.releaseLock(); }
+}
+// Assinatura ECDSA P-256 / SHA-256 no formato do JWT (r||s, 64 bytes).
+function assinarES256_(texto, d) {
+  var c = p256_();
+  var e = bytesParaBig_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, texto, Utilities.Charset.UTF_8));
+  for (;;) {
+    var k = aleatorioBig_(c.n), R = ecMult_(k, c.G), r = ecMod_(R[0], c.n);
+    if (r === BigInt(0)) continue;
+    var s = ecMod_(ecInv_(k, c.n) * (e + r * d), c.n);
+    if (s === BigInt(0)) continue;
+    return bigParaBytes_(r).concat(bigParaBytes_(s));
+  }
+}
+function jwtVapid_(aud) {
+  var cache = CacheService.getScriptCache(), ck = 'vapid_' + hash_(aud).slice(0, 30);
+  var t = cache.get(ck);
+  if (t) return t;
+  var ch = chavesVapid_();
+  var cab = b64url_(Utilities.newBlob(JSON.stringify({ typ: 'JWT', alg: 'ES256' })).getBytes());
+  var corpo = b64url_(Utilities.newBlob(JSON.stringify({ aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: PUSH.SUB })).getBytes());
+  t = cab + '.' + corpo + '.' + b64url_(assinarES256_(cab + '.' + corpo, ch.d));
+  cache.put(ck, t, 11 * 3600);
+  return t;
+}
+function endpointValido_(ep) {
+  var m = String(ep || '').match(/^https:\/\/([^\/:?#]+)\/[^\s]{8,700}$/);
+  return !!(m && PUSH.HOSTS.test(m[1].toLowerCase()));
+}
+function chavePush_(ep) { return 'PC_P_' + hash_(ep).slice(0, 40); }
+function inscricoesDe_(email) {
+  var todos = props_().getProperties(), out = [];
+  Object.keys(todos).forEach(function (k) {
+    if (k.indexOf('PC_P_') !== 0) return;
+    try { var o = JSON.parse(todos[k]); if (o.email === email) { o.chave = k; out.push(o); } } catch (e) { /* ignora */ }
+  });
+  return out.sort(function (a, b) { return a.em - b.em; });
+}
+function apagarInscricoes_(email) { inscricoesDe_(String(email || '').toLowerCase()).forEach(function (s) { props_().deleteProperty(s.chave); }); }
+
+function painelPushChave_() { return { ok: true, chave: chavesVapid_().pub }; }
+function painelPushInscrever_(c, d) {
+  var ep = String(d.endpoint || '');
+  if (!endpointValido_(ep)) return { ok: false, erro: 'push_invalido' };
+  var todas = inscricoesDe_(c.email), ja = todas.some(function (s) { return s.ep === ep; });
+  var lista = todas.filter(function (s) { return s.ep !== ep; });
+  while (lista.length >= PUSH.MAX_APARELHOS) props_().deleteProperty(lista.shift().chave);
+  var outro = lerSegredo_(chavePush_(ep)); // mesmo aparelho com outro corretor: passa a ser deste
+  props_().setProperty(chavePush_(ep), JSON.stringify({ email: c.email, ep: ep, em: Date.now() }));
+  if (!ja) registrarAcao_(c.email, 'corretor', 'notificacoes_ativadas', '', '', outro && outro.email !== c.email ? 'aparelho trocou de corretor' : '');
+  return { ok: true, aparelhos: lista.length + 1 };
+}
+function painelPushCancelar_(c, d) {
+  var k = chavePush_(String(d.endpoint || '')), s = lerSegredo_(k);
+  if (s && s.email === c.email) { props_().deleteProperty(k); registrarAcao_(c.email, 'corretor', 'notificacoes_desativadas', '', '', ''); }
+  return { ok: true };
+}
+// Chamado pelo app (service worker) quando chega um aviso: devolve os textos
+// guardados para AQUELE aparelho e apaga. Quem não tem o endpoint não lê nada.
+function painelPushUltimo_(d) {
+  var ep = String(d.endpoint || '');
+  if (!endpointValido_(ep)) return { ok: true, avisos: [] };
+  var ck = 'pcpm_' + hash_(ep).slice(0, 40), cache = CacheService.getScriptCache();
+  var v = cache.get(ck); cache.remove(ck);
+  var avisos = []; try { avisos = v ? JSON.parse(v) : []; } catch (e) { avisos = []; }
+  return { ok: true, avisos: avisos };
+}
+// Envia o aviso para todos os aparelhos do corretor. o = { titulo, texto, url }
+function enviarPushCorretor_(email, o) {
+  if (typeof BigInt === 'undefined') return 0;
+  email = String(email || '').trim().toLowerCase();
+  var subs = inscricoesDe_(email);
+  if (!subs.length) return 0;
+  var url = String(o.url || '');
+  if (url.indexOf(CONFIG.SITE + '/') !== 0) url = CONFIG.SITE + '/painel/';
+  var aviso = { t: String(o.titulo || 'MAX-Imob').slice(0, 60), c: String(o.texto || '').slice(0, 140), u: url.slice(CONFIG.SITE.length), em: Date.now() };
+  var cache = CacheService.getScriptCache(), pub = chavesVapid_().pub;
+  var pedidos = subs.map(function (s) {
+    var ck = 'pcpm_' + hash_(s.ep).slice(0, 40), fila = [];
+    try { fila = JSON.parse(cache.get(ck) || '[]'); } catch (e) { fila = []; }
+    fila.push(aviso); cache.put(ck, JSON.stringify(fila.slice(-5)), PUSH.FILA_SEG);
+    var aud = s.ep.match(/^https:\/\/[^\/]+/)[0];
+    return { url: s.ep, method: 'post', muteHttpExceptions: true, followRedirects: false, payload: '',
+      headers: { TTL: String(PUSH.TTL_SEG), Urgency: 'high', Authorization: 'vapid t=' + jwtVapid_(aud) + ', k=' + pub } };
+  });
+  var ok = 0;
+  UrlFetchApp.fetchAll(pedidos).forEach(function (r, i) {
+    var st = r.getResponseCode();
+    if (st >= 200 && st < 300) ok++;
+    else if (st === 404 || st === 410) props_().deleteProperty(subs[i].chave); // aparelho desinstalou / revogou
+    else console.error('Push ' + st + ' (' + pedidos[i].url.split('/')[2] + '): ' + String(r.getContentText()).slice(0, 200));
+  });
+  return ok;
+}
+function painelPushTeste_(c) {
+  var n = enviarPushCorretor_(c.email, { titulo: 'MAX-Imob', texto: 'Notificações ativadas! É assim que você vai ver os avisos de clientes e visitas.', url: CONFIG.SITE + '/painel/' });
+  return { ok: true, enviados: n };
+}
+
 // ── Rotas do painel ─────────────────────────────────────────────
 function rotaPainel_(d) {
   if (d.acao === 'painel_convite_info') return painelConviteInfo_(d);
   if (d.acao === 'painel_criar_senha') return painelCriarSenha_(d);
   if (d.acao === 'painel_login') return painelLogin_(d);
   if (d.acao === 'painel_esqueci') return painelEsqueci_(d);
+  if (d.acao === 'painel_push_ultimo') return painelPushUltimo_(d); // app do celular (sem sessão: vale o endpoint do aparelho)
   var c = painelSessao_(d.token);
   if (!c) return { ok: false, erro: 'nao_autenticado' };
   if (d.acao === 'painel_sair') {
@@ -6343,6 +6538,10 @@ function rotaPainel_(d) {
     return { ok: true };
   }
   if (d.acao === 'painel_dados') return painelDados_(c);
+  if (d.acao === 'painel_push_chave') return painelPushChave_();
+  if (d.acao === 'painel_push_inscrever') return painelPushInscrever_(c, d);
+  if (d.acao === 'painel_push_cancelar') return painelPushCancelar_(c, d);
+  if (d.acao === 'painel_push_teste') return painelPushTeste_(c);
   if (d.acao === 'painel_status') return painelStatus_(c, d.idAgendamento, d.status);
   if (d.acao === 'painel_disponibilidade') return painelSalvarDisponibilidade_(c, d.dias, d.padrao);
   if (d.acao === 'painel_pausa') return painelPausa_(c, d.pausado);

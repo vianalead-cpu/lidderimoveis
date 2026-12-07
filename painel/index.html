@@ -6,12 +6,15 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#404040">
-  <title>Painel do Corretor · Lídder Imobiliária</title>
+  <title>MAX-Imob · Painel do Corretor</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="/painel/manifest.webmanifest">
-  <link rel="apple-touch-icon" href="/painel/icone-192.png">
+  <link rel="apple-touch-icon" href="/painel/icone-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Painel Lidder">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="MAX-Imob">
+  <meta name="application-name" content="MAX-Imob">
   <style>
     :root {
       --charcoal: #404040; --charcoal-2: #2f2f2f; --band: #565658; --ink: #262626; --muted: #666; --line: #e2e2e2;
@@ -289,6 +292,18 @@
     .top-in { min-width: 0; }
     .quem-top { min-width: 0; overflow: hidden; white-space: nowrap; }
     .brand { aspect-ratio: auto !important; overflow: visible !important; width: 138px !important; } .brand img.logo-max { width: 100% !important; height: auto !important; margin: 0 !important; }
+    /* App MAX-Imob (instalar + notificações) */
+    .passos { margin: 0 0 16px; padding-left: 20px; color: var(--ink); font-size: .92rem; line-height: 1.55; }
+    .passos li { margin: 0 0 6px; }
+    .app-ok { display: flex; align-items: center; gap: 10px; background: var(--ok-soft); color: var(--ok); border-radius: 10px; padding: 10px 12px; font-weight: 700; font-size: .92rem; margin: 0 0 12px; }
+    .app-ic { width: 56px; height: 56px; border-radius: 14px; display: block; margin: 0 0 12px; box-shadow: 0 4px 12px rgba(239,98,54,.35); }
+    .app-bloco { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+    .app-bloco h2 { font-size: 1rem; margin: 0 0 6px; }
+    .cartao-app { display: flex; gap: 12px; align-items: center; border: 2px solid var(--orange); }
+    .cartao-app img { width: 44px; height: 44px; border-radius: 11px; flex: none; }
+    .cartao-app div { flex: 1; min-width: 0; font-size: .88rem; line-height: 1.4; }
+    .cartao-app .btn { flex: none; }
+    .btn.full + .btn.full { margin-top: 8px; }
   </style>
 </head>
 <body>
@@ -333,6 +348,11 @@
     </form>
   </section>
 
+  <!-- INSTALAR O APP (link do 2º e-mail: /painel/?instalar=1, e logo depois de criar a senha) -->
+  <section class="centro" id="tela-instalar" hidden>
+    <div class="form-card" id="instalar-card"></div>
+  </section>
+
   <!-- APP -->
   <main class="wrap" id="tela-app" hidden>
     <div class="aviso" id="aviso-desligado" hidden>A gestão ainda não ligou a <b>agenda por corretor</b>. Por enquanto o site usa a agenda geral da imobiliária.
@@ -340,6 +360,7 @@
     <div class="ola" id="ola" hidden></div>
     <div class="faixa" id="faixa" hidden></div>
 
+    <div id="cartao-app" hidden></div>
     <section id="v-inicio"></section>
     <section id="v-pendencias" hidden></section>
     <section id="v-agenda" hidden>
@@ -392,7 +413,7 @@
       return json;
     }
     function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200); }
-    function mostrar(tela) { ['tela-login', 'tela-senha', 'tela-app'].forEach(id => $(id).hidden = id !== tela); $('nav').hidden = tela !== 'tela-app'; $('sair').hidden = tela !== 'tela-app'; }
+    function mostrar(tela) { ['tela-login', 'tela-senha', 'tela-instalar', 'tela-app'].forEach(id => $(id).hidden = id !== tela); $('nav').hidden = tela !== 'tela-app'; $('sair').hidden = tela !== 'tela-app'; }
     function msg(el, texto, ok) { el.textContent = texto; el.className = 'msg' + (ok ? ' ok' : ''); el.hidden = !texto; }
 
     // Volta para a página que pediu o login (/visita/, /relatorio/, /oferta/).
@@ -448,14 +469,21 @@
           if (!r.ok) throw new Error(ERROS[r.erro] || 'Não foi possível salvar.');
           guardarToken(r.token, r.expira);
           history.replaceState(null, '', '/painel/');
-          msg($('msg-senha'), 'Senha criada! Enviamos a confirmação para o seu e-mail.', true);
-          setTimeout(abrirApp, 900);
+          msg($('msg-senha'), 'Senha criada! Agora instale o app MAX-Imob (também enviamos o link por e-mail).', true);
+          setTimeout(() => (ehApp ? abrirApp() : abrirInstalar(true)), 900);
         } catch (err) { msg($('msg-senha'), err.message); b.disabled = false; b.textContent = 'Criar senha e entrar'; }
       };
     }
 
     function sair(expirou) {
-      if (!expirou && token) api('painel_sair').catch(() => {});
+      if (!expirou && token) {
+        const t = token; // ao sair, este aparelho para de receber notificações
+        if (typeof temPush !== 'undefined' && temPush) navigator.serviceWorker.getRegistration('/painel/').then(reg => reg && reg.pushManager.getSubscription()).then(sub => {
+          if (sub) return api('painel_push_cancelar', { token: t, endpoint: sub.endpoint }).finally(() => sub.unsubscribe());
+        }).finally(() => api('painel_sair', { token: t }).catch(() => {})).catch(() => {});
+        else api('painel_sair').catch(() => {});
+        pushAtivo = false;
+      }
       token = ''; D = null; localStorage.removeItem(CHAVE_TOKEN);
       $('quem-top').textContent = '';
       mostrar('tela-login');
@@ -470,7 +498,7 @@
       try {
         const r = await api('painel_dados');
         if (!r.ok) throw new Error(ERROS[r.erro] || 'Não foi possível carregar.');
-        D = r; desenharTudo(); irParaAncora(); carregarAssertividade();
+        D = r; desenharTudo(); irParaAncora(); carregarAssertividade(); sincronizarPush();
       } catch (err) { $('v-inicio').innerHTML = '<div class="vazio">' + esc(err.message) + '</div>'; }
     }
     async function recarregar() { try { const r = await api('painel_dados'); if (r.ok) { D = r; desenharTudo(); } } catch (e) { toast(e.message); } }
@@ -482,7 +510,7 @@
       view = v;
       document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === v)));
       ['inicio', 'pendencias', 'agenda', 'clientes', 'horarios', 'numeros'].forEach(x => $('v-' + x).hidden = x !== v);
-      $('faixa').hidden = $('ola').hidden = v !== 'inicio'; if (D) $('aviso-desligado').hidden = D.ligado || v !== 'inicio';
+      $('faixa').hidden = $('ola').hidden = v !== 'inicio'; desenharCartaoApp(); if (D) $('aviso-desligado').hidden = D.ligado || v !== 'inicio';
       if (v === 'numeros') carregarNumeros();
       if (v === 'horarios') desenharHorarios();
       window.scrollTo(0, 0);
@@ -948,14 +976,142 @@
       } catch (err) { $('v-numeros').innerHTML = '<div class="card vazio">' + esc(err.message) + '</div>'; }
     }
 
+    // ── App MAX-Imob: instalar no celular + notificações ──
+    const ehApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const ehAndroid = /android/i.test(navigator.userAgent);
+    const ehCelular = ehIOS || ehAndroid;
+    const ehSafariIOS = ehIOS && !/crios|fxios|edgios|opios|gsa\//i.test(navigator.userAgent);
+    const temPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    // No iPhone as notificações só funcionam com o app instalado (iOS 16.4+).
+    const podeNotificar = temPush && (ehApp || !ehIOS);
+    let pedidoInstalar = null, pushAtivo = false, voltarAoPainel = false;
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); pedidoInstalar = e; redesenharApp(); });
+    window.addEventListener('appinstalled', () => { pedidoInstalar = null; localStorage.setItem('maximob_instalado', '1'); redesenharApp(); });
+    function redesenharApp() { if (!$('tela-instalar').hidden) desenharInstalar(); desenharCartaoApp(); }
+
+    function b64ParaBytes(b64) {
+      const s = atob((b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+      return Uint8Array.from(s, c => c.charCodeAt(0));
+    }
+    async function inscreverPush(pedirPermissao) {
+      if (!podeNotificar || !token) return false;
+      let perm = Notification.permission;
+      if (perm === 'default' && pedirPermissao) perm = await Notification.requestPermission();
+      if (perm !== 'granted') return false;
+      const reg = await navigator.serviceWorker.register('/painel/sw.js', { updateViaCache: 'none' }).then(() => navigator.serviceWorker.ready);
+      const r = await api('painel_push_chave');
+      if (!r.ok || !r.chave) throw new Error('O sistema ainda não foi atualizado para notificações. Tente mais tarde.');
+      const chave = b64ParaBytes(r.chave);
+      let sub = await reg.pushManager.getSubscription();
+      if (sub && sub.options && sub.options.applicationServerKey) {
+        const atual = new Uint8Array(sub.options.applicationServerKey);
+        if (atual.length !== chave.length || atual.some((x, i) => x !== chave[i])) { await sub.unsubscribe(); sub = null; }
+      }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chave });
+      const s = await api('painel_push_inscrever', { endpoint: sub.endpoint });
+      if (!s.ok) throw new Error('Não foi possível ativar as notificações neste aparelho.');
+      pushAtivo = true;
+      return true;
+    }
+    // Ao abrir o painel: se a permissão já foi dada, garante a inscrição (ex.: depois de trocar a senha).
+    async function sincronizarPush() {
+      try { if (podeNotificar && Notification.permission === 'granted') await inscreverPush(false); } catch (e) { /* silencioso */ }
+      desenharCartaoApp();
+    }
+    async function ativarNotificacoes(botao) {
+      if (botao) { botao.disabled = true; botao.textContent = 'Ativando…'; }
+      try {
+        const ok = await inscreverPush(true);
+        if (ok) { toast('Notificações ativadas!'); api('painel_push_teste').catch(() => {}); }
+        else if (Notification.permission === 'denied') toast('As notificações estão bloqueadas nas configurações do celular.');
+      } catch (err) { toast(err.message || 'Não foi possível ativar.'); }
+      redesenharApp();
+    }
+    async function desativarNotificacoes() {
+      try {
+        const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+        if (sub) { await api('painel_push_cancelar', { endpoint: sub.endpoint }); await sub.unsubscribe(); }
+      } catch (e) { /* segue */ }
+      pushAtivo = false; toast('Notificações desligadas neste aparelho.'); redesenharApp();
+    }
+
+    function htmlNotificacoes() {
+      if (!token) return '<p>Depois de instalar, abra o app, entre com seu e-mail e senha e toque em <b>Ativar notificações</b>.</p>';
+      if (!temPush) return '<p>Este navegador não recebe notificações. ' + (ehIOS ? 'Atualize o iPhone (iOS 16.4 ou mais novo) e abra pelo app instalado.' : 'Use o Chrome no celular.') + '</p>';
+      if (!podeNotificar) return '<p>No iPhone, as notificações só funcionam <b>dentro do app instalado</b>. Instale (passos acima), abra o app MAX-Imob pelo ícone, entre de novo e ative por lá.</p>';
+      if (Notification.permission === 'denied') return '<p>As notificações estão <b>bloqueadas</b> para o MAX-Imob. ' + (ehIOS ? 'Abra Ajustes → Notificações → MAX-Imob e ligue "Permitir notificações".' : 'Toque no cadeado ao lado do endereço (ou segure o ícone do app → Informações do app) → Notificações → Permitir.') + ' Depois volte aqui.</p>';
+      if (pushAtivo && Notification.permission === 'granted') return '<div class="app-ok">🔔 Notificações ativadas neste aparelho</div>' +
+        '<button type="button" class="btn b-dark full" data-app="teste">Enviar notificação de teste</button>' +
+        '<button type="button" class="btn b-link full" data-app="desligar">Desligar notificações</button>';
+      return '<p>Receba na hora: cliente novo do rodízio, visita, lembrete e dossiê do MAX. O aviso mostra só o primeiro nome do cliente; os dados ficam protegidos no painel.</p>' +
+        '<button type="button" class="btn b-orange full" data-app="ativar">🔔 Ativar notificações</button>';
+    }
+    function htmlComoInstalar() {
+      if (ehApp) return '<div class="app-ok">✓ Você está usando o app MAX-Imob</div>';
+      if (localStorage.getItem('maximob_instalado') && !pedidoInstalar) return '<div class="app-ok">✓ App instalado: abra pelo ícone MAX-Imob na tela inicial</div>';
+      if (pedidoInstalar) return '<p>Toque no botão e confirme. O ícone <b>MAX-Imob</b> aparece na tela inicial do celular.</p><button type="button" class="btn b-orange full" data-app="instalar">📲 Instalar o app MAX-Imob</button>';
+      if (ehIOS) return (ehSafariIOS ? '' : '<p class="msg">Abra este link no <b>Safari</b> (no iPhone, só o Safari instala o app). Copie o endereço <b>lidderimoveis.com/painel/?instalar=1</b> e cole no Safari.</p>') +
+        '<ol class="passos"><li>Toque em <b>Compartilhar</b> (quadrado com a seta ↑) na barra do Safari.</li>' +
+        '<li>Role e toque em <b>Adicionar à Tela de Início</b>.</li><li>Toque em <b>Adicionar</b>.</li>' +
+        '<li>Abra o app <b>MAX-Imob</b> pelo ícone, entre com seu e-mail e senha e ative as notificações.</li></ol>';
+      if (ehAndroid) return '<ol class="passos"><li>No <b>Chrome</b>, toque no menu <b>⋮</b> (canto de cima).</li>' +
+        '<li>Toque em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).</li><li>Confirme em <b>Instalar</b>.</li>' +
+        '<li>Abra o app <b>MAX-Imob</b> pelo ícone e ative as notificações.</li></ol>';
+      return '<p>Abra este endereço <b>no seu celular</b> para instalar o app:<br><b>lidderimoveis.com/painel/?instalar=1</b></p><p>No computador, você também pode instalar pelo ícone de instalar na barra de endereço do Chrome/Edge.</p>';
+    }
+    function abrirInstalar(depoisDaSenha) {
+      voltarAoPainel = !!token; abrirInstalar.passo2 = depoisDaSenha;
+      mostrar('tela-instalar');
+      desenharInstalar();
+      if (token && podeNotificar && Notification.permission === 'granted') sincronizarPush().then(desenharInstalar);
+    }
+    function desenharInstalar() {
+      $('instalar-card').innerHTML =
+        '<img class="app-ic" src="/painel/icone-192.png" alt="" width="56" height="56">' +
+        '<h1>' + (abrirInstalar.passo2 ? 'Passo 2: instale o app MAX-Imob' : 'Instale o app MAX-Imob') + '</h1>' +
+        '<p>O Painel do Corretor vira um app no seu celular, com ícone na tela inicial e notificações.</p>' +
+        htmlComoInstalar() +
+        '<div class="app-bloco"><h2>Notificações</h2>' + htmlNotificacoes() + '</div>' +
+        '<div class="app-bloco"><button type="button" class="btn b-dark full" data-app="continuar">' + (voltarAoPainel ? 'Continuar para o painel' : 'Entrar no painel') + '</button></div>';
+    }
+    function desenharCartaoApp() {
+      const el = $('cartao-app');
+      if (!el) return;
+      const instalado = ehApp || localStorage.getItem('maximob_instalado');
+      const falta = !instalado && ehCelular ? 'instalar' : (podeNotificar && Notification.permission !== 'denied' && !pushAtivo ? 'notificar' : '');
+      el.hidden = !D || view !== 'inicio' || !falta;
+      if (el.hidden) return;
+      el.innerHTML = '<div class="card cartao-app"><img src="/painel/icone-192.png" alt="" width="44" height="44"><div>' +
+        (falta === 'instalar' ? '<b>Instale o app MAX-Imob</b><br>Ícone na tela inicial e avisos de clientes na hora.' : '<b>Ative as notificações</b><br>Saiba na hora quando chegar cliente, visita ou dossiê.') +
+        '</div><button type="button" class="btn b-orange" data-app="' + (falta === 'instalar' ? 'guia' : 'ativar') + '">' + (falta === 'instalar' ? 'Instalar' : 'Ativar') + '</button></div>';
+    }
+    document.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-app]');
+      if (!b) return;
+      const a = b.dataset.app;
+      if (a === 'ativar') ativarNotificacoes(b);
+      else if (a === 'desligar') desativarNotificacoes();
+      else if (a === 'teste') { try { const r = await api('painel_push_teste'); toast(r.ok && r.enviados ? 'Teste enviado: a notificação chega em alguns segundos.' : 'Não encontramos este aparelho. Toque em Desligar e ative de novo.'); } catch (err) { toast(err.message); } }
+      else if (a === 'guia') abrirInstalar(false);
+      else if (a === 'instalar' && pedidoInstalar) {
+        pedidoInstalar.prompt();
+        const r = await pedidoInstalar.userChoice.catch(() => null);
+        if (r && r.outcome === 'accepted') localStorage.setItem('maximob_instalado', '1');
+        pedidoInstalar = null; redesenharApp();
+      }
+      else if (a === 'continuar') { history.replaceState(null, '', '/painel/'); if (token) abrirApp(); else mostrar('tela-login'); }
+    });
+
     // ── Início ─────────────────────────────────────────
     if (!ENDPOINT) document.body.innerHTML = '<p style="padding:30px">Configuração ausente (config.js).</p>';
     else if (q.get('convite')) abrirConvite(q.get('convite'));
+    else if (q.get('instalar') && !ehApp) { token = lerToken(); abrirInstalar(false); }
     else {
       token = lerToken();
       if (token) abrirApp(); else { mostrar('tela-login'); if (destinoVolta()) msg($('msg-login'), 'Entre no painel para abrir esta visita.', true); }
     }
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/painel/sw.js').catch(() => {});
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/painel/sw.js', { updateViaCache: 'none' }).catch(() => {});
   </script>
 </body>
 </html>
